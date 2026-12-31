@@ -259,6 +259,8 @@ export interface TileView {
 }
 
 export interface RoundView {
+  /** Regeln waren schon zu sehen; goAt = startet dann von selbst; rules = Regelkarte ist gerade eingeblendet */
+  quick?: boolean; goAt?: number; rules?: boolean;
   rid: string;
   tileId: string;
   title: string;
@@ -294,7 +296,8 @@ export interface RoundView {
 export interface ScoreboardView {
   title: string;
   reason: string;
-  standings: { id: string; score: number; prev: number }[];
+  /** was/place: Platz beim vorigen und beim jetzigen Zwischenstand (fehlt beim ersten) */
+  standings: { id: string; score: number; prev: number; was?: number; place?: number }[];
   teams?: { id: string; score: number; prev: number }[];
 }
 
@@ -338,7 +341,9 @@ export interface View {
   scoreboard: ScoreboardView | null;
   ceremony: null | { step: number; steps: number; stepTitle: string; standings: { id: string; score: number; delta: number; place: number }[]; teams?: { id: string; score: number; place: number }[] };
   me?: { id: string; recovery: string; score: number | null; rank: number | null };
-  host?: { pin: string; recoveries: Record<string, string>; log: LogLine[]; scoreLog: ScoreEntry[]; tilesLeft: string[]; planNext: string; undo: string | null; pickRule?: PickRule; /** verbundene Fernseher */ tvs: number; group?: string };
+  /** kleine Verwaltungsansicht (Laptop, nachdem das Handy übernommen hat) */
+  desk?: { tvs: number; hosts: number };
+  host?: { pin: string; recoveries: Record<string, string>; log: LogLine[]; scoreLog: ScoreEntry[]; tilesLeft: string[]; planNext: string; undo: string | null; /** „Zurück“ führt in eine andere Frage */ undoFar?: boolean; /** Laptop mit Verwaltungsansicht */ desks?: number; pickRule?: PickRule; /** verbundene Fernseher */ tvs: number; group?: string };
   isPicker?: boolean;
 }
 
@@ -363,9 +368,13 @@ export type ServerMsg =
 
 export type Action =
   // Spieler
-  | { k: 'submit'; payload: any }
+  /** rid/st binden die Eingabe an genau die Frage und Phase, die auf dem Handy zu sehen war */
+  | { k: 'submit'; payload: any; rid?: string; st?: string }
   | { k: 'pick'; tileId: string }
-  | { k: 'hint' }
+  | { k: 'hint'; rid?: string; st?: string }
+  /** Karte ist geladen (Geo-Fragen starten erst, wenn alle spielbereit sind) */
+  | { k: 'ready'; rid: string }
+  | { k: 'h.rules'; show: boolean }
   | { k: 'setAvatar'; name?: string; avatar?: Avatar }
   // Host
   | { k: 'h.joinOpen'; open: boolean }

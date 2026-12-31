@@ -40,7 +40,7 @@ export class Client {
       this.ws.on('open', () => this.ws.send(JSON.stringify({ t: 'hello', role: this.role, room: this.room, key: this.key })));
       this.ws.on('message', raw => {
         const m = JSON.parse(String(raw)) as ServerMsg;
-        if (m.t === 'state') { this.view = m.view; this.wake(); if (!this.ready) { this.ready = true; resolve(); } }
+        if (m.t === 'state') { this.view = m.view; const r = m.view.round; if (this.role === 'player' && r?.mode === 'geo' && r.stage === 'intro' && this.readyFor !== r.rid) { this.readyFor = r.rid; this.ws.send(JSON.stringify({ t: 'act', reqId: 'ready-' + Math.random() + r.rid, a: { k: 'ready', rid: r.rid } })); } this.wake(); if (!this.ready) { this.ready = true; resolve(); } }
         else if (m.t === 'ack') { this.acks.set(m.reqId, m); this.wake(); }
         else if (m.t === 'kicked') { this.kicked = m.reason; this.wake(); }
         else if (m.t === 'ping') this.ws.send(JSON.stringify({ t: 'pong' }));
@@ -51,6 +51,8 @@ export class Client {
     });
   }
   ready = false;
+  /** wie das Handy: Karte geladen melden */
+  readyFor = '';
   private wake() { const w = this.waiters; this.waiters = []; w.forEach(f => f()); }
   disconnect() { this.ws.terminate(); this.ready = false; }
   async waitFor(pred: (v: View) => boolean, ms = 3000, label = 'cond'): Promise<View> {
@@ -64,6 +66,7 @@ export class Client {
   async act(a: Action, reqId?: string) {
     const id = reqId ?? `${this.name}-${++this.n}-${Math.random().toString(36).slice(2, 7)}`;
     this.acks.delete(id);
+    if (this.role === 'player' && (a.k === 'submit' || a.k === 'hint') && a.rid === undefined) a = { ...a, rid: this.view?.round?.rid ?? '' };       // wie das Handy
     this.ws.send(JSON.stringify({ t: 'act', reqId: id, a }));
     const t0 = Date.now();
     while (!this.acks.has(id)) {

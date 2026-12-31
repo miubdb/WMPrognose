@@ -20,7 +20,7 @@ import { LocalTiles, handleMapTiles } from './maptiles';
 interface Conn {
   ws: WebSocket;
   room: Room;
-  role: 'tv' | 'host' | 'player';
+  role: 'tv' | 'host' | 'player' | 'desk';
   pid?: string;
   tokenHash?: string;
   hostHash?: string;
@@ -147,18 +147,20 @@ export class App {
   send(c: Conn, msg: ServerMsg) { if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify(msg)); }
   sendState(c: Conn) {
     const now = this.clock();
-    this.send(c, { t: 'state', view: this.engine.buildView(c.room, { role: c.role, pid: c.pid }, now) });
+    this.send(c, { t: 'state', view: c.role === 'desk' ? { ...this.engine.buildView(c.room, { role: 'tv' }, now), desk: { tvs: this.engine.tvCount.get(c.room.code) ?? 0, hosts: this.engine.hostCount.get(c.room.code) ?? 0 } } : this.engine.buildView(c.room, { role: c.role, pid: c.pid }, now) });
   }
   broadcast(room: Room) {
     for (const c of this.conns) if (c.room === room) this.sendState(c);
   }
   /** Der Showmaster sieht sofort, ob ein Fernseher verbunden ist. */
-  private toHosts(room: Room) { for (const c of this.conns) if (c.room === room && c.role === 'host') this.sendState(c); }
+  private toHosts(room: Room) { for (const c of this.conns) if (c.room === room && (c.role === 'host' || c.role === 'desk')) this.sendState(c); }
   commit(room: Room) { this.persist(room); this.broadcast(room); }
 
   private syncLive() {
-    this.engine.liveSet.clear(); this.engine.tvCount.clear();
+    const n = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+    this.engine.liveSet.clear(); this.engine.tvCount.clear(); this.engine.hostCount.clear(); this.engine.deskCount.clear();
     for (const c of this.conns) if (c.role === 'tv' && c.ws.readyState === WebSocket.OPEN) this.engine.tvCount.set(c.room.code, (this.engine.tvCount.get(c.room.code) ?? 0) + 1);
+      else if ((c.role === 'host' || c.role === 'desk') && c.ws.readyState === WebSocket.OPEN) n(c.role === 'host' ? this.engine.hostCount : this.engine.deskCount, c.room.code);
       else if (c.role === 'player' && c.pid && c.ws.readyState === WebSocket.OPEN) this.engine.liveSet.add(c.room.code + ':' + c.pid);
   }
 
@@ -184,7 +186,7 @@ export class App {
       if (p) p.lastSeen = this.clock();
       this.syncLive();
       if (changed) changed.add(c.room); else { this.engine.bump(c.room); this.commit(c.room); }
-    } else if (c.role === 'tv') { this.syncLive(); this.toHosts(c.room); }
+    } else { this.syncLive(); this.toHosts(c.room); }
   }
 
   // ----------------------------------------------------------- WebSocket
@@ -203,8 +205,9 @@ export class App {
         let c: Conn | null = null;
         if (msg.role === 'tv') c = { ws, room, role: 'tv', alive: this.clock() };
         else if (msg.role === 'host') {
-          if (!this.engine.checkHost(room, msg.key)) { ws.send(JSON.stringify({ t: 'error', err: 'bad_host_key' })); ws.close(4001, 'bad_host_key'); return; }
-          c = { ws, room, role: 'host', alive: this.clock() };
+          const desk = !this.engine.checkHost(room, msg.key) && this.engine.checkDesk(room, msg.key);
+          if (!desk && !this.engine.checkHost(room, msg.key)) { ws.send(JSON.stringify({ t: 'error', err: 'bad_host_key' })); ws.close(4001, 'bad_host_key'); return; }
+          c = { ws, room, role: desk ? 'desk' : 'host', alive: this.clock() };
         } else if (msg.role === 'player') {
           const p = this.engine.playerByToken(room, msg.key);
           if (!p) { ws.send(JSON.stringify({ t: 'error', err: 'bad_token' })); ws.close(4001, 'bad_token'); return; }
@@ -215,9 +218,9 @@ export class App {
         clearTimeout(helloTimer);
         conn = c;
         this.conns.add(c);
-        this.send(c, { t: 'hello_ok', role: c.role, now: this.clock() });
+        this.send(c, { t: 'hello_ok', role: c.role === 'desk' ? 'host' : c.role, now: this.clock() });
         if (c.role === 'player') { this.syncLive(); this.engine.bump(room); this.commit(room); } // Host sieht "verbunden"
-        else { this.sendState(c); if (c.role === 'tv') { this.syncLive(); this.toHosts(room); } }
+        else { this.syncLive(); this.sendState(c); this.toHosts(room); }
         return;
       }
       if (!conn) return;
@@ -235,6 +238,13 @@ export class App {
       const p = room.players.find(x => x.id === c.pid && !x.removed);
       if (!p || p.tokenHash !== c.tokenHash) { this.send(c, { t: 'ack', reqId, ok: false, err: 'session_replaced' }); this.send(c, { t: 'kicked', reason: 'replaced' }); return; }
     }
+    if (c.role === 'desk') {                                                             // Laptop mit Verwaltungsansicht: darf nur die Moderation zurückholen
+      if ((a as any)?.k !== 'desk.takeover') { this.send(c, { t: 'ack', reqId, ok: false, err: 'forbidden' }); return; }
+      const key = this.engine.rotateHostKey(room); this.demote(room); this.persist(room);
+      this.send(c, { t: 'ack', reqId, ok: true, info: { hostKey: key } }); return;
+    }
+    // Eingaben ohne Bezug zu einer Frage stammen von einer veralteten Seite – nie raten, wohin sie gehören
+    if (c.role === 'player' && (a?.k === 'submit' || a?.k === 'hint') && typeof a.rid !== 'string') { this.send(c, { t: 'ack', reqId, ok: false, err: 'stale' }); return; }
     const actor: Actor = { role: c.role, pid: c.pid };
     let res;
     try { res = this.engine.act(room, actor, String(reqId ?? ''), a, now); }
@@ -338,13 +348,15 @@ export class App {
       case 'host-login': {
         if (!this.engine.hostLoginPin(room, b.pin)) return this.json(res, 403, { err: 'bad_pin' });
         const key = this.engine.rotateHostKey(room);
-        for (const c of [...this.conns]) if (c.room === room && c.role === 'host') { this.send(c, { t: 'kicked', reason: 'host_elsewhere' }); c.ws.close(4001, 'replaced'); }
+        this.demote(room);
         this.persist(room);
         return this.json(res, 200, { hostKey: key });
       }
     }
     return this.json(res, 404, { err: 'not_found' });
   }
+  /** Bisherige Showmaster-Geräte moderieren nicht mehr, behalten aber die Verwaltungsansicht (Fernseher öffnen, wer ist verbunden). */
+  private demote(room: Room) { for (const c of this.conns) if (c.room === room && c.role === 'host') c.role = 'desk'; this.syncLive(); this.toHosts(room); }
   private kickStale(room: Room) {
     for (const c of [...this.conns]) {
       if (c.room !== room || c.role !== 'player') continue;

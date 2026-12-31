@@ -48,8 +48,7 @@ test('MATCHMAKER: sieben Spieler, Entwurf zählt bei Zeitablauf, endgültige Abg
   const g = game([tile('v2-passt-zusammen'), ...TILES.filter(t => t.kind !== 'tile')]);
   const t = tile('v2-passt-zusammen').tasks[0] as MatchTask;
   g.start('v2-passt-zusammen'); g.host({ k: 'h.begin' });
-  const pos = (k: number) => t.order.indexOf(k);
-  const perfect = [0, 1, 2, 3, 4, 5].map(pos);
+  const { L, R } = g.room.round!.m as { L: number[]; R: number[] }, perfect = L.map(i => R.indexOf(i));
   // Sichten: keine Zuordnung/Reihenfolge, keine Auflösung
   for (const who of [0, 'tv', 'host'] as const) {
     const json = JSON.stringify(g.view(who).round!.data);
@@ -57,7 +56,7 @@ test('MATCHMAKER: sieben Spieler, Entwurf zählt bei Zeitablauf, endgültige Abg
     if (who !== 'host') assert.ok(!json.includes('solution'));
   }
   const d0 = g.view(0).round!.data;
-  assert.deepEqual(d0.right, t.order.map(i => t.pairs[i].right)); assert.deepEqual(d0.left, t.pairs.map(p => p.left));
+  assert.deepEqual(d0.right, R.map(i => t.pairs[i].right)); assert.deepEqual(d0.left, L.map(i => t.pairs[i].left)); assert.deepEqual(g.view(1).round!.data.right, d0.right, 'für alle gleich');
   assert.equal(g.view(0).round!.reveal, null);
   // Spieler 0: Entwurf, dann Änderung, dann endgültig
   assert.ok(g.pl(0, { k: 'submit', payload: { pairs: [perfect[1], perfect[0], -1, -1, -1, -1], final: false } }).ok);
@@ -83,7 +82,7 @@ test('MATCHMAKER: sieben Spieler, Entwurf zählt bei Zeitablauf, endgültige Abg
   assert.ok(g.host({ k: 'h.reveal' }).ok);
   const rows = g.room.round!.result!.reveal.rows as any[];
   const pts = (i: number) => rows.find(r => r.pid === g.ids[i]).points;
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(pts), [300, 150, 0, 300, 300, 300, 0]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(pts), [400, 150, 0, 400, 400, 400, 0], 'gleich schnell = gleicher Bonus');
   assert.ok(g.room.players.every(p => p.score >= 200), 'keine Minuspunkte (Startguthaben bleibt)');
   assert.equal(g.room.players[6].score, 200, 'ohne Abgabe: unverändert');
   assert.equal(g.view('tv').round!.reveal.pairs.length, 6);
@@ -93,12 +92,12 @@ test('MATCHMAKER: Abgabe kurz vor Ablauf zählt, alle fertig → sofort gesperrt
   const g = game([tile('v2-passt-zusammen'), ...TILES.filter(t => t.kind !== 'tile')], 7);
   const t = tile('v2-passt-zusammen').tasks[0] as MatchTask;
   g.start('v2-passt-zusammen'); g.host({ k: 'h.begin' });
-  const perfect = [0, 1, 2, 3, 4, 5].map(k => t.order.indexOf(k));
+  const { L, R } = g.room.round!.m as { L: number[]; R: number[] }, perfect = L.map(i => R.indexOf(i));
   g.advance(t.seconds * 1000 - 100);                                     // 0,1 s vor Ablauf
   for (let i = 0; i < 7; i++) assert.ok(g.pl(i, { k: 'submit', payload: { pairs: perfect, final: true } }).ok);
   assert.equal(g.room.round!.stage, 'locked', 'alle haben endgültig abgegeben');
   g.host({ k: 'h.reveal' });
-  assert.ok((g.room.round!.result!.reveal.rows as any[]).every(r => r.points === 300));
+  assert.ok((g.room.round!.result!.reveal.rows as any[]).every(r => r.points === 400));
 });
 
 // ------------------------------------------------------------------ DIE VERBINDUNG

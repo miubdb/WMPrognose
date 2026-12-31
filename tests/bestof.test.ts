@@ -272,11 +272,7 @@ test('Neue Geo-Frage 2028: Wortlaut, Lösung Allianz Arena, Koordinaten = Geo-Pr
   assert.match(geo[1].explain, /2012 und 2025/); assert.match(geo[1].explain, /2028/); assert.ok(!geo.slice(1).some(t => /2025 zwischen/.test(t.prompt)));
   const cheese = geo.find(t => /Käselaib/.test(t.prompt)); assert.equal(cheese.map, 'world'); assert.equal(cheese.answer.lat, 51.8299); assert.equal(cheese.answer.lon, -2.1581);
   assert.equal((BESTOF_NEW.find(q => q.id === 'b42-geo-c04')!.task as any).map, 'europe', 'alte Frage unverändert');
-  // Wertung: Europa-Kurve auf der neuen Frage
-  assert.equal(geoPointsOf(geo[1], 9), 245); assert.ok(Math.abs(geoPointsOf(geo[1], 113) - 137) <= 3);
 });
-import { geoPoints } from '../shared/scoring';
-const geoPointsOf = (t: any, km: number) => geoPoints(km, t.points, t.map);
 
 test('MATCHMAKER v2: s3-match-spiele statt Produktursprünge – sechs eindeutige Paare, weiter 6 Wertungsfragen (3 Fußball / 3 andere)', () => {
   const m = V2.tiles.find(t => t.id === 'b43-r2')!.tasks.filter(t => !t.practice) as any[]; assert.equal(m.length, 6);

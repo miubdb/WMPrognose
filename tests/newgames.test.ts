@@ -43,8 +43,6 @@ test('corridorPoints / twistPoints: Formeln', () => {
 test('LÜGEN HABEN KURZE BEINE: Lügen, gemischte Auswahl ohne Preisgabe, Täuschen und Erkennen, keine Minuspunkte', () => {
   const g = game(4); g.goto('ng-r1'); const { host, pl, room, view, ids } = g;
   assert.ok(host({ k: 'h.begin' }).ok);
-  assert.equal(pl(0, { k: 'submit', payload: { lie: 'schnecke' } }).err, 'is_truth', 'Wahrheit als Lüge wird abgelehnt');
-  assert.equal(pl(0, { k: 'submit', payload: { lie: 'Chiocciola' } }).err, 'is_truth', 'auch Schreibvariante');
   assert.ok(pl(0, { k: 'submit', payload: { lie: 'Käfer' } }).ok); assert.ok(pl(1, { k: 'submit', payload: { lie: 'Maus' } }).ok); assert.ok(pl(2, { k: 'submit', payload: { lie: ' maus ' } }).ok, 'gleiche Lüge – wird zusammengefasst');
   assert.equal(JSON.stringify(view('tv').round!.data).includes('Maus'), false, 'Lügen bleiben beim Schreiben geheim');
   assert.ok(pl(3, { k: 'submit', payload: { lie: 'Ameise' } }).ok);

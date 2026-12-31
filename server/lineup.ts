@@ -2,16 +2,17 @@
 //  'line' (Wachsende Reihe): Die Karte kommt zwischen die liegenden Karten; mit jeder richtigen Karte gibt es mehr Stellen.
 //  'rank' (Rangliste): feste Plätze 1…n; 'exact' = genau den Platz treffen, 'between' = nur zwischen die bekannten Karten legen.
 // Regeln: Wer am wenigsten Punkte hat, beginnt. Richtig = Karte bleibt liegen, Wert wird gezeigt, Punkte. Falsch oder Zeit um = ein Leben weg,
-// die Karte geht verdeckt zurück in die Auswahl. Ohne Leben ist man raus.
+// die Karte wird ohne Punkte an ihre richtige Stelle gelegt (ihr Wert ist ja jetzt bekannt). Zeit um = Karte bleibt in der Auswahl. Ohne Leben ist man raus.
 // Ende: alle Karten liegen, oder höchstens einer ist noch dabei. Wer dann noch Leben hat, bekommt den Bonus.
 import type { LineupTask } from '../shared/types';
 import type { Ctx, ModeImpl, SubmitResult } from './modes';
 import { validSlots } from './hilo';
 import { mediaToken } from './newmodes2';
+import { lineupSecs } from '../shared/scoring';
 import { rng, shuffled } from '../shared/util';
 
 const err = (e: string): SubmitResult => ({ ok: false, err: e });
-const SHOW = 6;
+const SHOW = 4, SHOW_MISS = 6;
 const T = (c: Ctx) => c.task as LineupTask;
 /** Karten in richtiger Reihenfolge; gleiche Werte behalten ihre Eingabereihenfolge. */
 const sorted = (t: LineupTask) => t.items.map((_, i) => i).sort((a, b) => t.items[a].value - t.items[b].value || a - b);
@@ -32,7 +33,6 @@ function put(c: Ctx, i: number, slot: number) {
   else m.line.splice(slot, 0, i);
   m.pool = m.pool.filter((x: number) => x !== i);
 }
-function takeBack(c: Ctx, i: number) { const m = c.round.m; m.line = m.line.filter((x: number) => x !== i); for (const p of Object.keys(m.at)) if (m.at[p] === i) delete m.at[p]; m.pool = [...m.pool, i]; }
 function nextTurn(c: Ctx): boolean {
   const m = c.round.m, left = m.order.filter((id: string) => alive(c, id)); m.k++; m.pick = null; m.slot = null; m.res = null;
   if (!m.pool.length || !left.length || (left.length === 1 && m.order.length > 1)) return false;
@@ -46,16 +46,17 @@ export const lineup: ModeImpl = {
     const t = T(c), start = Math.min(t.start, t.items.length - 1);
     const order = c.players.slice().sort((a, b) => a.score - b.score || a.joinedOrder - b.joinedOrder).map(p => p.id);
     c.round.m = { k: 1, line: [start], at: t.variant === 'rank' ? { [rankPlaces(t, start)[0]]: start } : {}, pool: shuffled(t.items.map((_, i) => i).filter(i => i !== start), rng(c.room.seed + c.round.taskIndex * 7919 + t.items.length)), order, ti: 0, lives: Object.fromEntries(order.map(i => [i, t.lives])), pick: null, slot: null, res: null, stat: {} };
-    c.setStage('open', t.seconds);
+    c.setStage('open', lineupSecs(t));
   },
   advance(c) {
     const t = T(c), m = c.round.m;
     if (c.round.stage === 'open') {
       const pid = m.order[m.ti], s = (m.stat[pid] ??= { n: 0, ok: 0 }), ok = m.pick !== null && m.slot !== null && goodSlots(c, m.pick).includes(m.slot); s.n++;
-      if (ok) { s.ok++; put(c, m.pick, m.slot); } else m.lives[pid]--;
-      m.res = { pid, ok, card: m.pick, slot: m.slot }; c.setStage('bet', SHOW); return;
+      const card = m.slot === null ? null : m.pick, wrongAt = m.slot, before = m.line.length;
+      if (ok) { s.ok++; put(c, m.pick, m.slot); } else { m.lives[pid]--; if (card !== null) put(c, card, goodSlots(c, card)[0]); }
+      m.res = { pid, ok, card, slot: wrongAt, before, out: m.lives[pid] <= 0 }; c.setStage('bet', ok ? SHOW : SHOW_MISS); return;
     }
-    if (c.round.stage === 'bet') { if (nextTurn(c)) c.setStage('open', t.seconds); else c.setStage('locked', null); return; }
+    if (c.round.stage === 'bet') { if (nextTurn(c)) c.setStage('open', lineupSecs(t)); else c.setStage('locked', null); return; }
     c.setStage('locked', null);
   },
   submit(c, pid, payload) {
@@ -89,11 +90,11 @@ export const lineup: ModeImpl = {
 /** Eingriff des Showmasters: Zug überspringen (kostet kein Leben) oder die letzte Entscheidung umdrehen. */
 export function lineupHost(c: Ctx, op: 'skip' | 'ok' | 'no'): boolean {
   const m = c.round.m, t = T(c); if (c.task.mode !== 'lineup') return false;
-  if (op === 'skip') { if (c.round.stage !== 'open') return false; if (nextTurn(c)) c.setStage('open', t.seconds); else c.setStage('locked', null); return true; }
+  if (op === 'skip') { if (c.round.stage !== 'open') return false; if (nextTurn(c)) c.setStage('open', lineupSecs(t)); else c.setStage('locked', null); return true; }
   const r = m.res; if (c.round.stage !== 'bet' || !r || r.card === null || r.ok === (op === 'ok')) return false;
   const s = m.stat[r.pid];
-  if (op === 'ok') { const g = goodSlots(c, r.card); if (!g.length) return false; put(c, r.card, g[0]); s.ok++; m.lives[r.pid]++; r.ok = true; }
-  else { takeBack(c, r.card); s.ok--; m.lives[r.pid]--; r.ok = false; }
+  if (op === 'ok') { s.ok++; m.lives[r.pid]++; r.ok = true; } else { s.ok--; m.lives[r.pid]--; r.ok = false; }
+  r.out = m.lives[r.pid] <= 0;
   c.setStage('bet', SHOW); return true;
 }
 /** Kartenbilder dürfen jederzeit gezeigt werden: Alle Karten liegen offen zur Auswahl, geheim ist nur der Wert. */

@@ -113,6 +113,7 @@ export function buildPreview(rawTask: unknown, scenes: Record<string, Scene>, me
       H({ k: 'h.lock' }); snap('Gesperrt'); break;
     }
     case 'match': {
+      room.round!.m = { L: [0, 1, 2, 3, 4, 5], R: t.order };        // Vorschau: feste Mischung, damit Bilder direkt aus der Frage kommen können
       snap('Aufgabe läuft');
       const posOf = (i: number) => t.order.indexOf(i);
       P(0, { k: 'submit', payload: { pairs: [0, 1, 2, 3, 4, 5].map(posOf), final: true } });

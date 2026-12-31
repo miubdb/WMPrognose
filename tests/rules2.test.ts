@@ -66,7 +66,7 @@ test('BLIND RANK: Standard bleibt „nacheinander“; Paketregel „sort“ zeig
   const rev = g.view('tv').round!.reveal; const pts = (task: any) => task.points;
   const t = g.eng.curTask(g.room) as any; void pts;
   const row = (i: number) => rev.rows.find((r: any) => r.pid === g.ids[i]);
-  assert.equal(row(0).correct, 5); assert.equal(row(0).points, t.points);
+  assert.equal(row(0).correct, 5); assert.equal(row(0).points, t.points + Math.round(100 * t.points / 300), 'vollständig richtig: mit Tempo-Bonus (alle gleich schnell)');
   assert.equal(rev.scoring, 'exact'); assert.equal(row(0).correct, 5);
   assert.equal(row(2).correct, 3, 'Sortier-Variante: je Begriff auf exakt richtiger Position (2 vertauscht → 3 von 5)'); assert.equal(row(2).points, Math.round(t.points * 3 / 5));
   assert.equal(row(1).correct, 1, 'umgekehrt: nur die Mitte stimmt'); assert.equal(row(1).points, Math.round(t.points / 5));
@@ -259,7 +259,7 @@ test('BLIND RANK Reus: Sortier-Variante wertet je Begriff auf exakt richtiger Po
   orders.forEach((o, i) => g.pl(i, { k: 'submit', payload: { order: o } }));   // Spieler 7 (Index 6) gibt nicht ab
   g.advance(60_000); assert.equal(g.room.round!.stage, 'locked'); g.host({ k: 'h.reveal' });
   const rev = g.view('tv').round!.reveal; const row = (i: number) => rev.rows.find((r: any) => r.pid === g.ids[i]);
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(i => row(i).points), [250, 150, 50, 150, 0, 250]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(i => row(i).points), [333, 150, 50, 150, 0, 333]);
   assert.deepEqual(rev.missing, [g.ids[6]], 'Spieler ohne Abgabe steht in der Auflösung');
   // klassisch (Paketregel „sequence“): Paarwertung bleibt
   const c = r3game(7, { ...R3, rules: { ...R3.rules, rankVariant: 'sequence' } }); c.goto('s5-r3', 1); c.host({ k: 'h.begin' }); assert.equal(c.view(0).round!.data.variant, 'sequence');

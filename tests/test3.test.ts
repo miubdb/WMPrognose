@@ -43,17 +43,17 @@ test('AUS DER REIHE, wachsende Reihe: letzter Platz beginnt, richtig/falsch, Leb
   assert.deepEqual(d.order, [c, a, b]); assert.equal(d.turn, c); assert.equal(d.pool.length, 4); assert.ok(d.pool.every((x: any) => x.value === null));
   assert.equal(g.P(a, { card: 1 }).ok, false); assert.ok(g.P(c, { card: 1, k: d.k }).ok); assert.equal(g.d().pick, 1); assert.ok(g.P(c, { card: 2, k: d.k }).ok);      // umentscheiden erlaubt
   assert.ok(g.P(c, { card: 2, slot: 1, k: d.k }).ok); d = g.d(); assert.equal(d.res.ok, true); assert.deepEqual(d.line.map((x: any) => x.i), [0, 2]);
-  g.H({ k: 'h.lock' }); assert.equal(g.d().turn, a); g.P(a, { card: 1, slot: 2 }); d = g.d(); assert.equal(d.res.ok, false); assert.equal(d.lives[a], 1); assert.equal(d.pool.length, 3); assert.equal(d.pool.find((x: any) => x.i === 1).value, null);
+  g.H({ k: 'h.lock' }); assert.equal(g.d().turn, a); g.P(a, { card: 1, slot: 2 }); d = g.d(); assert.equal(d.res.ok, false); assert.equal(d.lives[a], 1); assert.equal(d.pool.length, 2, 'falsch gelegte Karte liegt jetzt richtig'); assert.deepEqual(d.line.map((x: any) => x.i), [0, 1, 2]); assert.equal(d.res.slot, 2);
   assert.ok(g.H({ k: 'h.turn', op: 'ok' }).ok); assert.equal(g.d().lives[a], 2); assert.deepEqual(g.d().line.map((x: any) => x.i), [0, 1, 2]); assert.ok(g.H({ k: 'h.turn', op: 'no' }).ok); assert.equal(g.d().lives[a], 1);
   g.H({ k: 'h.lock' }); assert.equal(g.d().turn, b); assert.ok(g.H({ k: 'h.turn', op: 'skip' }).ok); assert.equal(g.d().lives[b], 2); assert.equal(g.d().turn, c);
-  g.wait(46); assert.equal(g.d().res.slot, null); assert.equal(g.d().lives[c], 1); g.wait(7);
+  g.wait(21); assert.equal(g.d().res.slot, null); assert.equal(g.d().lives[c], 1); g.wait(7);
   for (let i = 0; i < 20 && g.room.round!.stage !== 'locked'; i++) { const e = g.d(); if (g.room.round!.stage === 'open') { const card = e.pool[0].i, val = (line().items[card] as any).value; g.P(e.turn, { card, slot: e.line.filter((x: any) => x.value < val).length }); } g.H({ k: 'h.lock' }); }
-  assert.equal(g.d().pool.length, 0); g.H({ k: 'h.reveal' }); const rows = g.room.round!.result!.reveal.rows; assert.equal(rows.reduce((s: number, r: any) => s + r.ok, 0), 4); assert.ok(rows.every((r: any) => r.points === r.ok * 100 + (r.alive && r.ok ? 100 : 0)));
+  assert.equal(g.d().pool.length, 0); g.H({ k: 'h.reveal' }); const rows = g.room.round!.result!.reveal.rows; assert.equal(rows.reduce((s: number, r: any) => s + r.ok, 0), 3); assert.ok(rows.every((r: any) => r.points === r.ok * 100 + (r.alive && r.ok ? 100 : 0)));
 });
 test('AUS DER REIHE: gleiche Werte passen an jede angrenzende Stelle; zwei Fehler = raus; Rest endet', () => {
   const g = game([line({ items: [['A', 5], ['B', 5], ['C', 9], ['D', 1]].map(([name, value]) => ({ name, value })) })], 2); g.open(); g.H({ k: 'h.begin' }); const [a, b] = g.ids;
   g.P(a, { card: 1, slot: 0 }); assert.equal(g.d().res.ok, true); g.H({ k: 'h.lock' });
-  g.P(b, { card: 2, slot: 0 }); assert.equal(g.d().lives[b], 1); g.H({ k: 'h.lock' }); g.H({ k: 'h.turn', op: 'skip' }); g.P(b, { card: 2, slot: 0 }); assert.equal(g.d().lives[b], 0); g.H({ k: 'h.lock' }); assert.equal(g.room.round!.stage, 'locked');
+  g.P(b, { card: 2, slot: 0 }); assert.equal(g.d().lives[b], 1); g.H({ k: 'h.lock' }); g.H({ k: 'h.turn', op: 'skip' }); g.P(b, { card: 3, slot: 3 }); assert.equal(g.d().lives[b], 0); assert.equal(g.d().res.out, true); g.H({ k: 'h.lock' }); assert.equal(g.room.round!.stage, 'locked');
 });
 test('AUS DER REIHE, Rangliste: genauer Platz, geteilte Ränge, relative Variante', () => {
   const items = [['A', 1], ['B', 2], ['C', 2], ['D', 4], ['E', 5]].map(([name, value]) => ({ name, value })), t: any = T(line({ variant: 'rank', place: 'exact', items, start: 3 })); assert.deepEqual(rankPlaces(t, 1), [1, 2]);

@@ -10,7 +10,7 @@ const any = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 const near = (v: number, f: number) => Math.round((v + (Math.random() - 0.5) * 2 * f * Math.max(1, Math.abs(v))) * 100) / 100;
 
 /** Nächste Aktion eines Bots – oder null, wenn er gerade nichts zu tun hat. */
-export function botAction(v: View, t: TaskDef | null, pid: string): Action | null {
+export function botAction(v: View, t: TaskDef | null, pid: string, m?: any): Action | null {
   if (v.room.phase === 'wall') return v.isPicker ? (o => (o.length ? { k: 'pick', tileId: (any(o) as any).id } as Action : null))(v.wall!.tiles.filter(x => x.status === 'open' && !x.blocked)) : null;
   const r = v.round; if (!r || !t || v.room.showPaused || r.pausedLeft !== null && !r.buzzer?.active) return null;
   const d = r.data ?? {}, good = Math.random() < 0.6, say = (payload: any): Action => ({ k: 'submit', payload });
@@ -22,7 +22,7 @@ export function botAction(v: View, t: TaskDef | null, pid: string): Action | nul
     case 'estimate': return r.stage === 'open' ? say({ value: Math.max(0, near(t.answer, good ? 0.15 : 0.8)) }) : (g => (d.maxBet > 0 && g.length ? say({ amount: Math.floor(d.maxBet / 2), target: any(g) }) : say({ amount: 0, target: null })))((d.guesses ?? []).map((x: any) => x.pid));
     case 'glitch': return say({ x: Math.round(100 + Math.random() * 800), y: Math.round(60 + Math.random() * 480) });
     case 'unique': return say({ answer: good ? any(t.valid).name : 'Phantasiewort' });
-    case 'match': { const p = [0, 1, 2, 3, 4, 5].map(i => t.order.indexOf(i)); if (!good) [p[0], p[1]] = [p[1], p[0]]; return say({ pairs: p, final: true }); }
+    case 'match': { const L: number[] = m?.L ?? [0, 1, 2, 3, 4, 5], R: number[] = m?.R ?? t.order, p = L.map(i => R.indexOf(i)); if (!good) [p[0], p[1]] = [p[1], p[0]]; return say({ pairs: p, final: true }); }
     case 'link': case 'twist': case 'pixel': case 'sound': return say({ answer: good ? t.answer : 'Keine Ahnung' });
     case 'vote': return say({ target: any(v.players).id });
     case 'corridor': return say({ low: Math.round(t.answer * (good ? 0.8 : 1.3)), high: Math.round(t.answer * 1.6) });
@@ -53,7 +53,7 @@ export function botTick(eng: Engine, room: Room, now: number): boolean {
     if (!w || w.key !== key) { m.set(p.id, { key, at: now + 1500 + Math.random() * 4500 }); continue; }
     if (now < w.at) continue; w.at = now + 5000;                               // klappt eine Eingabe nicht, später noch einmal
     if (room.phase === 'round' && !z.bz && eng.curTask(room)?.mode !== 'panic' && eng.hasAnswered(room, p.id, now)) continue;
-    const a = botAction(eng.buildView(room, { role: 'player', pid: p.id }, now), eng.curTask(room), p.id);
+    const a = botAction(eng.buildView(room, { role: 'player', pid: p.id }, now), eng.curTask(room), p.id, r?.m);
     if (a && eng.act(room, { role: 'player', pid: p.id }, '', a, now).ok) changed = true;
   }
   return changed;

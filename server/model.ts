@@ -39,6 +39,16 @@ export interface RoundState {
   result: { entries: { pid: string; delta: number; label: string }[]; reveal: any; /** Proberunde: Punkte, die es gegeben hätte */ shown?: { pid: string; delta: number; label: string }[] } | null;
   /** Anzahl Neustarts dieser Aufgabe (für Schlüssel/Audit) */
   attempt: number;
+  /** Regeln dieses Spiels waren schon zu sehen: nur kurze Ankündigung statt Regelkarte */
+  quick?: boolean;
+  /** Zeitpunkt, zu dem die Frage von selbst startet (null = der Showmaster startet) */
+  goAt?: number | null;
+  /** Der Showmaster hat gestartet, es fehlen aber noch Karten auf Handys: spätestens dann geht es los */
+  waitUntil?: number;
+  ready?: Record<string, true>;
+  /** Nach „Zurück“ nicht sofort wieder automatisch auflösen */
+  hold?: boolean;
+  frozenAt?: number;
 }
 
 export interface Room {
@@ -54,6 +64,14 @@ export interface Room {
   hostKeyHash: string;
   hostPin: string;
   hostPinHash: string;
+  /** frühere Showmaster-Geräte: sehen nur noch die kleine Verwaltungsansicht */
+  deskKeys?: string[];
+  /** Regelkarte vom Showmaster noch einmal eingeblendet */
+  rulesOpen?: boolean;
+  /** letzte Mischungen (gegen wiederkehrende Muster) */
+  boards?: number;
+  mix?: Record<string, string>;
+  tileStartedAt?: number;
   phase: Phase;
   joinOpen: boolean;
   showPaused: boolean;
@@ -73,7 +91,7 @@ export interface Room {
   round: RoundState | null;
   scoreLog: ScoreEntry[];
   scoreSeq: number;
-  scoreboard: { title: string; reason: string; prev: Record<string, number>; manual?: boolean } | null;
+  scoreboard: { title: string; reason: string; prev: Record<string, number>; first?: boolean; manual?: boolean } | null;
   lastBoard: Record<string, number>;
   ceremonyStep: number;
   tilesPlayed: number;

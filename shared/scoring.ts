@@ -7,6 +7,15 @@ export const GEO_TABLE = [1, 0.8, 0.65, 0.5, 0.35, 0.2, 0.1];
 export const EST_TABLE = [1, 0.75, 0.55, 0.4, 0.28, 0.18, 0.1];
 
 /** Prozentwert für Platz p (1-basiert) bei n Spielern – interpoliert die 7er-Tabelle. */
+/** Tempo-Bonus für vollständig richtige Lösungen (Matchmaker, Sortier's!): Die Schnellsten bekommen mehr, Teillösungen nie.
+ *  Bei bis zu 5 Spielern 25 Punkte je Platz, bei mehr höchstens 100 insgesamt (bezogen auf 300 Punkte). Wer höchstens eine halbe Sekunde auseinanderliegt, teilt sich den besseren Platz. */
+export const TIE_MS = 500;
+export function speedBonus(solved: { pid: string; ms: number }[], players: number, budget = 300): Record<string, { bonus: number; place: number }> {
+  const s = solved.slice().sort((a, b) => a.ms - b.ms), step = (players > 5 ? 100 / (players - 1) : 25) * budget / 300, out: Record<string, { bonus: number; place: number }> = {};
+  let first = 0, place = 1;
+  s.forEach((x, i) => { if (i === 0 || x.ms - first > TIE_MS) { first = x.ms; place = i + 1; } out[x.pid] = { place, bonus: Math.max(0, Math.round(step * (players - place))) }; });
+  return out;
+}
 export function placeFactor(table: number[], place: number, n: number): number {
   if (n <= 1) return table[0];
   const pos = ((place - 1) * (table.length - 1)) / (n - 1);
@@ -35,14 +44,14 @@ export function rankAscending(items: { pid: string; value: number }[], eps = 0):
  * - d ≤ frei (Treffer-Toleranz): volle Punkte; danach stetig fallend, unabhängig von den Mitspielern.
  * - Skala S je Karte (Entfernung, bei der noch ≈ 37 % übrig sind): Deutschland 50 km, Europa 180 km, Welt 600 km.
  */
-export const GEO_SCALE: Record<'germany' | 'europe' | 'world', { scaleKm: number; freeKm: number }> = {
-  germany: { scaleKm: 50, freeKm: 2 },       // Karte ≈ 850 km breit
-  europe: { scaleKm: 180, freeKm: 5 },       // Karte ≈ 4.000 km breit
-  world: { scaleKm: 600, freeKm: 15 },       // Weltkarte
-};
+/** Faktor gegenüber der Deutschlandkarte: Auf größeren Karten zählen entsprechend größere Entfernungen (Europa ab 1.000 km, Welt ab 3.000 km keine Punkte). */
+export const GEO_SCALE: Record<'germany' | 'europe' | 'world', number> = { germany: 1, europe: 4, world: 12 };
+/** Anteil der Punkte nach Entfernung (Deutschlandkarte): bis 1 km voll, 5 km 250, 10 km 200, 25 km 150, 50 km 100, 100 km 40, ab 250 km 0 – jeweils von 300, dazwischen fließend. */
+const GEO_STEPS: [number, number][] = [[1, 1], [5, 250 / 300], [10, 200 / 300], [25, 150 / 300], [50, 100 / 300], [100, 40 / 300], [250, 0]];
 export function geoFraction(km: number, map: 'germany' | 'europe' | 'world' = 'germany'): number {
-  const { scaleKm, freeKm } = GEO_SCALE[map] ?? GEO_SCALE.germany;
-  return km <= freeKm ? 1 : Math.exp(-(km - freeKm) / scaleKm);
+  const d = km / (GEO_SCALE[map] ?? 1); if (d <= GEO_STEPS[0][0]) return 1;
+  for (let i = 1; i < GEO_STEPS.length; i++) { const [a, x] = GEO_STEPS[i - 1], [b, y] = GEO_STEPS[i]; if (d <= b) return x + (y - x) * (d - a) / (b - a); }
+  return 0;
 }
 export function geoPoints(km: number, budget: number, map: 'germany' | 'europe' | 'world' = 'germany'): number {
   return Math.round(budget * geoFraction(km, map));
@@ -55,9 +64,9 @@ export function scoreGeo(
   map: 'germany' | 'europe' | 'world' = 'germany',
 ) {
   const result: Record<string, { km: number; place: number; points: number }> = {};
-  const dists = Object.entries(guesses).map(([pid, g]) => ({ pid, km: Math.round(haversineKm(g, answer)) }));
+  const dists = Object.entries(guesses).map(([pid, g]) => ({ pid, km: haversineKm(g, answer) }));
   const ranked = rankAscending(dists.map(d => ({ pid: d.pid, value: d.km })), 0);   // Platz nur zur Anzeige, nicht für die Punkte
-  for (const r of ranked) result[r.pid] = { km: r.value, place: r.place, points: geoPoints(r.value, budget, map) };
+  for (const r of ranked) result[r.pid] = { km: r.value < 10 ? Math.round(r.value * 10) / 10 : Math.round(r.value), place: r.place, points: geoPoints(r.value, budget, map) };
   return result;
 }
 
@@ -347,3 +356,8 @@ export const IMPOSTOR_SURVIVE = 300, IMPOSTOR_GUESS = 150, IMPOSTOR_CATCH = 100;
 /** ZEITSPRUNG: Feld 0..4 (vor dem ersten Anker … nach dem letzten), in das das Jahr gehört. */
 export function timelineSlot(anchorYears: number[], year: number): number { return anchorYears.filter(y => y < year).length; }
 export function timelinePoints(slot: number, correct: number): number { return slot === correct ? TIMELINE_EXACT : Math.abs(slot - correct) === 1 ? TIMELINE_NEAR : 0; }
+
+// ---------- AUS DER REIHE ----------
+/** Zeit je Zug. 45 Sekunden war nur die alte Vorgabe und zog die Runde in die Länge: Gespeicherte Spiele damit laufen jetzt mit 20. */
+export const LINEUP_SECONDS = 20;
+export const lineupSecs = (t: { seconds: number }) => (t.seconds === 45 ? LINEUP_SECONDS : t.seconds);

@@ -219,7 +219,11 @@ test('Host-Reload & Host-Wechsel per PIN; falscher Schlüssel wird abgewiesen; S
   const login = await post(e, `/api/rooms/${s.code}/host-login`, { pin: s.hostPin });
   assert.equal(login.status, 200);
   const h3 = new Client(e, 'host', s.code, login.body.hostKey); await h3.connect();
-  await h2.waitFor(() => h2.kicked === 'host_elsewhere' || h2.closed, 2000);
+  // der Laptop bleibt mit der Verwaltungsansicht verbunden, moderiert aber nicht mehr und sieht weder PIN noch Lösungen
+  await h2.waitFor(v => !!v.desk && v.desk.hosts === 1, 2000); assert.equal(h2.kicked, null); assert.equal(h2.view!.host, undefined); assert.ok(!JSON.stringify(h2.view).includes(s.hostPin));
+  assert.equal((await h2.act({ k: 'h.end' })).err, 'forbidden'); await h3.waitFor(v => v.host?.desks === 1);
+  const again = new Client(e, 'host', s.code, s.hostKey); await again.connect(); assert.ok(again.view!.desk, 'auch nach dem Neuladen'); again.disconnect();
+  const back = await h2.act({ k: 'desk.takeover' } as any); assert.ok(back.info.hostKey); await h3.waitFor(v => !!v.desk); const h4 = new Client(e, 'host', s.code, back.info.hostKey); await h4.connect(); assert.ok(h4.view!.host); h4.disconnect();
   assert.equal(h3.view!.room.phase, 'wall');
   closeAll(s); h3.disconnect(); h2.disconnect();
 });
@@ -279,7 +283,7 @@ test('Fehlende Spielerantwort = 0 Punkte; Host-Korrektur (auch ins Minus); Neust
   await s.host.act({ k: 'h.restartTask' });
   await s.host.waitFor(v => v.round?.stage === 'intro');
   assert.equal(score(0), START);
-  await s.host.act({ k: 'h.begin' });
+  await s.host.act({ k: 'h.begin' }); await s.players[0].waitFor(v => v.round?.stage === 'open');
   const r = await s.players[0].act({ k: 'submit', payload: { lat: ANS0.lat, lon: ANS0.lon } });
   assert.ok(r.ok, 'nach Neustart kann erneut abgegeben werden');
   closeAll(s);

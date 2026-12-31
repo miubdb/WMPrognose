@@ -101,7 +101,7 @@ test('Transfer Online -> Lokal: vollständiger Spieleabend inkl. eigener Glitch-
   await host.act({ k: 'h.reveal' }); for (const gr of (host.view!.round?.data?.groups ?? [])) if (gr.state === 'unknown') await host.act({ k: 'h.review', groupKey: gr.key, decision: 'invalid' }); await host.act({ k: 'h.reveal' }); await host.waitFor(v => v.round?.stage === 'reveal');
   const sc = (id: string) => host.view!.players.find(p => p.id === id)!.score!;
   assert.ok(sc(ids[0]) >= 150 + 700, 'Treffer bringt 70–100 % von 1000 Punkten'); assert.equal(sc(ids[1]), 150); assert.equal(sc(ids[2]), 150);
-  assert.match(host.view!.round!.reveal.explain, /Beta hat 2 Siege/);
+  assert.equal(host.view!.round!.reveal.explain, undefined, 'Zusatztexte kommen nicht in die Show');
   pcs.forEach(c => c.disconnect()); host.disconnect();
   void glitchZones;
 });

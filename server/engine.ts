@@ -9,7 +9,7 @@ import { BRAND_NAME } from '../shared/brand';
 import { mediaToken } from './newmodes2';
 import { expandShowSteps, hashSeed, rng, shuffled } from '../shared/util';
 import type { PlanStep, PlayerRec, Room, RoundState } from './model';
-import { MODES, type Audience, type Ctx } from './modes';
+import { matchMix, MODES, type Audience, type Ctx } from './modes';
 import { buzzHost, buzzTick, buzzView, BUZZER_MODES, judge } from './buzzer';
 import { hiloImage } from './hilo';
 import { lineupHost, lineupImage } from './lineup';
@@ -28,6 +28,8 @@ export const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 export const MAX_PLAYERS = 8;
 const MAX_LOG = 150;
 const MAX_PROCESSED = 600;
+/** Kurze Ankündigung vor Folgefragen, Atempause vor der automatischen Auflösung, längste Wartezeit auf ladende Karten. */
+export const QUICK_START = 2500, AUTO_REVEAL = 1200, MAP_WAIT = 10_000;
 
 export const DEFAULT_PLAN: PlanStep[] = ['wall', 'wall', 'wall', 'board', 'surprise', 'board', 'wall', 'wall', 'wall', 'board', 'final'];
 
@@ -41,8 +43,8 @@ const UNDO_LABEL: Record<string, string> = {
   'h.restartTask': 'Frage neu gestartet', 'h.ceremonyNext': 'Siegerehrung weiter', 'h.backToWall': 'Zurück zur Spielwand', 'h.end': 'Show beendet', 'h.startShow': 'Show gestartet', 'h.scoreboard': 'Zwischenstand gezeigt', 'h.skipPractice': 'Proberunde übersprungen', 'h.turn': 'Zug geändert',
 };
 const UNDO_MAX = 25;
-const SNAP_SKIP = new Set(['players', 'processed', 'processedOrder', 'log', 'seq', 'code', 'hostKeyHash', 'hostPin', 'hostPinHash', 'sound', 'music', 'reduced', 'teams', 'auto', 'soundTest', 'nextPlayerNo', 'showPaused', 'frozen']);
-interface UndoStep { label: string; at: number; snap: string; frozen: boolean }
+const SNAP_SKIP = new Set(['players', 'processed', 'processedOrder', 'log', 'seq', 'code', 'hostKeyHash', 'hostPin', 'hostPinHash', 'deskKeys', 'mix', 'sound', 'music', 'reduced', 'teams', 'auto', 'soundTest', 'nextPlayerNo', 'showPaused', 'frozen']);
+interface UndoStep { label: string; at: number; snap: string; frozen: boolean; spot: string }
 
 export class Engine {
   private undo = new WeakMap<Room, UndoStep[]>();
@@ -94,11 +96,14 @@ export class Engine {
   checkHost(room: Room, key: string | undefined): boolean {
     return !!key && sha(key) === room.hostKeyHash;
   }
+  /** Gerät, das die Show vorher geführt hat (meist der Laptop): darf die Verwaltungsansicht sehen, aber nicht moderieren. */
+  checkDesk(room: Room, key: string | undefined): boolean { return !!key && !!room.deskKeys?.includes(sha(key)); }
   hostLoginPin(room: Room, pin: string): boolean {
     return sha(String(pin).trim()) === room.hostPinHash;
   }
   /** Host-Schlüssel rotieren (PIN-Login auf neuem Gerät). */
   rotateHostKey(room: Room): string {
+    room.deskKeys = [room.hostKeyHash, ...(room.deskKeys ?? [])].slice(0, 4);
     const key = randomBytes(24).toString('base64url');
     room.hostKeyHash = sha(key);
     return key;
@@ -268,7 +273,7 @@ export class Engine {
       case 'scoreboard': return { wait: 11, a: { k: 'h.continue' } };
       case 'ceremony': return room.ceremonyStep < done ? { wait: 7, a: { k: 'h.ceremonyNext' } } : null;
       case 'round': if (!r) return null;
-        if (r.stage === 'intro') return { wait: r.taskIndex === 0 ? 15 : 5, a: { k: 'h.begin' } };
+        if (r.stage === 'intro') return r.goAt || r.waitUntil ? null : { wait: r.quick ? 5 : 15, a: { k: 'h.begin' } };
         if (r.stage === 'locked') { const c = this.ctx(room, 0); return c && MODES[c.task.mode].blockReveal?.(c) ? null : { wait: 3, a: { k: 'h.reveal' } }; }
         if (r.stage === 'reveal') return { wait: 14, a: { k: 'h.next' } };
     }
@@ -293,9 +298,11 @@ export class Engine {
   private remember(room: Room, a: Action, now: number) {
     const label = UNDO_LABEL[a.k]; if (!label) return;
     const list = this.undo.get(room) ?? []; this.undo.set(room, list);
-    list.push({ label, at: now, frozen: room.frozen, snap: JSON.stringify(room, (k, v) => (k !== '' && SNAP_SKIP.has(k) ? undefined : v)) });
+    list.push({ label, at: now, frozen: room.frozen, spot: this.spot(room), snap: JSON.stringify(room, (k, v) => (k !== '' && SNAP_SKIP.has(k) ? undefined : v)) });
     if (list.length > UNDO_MAX) list.shift();
   }
+  /** Welche Frage bzw. welcher Programmpunkt gerade läuft – „Zurück“ über diese Grenze fragt vorher nach. */
+  private spot(room: Room) { const r = room.round; return room.phase === 'round' && r ? `${r.tileId}#${r.taskIndex}` : `${room.phase}|${room.planIdx}`; }
   private undoLast(room: Room, now: number): ActResult {
     const s = this.undo.get(room)?.pop(); if (!s) return { ok: false, err: 'nothing_to_undo' };
     const old = JSON.parse(s.snap); const live = room as any;
@@ -303,6 +310,7 @@ export class Engine {
     Object.assign(live, old);
     const r = room.round, dt = now - s.at;
     if (r) {                                            // Uhr dort fortsetzen, wo sie stand
+      r.goAt = null; r.waitUntil = undefined; r.hold = true; delete r.frozenAt;                // nach „Zurück“ entscheidet der Showmaster, wann es weitergeht
       r.stageStartedAt += dt; if (r.deadline !== null) { r.deadline += dt; if (room.frozen) { r.pausedLeft = Math.max(0, r.deadline - now); r.deadline = null; } }
       else if (r.pausedLeft !== null && !room.frozen) { r.deadline = now + r.pausedLeft; r.pausedLeft = null; }
       const b = r.m?.bz; if (b) { b.gen += 1000; b.openAt = now; if (b.answerUntil) b.answerUntil += dt; if (b.decideAt) b.decideAt += dt; }
@@ -315,6 +323,18 @@ export class Engine {
   private stageTick(room: Room, now: number): boolean {
     const c = this.ctx(room, now);
     if (!c || room.phase !== 'round') return false;
+    if (!room.frozen && !room.showPaused) {
+      const q = c.round;
+      if (q.stage === 'intro' && (q.waitUntil ? now >= q.waitUntil || !this.waiting(room, c).length : q.goAt && now >= q.goAt)) {
+        if (!q.waitUntil && this.waiting(room, c).length) { q.waitUntil = now + MAP_WAIT; this.bump(room); return true; }
+        this.beginTask(room, c, now); this.bump(room); return true;
+      }
+      // Alle haben abgegeben oder die Zeit ist um: von selbst auflösen – außer der Showmaster muss noch etwas entscheiden
+      if ((q.stage === 'locked' || q.stage === 'review') && !q.hold && now - q.stageStartedAt >= AUTO_REVEAL && !MODES[c.task.mode].blockReveal?.(c)) {
+        this.remember(room, { k: 'h.reveal' }, now); const res = this.doReveal(room, c, now);
+        if (res.ok) { this.autoSync(room, now); this.bump(room); return true; } this.undo.get(room)?.pop(); q.hold = true;
+      }
+    }
     if (!room.frozen && buzzTick(c)) { this.bump(room); return true; }
     const r = c.round;
     let changed = false;
@@ -330,6 +350,9 @@ export class Engine {
     if (changed) this.bump(room);
     return changed;
   }
+  /** Handys, die bei einer Kartenfrage noch laden (nur verbundene echte Spieler). */
+  private waiting(room: Room, c: Ctx): string[] { return c.task.mode !== 'geo' ? [] : c.players.filter(p => !p.bot && this.liveSet.has(room.code + ':' + p.id) && !c.round.ready?.[p.id]).map(p => p.id); }
+  private beginTask(room: Room, c: Ctx, now: number) { const r = c.round; r.goAt = null; r.waitUntil = undefined; room.rulesOpen = false; MODES[c.task.mode].begin(c); this.log(room, now, `Aufgabe ${r.taskIndex + 1} gestartet`); }
   private afterSubmit(room: Room, c: Ctx) {
     const mode = MODES[c.task.mode];
     for (let i = 0; i < 6 && mode.complete?.(c); i++) mode.advance(c);
@@ -358,6 +381,12 @@ export class Engine {
     return this.hostAction(room, a, now);
   }
 
+  rid(r: RoundState) { return `${r.tileId}#${r.taskIndex}#${r.attempt}`; }
+  /** Eingaben gelten nur für die Frage und Phase, die beim Absenden auf dem Handy zu sehen war. */
+  private stale(c: Ctx, a: { rid?: string; st?: string }): ActResult | null {
+    if (a.rid !== undefined && a.rid !== this.rid(c.round)) return { ok: false, err: 'stale' };
+    return a.st !== undefined && a.st !== c.round.stage ? { ok: false, err: 'closed' } : null;
+  }
   private playerAction(room: Room, pid: string, a: Action, now: number): ActResult {
     const p = this.active(room).find(x => x.id === pid);
     if (!p) return { ok: false, err: 'unknown_player' };
@@ -365,7 +394,7 @@ export class Engine {
       case 'submit': {
         if (room.phase !== 'round' || !room.round) return { ok: false, err: 'no_round' };
         if (room.showPaused) return { ok: false, err: 'paused' };
-        const c = this.ctx(room, now)!;
+        const c = this.ctx(room, now)!, old = this.stale(c, a); if (old) return old;
         const r = MODES[c.task.mode].submit(c, pid, a.payload);
         if (r.ok && !r.dup) { this.afterSubmit(room, c); }
         return r;
@@ -373,8 +402,14 @@ export class Engine {
       case 'hint': {
         const c = this.ctx(room, now);
         if (!c || room.phase !== 'round') return { ok: false, err: 'no_round' };
+        const old = this.stale(c, a); if (old) return old;
         const m = MODES[c.task.mode];
         return m.hint ? m.hint(c, pid) : { ok: false, err: 'unsupported' };
+      }
+      case 'ready': {
+        const c = this.ctx(room, now); if (!c || room.phase !== 'round' || a.rid !== this.rid(c.round)) return { ok: false, err: 'stale' };
+        if (c.round.ready?.[pid]) return { ok: true, dup: true };
+        (c.round.ready ??= {})[pid] = true; return { ok: true };
       }
       case 'pick': {
         if (room.phase !== 'wall' || room.pickerId !== pid) return { ok: false, err: 'not_your_turn' };
@@ -426,7 +461,7 @@ export class Engine {
     return { ok: true };
   }
   private startRound(room: Room, t: TileDef, now: number) {
-    room.phase = 'round';
+    room.phase = 'round'; room.rulesOpen = false; room.tileStartedAt = now;
     room.round = this.freshRound(t.id, Math.max(0, this.nextTask(room, t, 0)), now);
     room.scoreboard = null;
   }
@@ -434,6 +469,13 @@ export class Engine {
   private nextTask(room: Room, t: TileDef, i: number): number { while (i < t.tasks.length && room.noPractice && t.tasks[i].practice) i++; return i < t.tasks.length ? i : -1; }
   private freshRound(tileId: string, taskIndex: number, now: number, attempt = 0): RoundState {
     return { tileId, taskIndex, stage: 'intro', stageStartedAt: now, deadline: null, pausedLeft: null, stageSeconds: null, m: {}, pm: {}, result: null, attempt };
+  }
+  /** Folgefrage im selben Spiel: keine Regelkarte mehr, startet nach kurzer Ankündigung von selbst. Rollen (Duell, Entschärfer, Hochstapler) wählt weiter der Showmaster. */
+  private followUp(room: Room, taskIndex: number, now: number, attempt = 0) {
+    const old = room.round!, keep = old.m?.buzzerSet, fix = attempt ? old.m?.buzzerNow : undefined;
+    room.rulesOpen = false; room.round = this.freshRound(old.tileId, taskIndex, now, attempt); const r = room.round; r.quick = true;
+    if (keep) r.m = { buzzerSet: keep, ...(fix ? { buzzerNow: true } : {}) };                       // Buzzer-Wahl gilt für die ganze Runde
+    const c = this.ctx(room, now)!; r.goAt = MODES[c.task.mode].propose ? null : now + QUICK_START;
   }
   private enterPlan(room: Room, now: number) {
     room.pickerId = null;
@@ -482,8 +524,9 @@ export class Engine {
         room.scoreboard = {
           title: finalNext ? (this.boardName(room) === 'Zwischenstand' ? 'Letzter sichtbarer Stand' : `Letztes ${this.boardName(room)}`) : this.boardName(room),
           reason: finalNext ? 'Im Finale wird die Rangliste verborgen – alles ist noch möglich!' : `Nach ${nPlayed} gespielten ${room.flow === 'show' ? 'Runden' : 'Kategorien'}${afterSurprise ? ' und der Überraschungsrunde' : ''}`,
-          prev,
+          prev, ...(room.boards ? {} : { first: true }),
         };
+        room.boards = (room.boards ?? 0) + 1;
         room.lastBoard = Object.fromEntries(this.active(room).map(p => [p.id, p.score]));
         break;
       }
@@ -512,13 +555,14 @@ export class Engine {
     this.nextPlan(room, now);
   }
   private freeze(room: Room, now: number) {
+    const r = room.round; if (r && !room.frozen) r.frozenAt = now;
     room.frozen = true;
-    const r = room.round;
     if (r && r.deadline !== null) { r.pausedLeft = Math.max(0, r.deadline - now); r.deadline = null; }
   }
   private unfreeze(room: Room, now: number) {
     room.frozen = false;
     const r = room.round;
+    if (r?.frozenAt) { const d = now - r.frozenAt; r.stageStartedAt += d; if (r.goAt) r.goAt += d; delete r.frozenAt; }          // Pausen zählen nicht als Antwortzeit
     if (r && r.pausedLeft !== null) { r.deadline = now + r.pausedLeft; r.pausedLeft = null; }
   }
   private forceLock(c: Ctx) {
@@ -532,6 +576,7 @@ export class Engine {
     this.forceLock(c);
     if (MODES[c.task.mode].blockReveal?.(c)) return { ok: false, err: 'review_needed' };
     const res = MODES[c.task.mode].score(c);
+    delete res.reveal.explain;                                                    // Zusatztexte bleiben gespeichert, kommen aber nicht in die Show
     res.reveal = { ...res.reveal, missing: c.players.filter(p => !MODES[c.task.mode].answered(c, p.id)).map(p => p.id) };   // wer nichts abgegeben hat (für die TV-Auflösung)
     if (c.task.practice) {
       // Proberunde: Auflösung wie gewohnt, aber niemals Punkte buchen (gezeigte Punkte = „so wäre es gewertet worden“)
@@ -596,7 +641,7 @@ export class Engine {
       }
       case 'h.scoreboard': {
         if (a.show && room.phase === 'wall') {
-          room.scoreboard = { title: this.boardName(room), reason: 'Zwischendurch eingeblendet', prev: { ...room.lastBoard }, manual: true };
+          room.scoreboard = { title: this.boardName(room), reason: 'Zwischendurch eingeblendet', prev: { ...room.lastBoard }, manual: true, ...(room.boards ? {} : { first: true }) }; room.boards = (room.boards ?? 0) + 1;
           room.lastBoard = Object.fromEntries(this.active(room).map(p => [p.id, p.score]));
           room.phase = 'scoreboard';
           return ok;
@@ -676,7 +721,8 @@ export class Engine {
       }
       case 'h.begin': {
         if (r.stage !== 'intro') return { ok: true, dup: true };
-        mode.begin(c); this.log(room, now, `Aufgabe ${r.taskIndex + 1} gestartet`); return ok;
+        if (!r.waitUntil && this.waiting(room, c).length) { r.waitUntil = now + MAP_WAIT; return ok; }        // Karten laden noch; ein zweiter Druck startet trotzdem
+        this.beginTask(room, c, now); return ok;
       }
       case 'h.lock': {
         if (!(['view', 'open', 'bet'] as string[]).includes(r.stage)) return { ok: true, dup: true };
@@ -684,6 +730,12 @@ export class Engine {
         this.afterSubmit(room, c); return ok;
       }
       case 'h.turn': return ['skip', 'ok', 'no'].includes(a.op) && lineupHost(c, a.op) ? ok : bad('wrong_phase');
+      case 'h.rules': {
+        if (r.stage === 'intro' && !r.quick) return { ok: true, dup: true };
+        const on = !!a.show; if (on === !!room.rulesOpen) return { ok: true, dup: true }; room.rulesOpen = on;
+        if (on) this.freeze(room, now); else if (!room.showPaused) this.unfreeze(room, now);
+        return ok;
+      }
       case 'h.reveal': return this.doReveal(room, c, now);
       case 'h.judge': {
         const res = judge(c, !!a.ok); if (!res) return bad('nobody_active');
@@ -693,7 +745,7 @@ export class Engine {
       case 'h.buzzer': {
         if (r.stage !== 'intro' || !BUZZER_MODES.includes(c.task.mode)) return bad('wrong_phase');
         const o = normalizeBuzzer(a.opts); if (!o) return bad('invalid');
-        r.m = { ...(r.m ?? {}), buzzerSet: o, buzzerNow: true }; return ok;
+        r.m = { ...(r.m ?? {}), buzzerSet: o, buzzerNow: true }; r.goAt = null; return ok;       // wer noch etwas einstellt, startet auch selbst
       }
       case 'h.mark': {
         if (r.stage !== 'reveal' || !r.result) return bad('not_revealed');
@@ -710,7 +762,7 @@ export class Engine {
       case 'h.skipPractice': {
         if (!c.task.practice) return bad('not_allowed');
         const tile = this.curTile(room)!; let i = r.taskIndex; while (i < tile.tasks.length && tile.tasks[i].practice) i++;
-        if (i < tile.tasks.length) room.round = this.freshRound(tile.id, i, now); else this.finishTile(room, now);
+        if (i < tile.tasks.length) this.followUp(room, i, now); else this.finishTile(room, now);
         return ok;
       }
       case 'h.next': {
@@ -718,8 +770,7 @@ export class Engine {
         const tile = this.curTile(room)!;
         const nt = this.nextTask(room, tile, r.taskIndex + 1);
         if (nt >= 0) {
-          const keep = r.m?.buzzerSet; room.round = this.freshRound(tile.id, nt, now); if (keep) room.round.m = { buzzerSet: keep };       // Buzzer-Wahl gilt für die ganze Runde
-          return ok;
+          this.followUp(room, nt, now); return ok;
         }
         this.finishTile(room, now); return ok;
       }
@@ -733,7 +784,7 @@ export class Engine {
       }
       case 'h.restartTask': {
         this.dropEntries(room, this.scoreKey(room)); this.recompute(room);
-        const keep = r.m?.buzzerSet, fix = r.m?.buzzerNow; room.round = this.freshRound(r.tileId, r.taskIndex, now, r.attempt + 1); if (keep) room.round.m = { buzzerSet: keep, ...(fix ? { buzzerNow: true } : {}) };
+        this.followUp(room, r.taskIndex, now, r.attempt + 1);
         this.log(room, now, `Aufgabe ${r.taskIndex + 1} wurde neu gestartet`);
         return ok;
       }
@@ -741,13 +792,14 @@ export class Engine {
         this.dropEntries(room, this.scoreKey(room)); this.recompute(room);
         const tile = this.curTile(room)!;
         const nt = this.nextTask(room, tile, r.taskIndex + 1);
-        if (nt >= 0) { const keep = r.m?.buzzerSet; room.round = this.freshRound(tile.id, nt, now); if (keep) room.round.m = { buzzerSet: keep }; }
+        if (nt >= 0) this.followUp(room, nt, now);
         else this.finishTile(room, now);
         return ok;
       }
       case 'h.skipTile': this.finishTile(room, now); return ok;
       case 'h.review': {
         if ((c.task.mode !== 'unique' && c.task.mode !== 'link') || (r.stage !== 'review' && r.stage !== 'locked')) return bad('wrong_phase');
+        r.hold = true;                                   // hat der Showmaster geprüft, löst er auch selbst auf
         r.m.overrides ??= {};
         const dec = a.decision as any; const key = String(a.groupKey ?? '').slice(0, 120);
         const okDec = dec === 'valid' || dec === 'invalid' || dec === 'auto' || (dec && typeof dec === 'object' && (typeof dec.mapTo === 'string' || typeof dec.sameAs === 'string'));
@@ -815,7 +867,7 @@ export class Engine {
     if (room.phase === 'scoreboard' && room.scoreboard) {
       view.scoreboard = {
         title: room.scoreboard.title, reason: room.scoreboard.reason,
-        standings: sorted.map(s => ({ id: s.p.id, score: s.score, prev: room.scoreboard!.prev[s.p.id] ?? 0 })),
+        standings: sorted.map(s => ({ id: s.p.id, score: s.score, prev: room.scoreboard!.prev[s.p.id] ?? 0, ...(room.scoreboard!.first ? {} : { was: 1 + sorted.filter(x => (room.scoreboard!.prev[x.p.id] ?? 0) > (room.scoreboard!.prev[s.p.id] ?? 0)).length, place: rankOf.get(s.p.id) }) })),
         ...(room.teams ? { teams: (() => { const pv = new Map(this.teamStand(room, id => room.scoreboard!.prev[id] ?? 0).map(t => [t.id, t.score])); return this.teamStand(room, id => sorted.find(s => s.p.id === id)!.score).map(t => ({ ...t, prev: pv.get(t.id) ?? 0 })); })() } : {}),
       };
     }
@@ -842,7 +894,7 @@ export class Engine {
       view.host = {
         pin: room.hostPin, recoveries: Object.fromEntries(active.map(p => [p.id, p.recovery])), log: room.log.slice(-40), scoreLog: room.scoreLog.slice(-60),
         tilesLeft: Object.entries(room.tileStatus).filter(([, s]) => s === 'open').map(([id]) => id),
-        planNext: this.planNextLabel(room), undo: this.undo.get(room)?.at(-1)?.label ?? null, ...(room.pickRule ? { pickRule: room.pickRule } : {}), tvs: this.tvCount.get(room.code) ?? 0, ...(room.group ? { group: room.group.name } : {}),
+        planNext: this.planNextLabel(room), undo: this.undo.get(room)?.at(-1)?.label ?? null, undoFar: (u => !!u && u.spot !== this.spot(room))(this.undo.get(room)?.at(-1)), desks: this.deskCount.get(room.code) ?? 0, ...(room.pickRule ? { pickRule: room.pickRule } : {}), tvs: this.tvCount.get(room.code) ?? 0, ...(room.group ? { group: room.group.name } : {}),
       };
     }
     return view;
@@ -850,6 +902,7 @@ export class Engine {
 
   /** Zahl verbundener Fernseher je Raum – von der Verbindungsschicht gepflegt */
   tvCount = new Map<string, number>();
+  deskCount = new Map<string, number>(); hostCount = new Map<string, number>();
   liveSet = new Set<string>(); // "ROOM:pid" – von der Verbindungsschicht gepflegt
 
   /** Programm der festen Show (für TV und Showmaster). */
@@ -920,7 +973,7 @@ export class Engine {
     const r = c.round;
     const mode = MODES[c.task.mode];
     // Fragetext/Daten erst nach dem Start der Aufgabe
-    const data = r.stage === 'intro' ? { preview: true } : mode.view(c, aud);
+    const data = r.stage === 'intro' ? { preview: true, ...(c.task.mode === 'geo' ? { map: c.task.map, wait: r.waitUntil ? this.waiting(room, c) : null } : {}) } : mode.view(c, aud);
     const reveal = r.stage === 'reveal' ? this.revealView(r.result?.reveal, aud) : null;
     const buzzer = buzzView(c, aud); let results: Record<string, number> | undefined;
     if (r.stage === 'reveal') {
@@ -928,7 +981,7 @@ export class Engine {
       for (const e of c.task.practice ? (r.result?.shown ?? []).map(x => ({ pid: x.pid, v: x.delta })) : room.scoreLog.filter(x => x.key === key).map(x => ({ pid: x.pid, v: x.applied }))) if (e.pid in results) results[e.pid] += e.v;
     }
     return {
-      rid: `${tile.id}#${r.taskIndex}#${r.attempt}`, tileId: tile.id, title: tile.title, topic: tile.topic, icon: tile.icon, color: tile.color, mode: c.task.mode, kind: tile.kind,
+      rid: this.rid(r), ...(r.quick ? { quick: true } : {}), ...(r.goAt ? { goAt: r.goAt } : {}), ...(room.rulesOpen ? { rules: true } : {}), tileId: tile.id, title: tile.title, topic: tile.topic, icon: tile.icon, color: tile.color, mode: c.task.mode, kind: tile.kind,
       blurb: tile.blurb, taskIndex: r.taskIndex, taskCount: tile.tasks.length, practice: !!c.task.practice,
       scoredIndex: c.task.practice ? 0 : tile.tasks.slice(0, r.taskIndex + 1).filter(x => !x.practice).length, scoredCount: tile.tasks.filter(x => !x.practice).length, stage: r.stage,
       deadline: r.deadline, pausedLeft: r.pausedLeft, stageSeconds: r.stageSeconds,
@@ -942,7 +995,7 @@ export class Engine {
     const t: any = c.task; const done = c.round.stage === 'reveal' || c.round.stage === 'locked';
     let uri: string | undefined;
     if (name === 'solution') uri = c.round.stage === 'reveal' ? t.image : undefined;
-    else if (t.mode === 'match') { const m = /^([LR])([0-5])$/.exec(name), i = m ? Number(m[2]) : -1; if (m && c.round.stage !== 'intro') uri = m[1] === 'L' ? t.pairs[i]?.leftImg : t.pairs[t.order[i]]?.rightImg; }      // R zählt nach Anzeigeplatz, verrät also keine Zuordnung
+    else if (t.mode === 'match') { const m = /^([LR])([0-5])$/.exec(name), i = m ? Number(m[2]) : -1; if (m && c.round.stage !== 'intro') uri = m[1] === 'L' ? t.pairs[matchMix(c).L[i]]?.leftImg : t.pairs[matchMix(c).R[i]]?.rightImg; }      // L und R zählen nach Anzeigeplatz, verrät also keine Zuordnung
     else if (t.mode === 'lineup') uri = lineupImage(t, name);
     else if (t.mode === 'pixel') { const m = /^l([0-4])$/.exec(name); if (m && (done || Number(m[1]) <= (c.round.m?.level ?? 0))) uri = t.levels[Number(m[1])]; }
     else if (t.mode === 'sound') { if (name === 'a1' && c.round.stage !== 'intro') uri = t.audio; else if (name === 'a2' && c.round.stage !== 'intro' && ((c.round.m?.phase ?? 0) >= 1 || done)) uri = t.audio2 ?? t.audio; }

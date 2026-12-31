@@ -1,9 +1,10 @@
 // Die sechs Spielmodi: Eingabe-Validierung, Stage-Übergänge, Wertung, Sichten.
 import type { Stage, TaskDef, GeoTask, RankTask, EstimateTask, GlitchTask, CodeTask, UniqueTask, MatchTask, LinkTask, VoteTask, GlitchZone } from '../shared/types';
+import { randomInt } from 'node:crypto';
 import type { PlayerRec, Room, RoundState } from './model';
 import {
   scoreGeo, scoreRank, scoreRankExact, rankVariantOf, rankSortSeconds, rankPairDetail, scoreEstimate, scoreGlitch, scoreCode, codeMatches, groupUnique, scoreUnique, rankPairs,
-  scoreMatch, clueSecs, validMatching, MATCH_PAIRS, MATCH_PAIR_POINTS, LINK_POINTS, linkMatch,
+  scoreMatch, speedBonus, clueSecs, validMatching, MATCH_PAIRS, MATCH_PAIR_POINTS, LINK_POINTS, linkMatch,
 } from '../shared/scoring';
 import { normText } from '../shared/util';
 import { NEW_MODES } from './newmodes';
@@ -75,6 +76,7 @@ const geo: ModeImpl = {
     return OK;
   },
   answered: (c, pid) => !!c.round.pm[pid],
+  complete: c => c.round.stage === 'open' && c.players.length > 0 && c.players.every(p => !!c.round.pm[p.id]),
   score(c) {
     const t = c.task as GeoTask;
     const res = scoreGeo(c.round.pm, t.answer, t.points, c.players.length, t.map);
@@ -109,12 +111,21 @@ export function shuffledPool(t: RankTask): number[] {
   if (o.every((v, i) => v === i)) o.push(o.shift()!);
   return o;
 }
+/** Bedenkzeit seit dem Start der Frage; Pausen zählen nicht mit. */
+const elapsed = (c: Ctx) => Math.max(0, (c.room.frozen && c.round.frozenAt ? c.round.frozenAt : c.now) - c.round.stageStartedAt);
+const mixed = (n: number) => { const x = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = randomInt(i + 1); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+/** Mischt so lange, bis kein auffälliges Muster übrig ist und sich nichts von der letzten Frage wiederholt. Das Ergebnis liegt im Raum und ist damit für alle gleich, auch nach Neuverbindung. */
+function mixFresh<T>(c: Ctx, make: () => T, sig: (x: T) => string, good: (x: T) => boolean): T {
+  const mem = (c.room.mix ??= {}), k = c.task.mode; let x = make();
+  for (let i = 0; i < 80 && (!good(x) || sig(x) === mem[k]); i++) x = make();
+  mem[k] = sig(x); return x;
+}
 const rank: ModeImpl = {
-  maxPoints: t => (t as RankTask).points,
+  maxPoints: t => Math.round((t as RankTask).points * ((t as RankTask).variant === 'sort' ? 4 / 3 : 1)),
   begin(c) {
     const t = c.task as RankTask;
     const sort = rankVariantOf(t, c.rules) === 'sort';
-    c.round.m = { step: 0, sort };
+    c.round.m = { step: 0, sort, ...(sort ? { pool: mixFresh(c, () => mixed(t.items.length), x => x.join(), x => x.filter((v, i) => v === i).length <= 1 && x.filter((v, i) => v === x.length - 1 - i).length < x.length - 1) } : {}) };
     c.setStage('open', sort ? rankSortSeconds(t) : t.secondsPerItem);
   },
   advance(c) {
@@ -135,7 +146,7 @@ const rank: ModeImpl = {
       if (nums.some(x => !Number.isInteger(x) || x < 0 || x >= t.items.length) || new Set(nums).size !== t.items.length) return err('invalid');
       const cur = c.round.pm[pid];
       if (cur) return sameJson(cur.slots, nums) ? { ok: true, dup: true } : err('already_submitted');
-      c.round.pm[pid] = { slots: nums };
+      c.round.pm[pid] = { slots: nums, ms: elapsed(c) };
       return OK;
     }
     const step = Number(payload?.step), slot = Number(payload?.slot);
@@ -169,11 +180,12 @@ const rank: ModeImpl = {
     return c.players.length > 0 && c.players.every(p => c.round.pm[p.id]?.slots.includes(item));
   },
   score(c) {
-    const t = c.task as RankTask;
+    const t = c.task as RankTask, n = t.items.length;
+    const fast = c.round.m?.sort ? speedBonus(c.players.flatMap(p => { const pm = c.round.pm[p.id]; return pm?.slots?.length === n && pm.slots.every((v: number, i: number) => v === i) ? [{ pid: p.id, ms: pm.ms ?? 0 }] : []; }), c.players.length, t.points) : {};
     const rows = c.players.map(p => {
       const slots: number[] = c.round.pm[p.id]?.slots ?? new Array(t.items.length).fill(-1);
       const r = c.round.m?.sort ? scoreRankExact(c.round.pm[p.id]?.slots, t.points) : scoreRank(c.round.pm[p.id]?.slots, t.points);
-      return { pid: p.id, slots, correct: r.correct, total: r.total, points: r.points, placed: slots.filter(s => s >= 0).length, pairs: rankPairDetail(slots) };
+      return { pid: p.id, slots, correct: r.correct, total: r.total, bonus: fast[p.id]?.bonus ?? 0, speed: fast[p.id]?.place ?? null, ms: c.round.pm[p.id]?.ms ?? null, points: r.points + (fast[p.id]?.bonus ?? 0), placed: slots.filter(s => s >= 0).length, pairs: rankPairDetail(slots) };
     });
     return {
       entries: rows.filter(r => r.placed > 0 || r.points > 0).map(r => ({ pid: r.pid, delta: r.points, label: c.round.m?.sort ? `${r.correct} von 5 Begriffen auf der richtigen Position` : `${r.correct} von ${r.total} Paaren richtig` })),
@@ -189,7 +201,7 @@ const rank: ModeImpl = {
       variant: rankVariantOf(t, c.rules), points: t.points,
       step, steps: t.order.length,
       // Sortier-Variante: alle Begriffe in gemischter (nicht der richtigen) Reihenfolge, gleich für alle
-      pool: c.round.m?.sort && (c.round.stage === 'open' || c.round.stage === 'locked') ? shuffledPool(t).map(i => ({ idx: i, text: t.items[i].text })) : null,
+      pool: c.round.m?.sort && (c.round.stage === 'open' || c.round.stage === 'locked') ? (c.round.m.pool ?? shuffledPool(t)).map((i: number) => ({ idx: i, text: t.items[i].text })) : null,
       item: c.round.stage === 'open' && !c.round.m?.sort ? t.items[t.order[step]].text : null,
       seen: showItem && !c.round.m?.sort ? t.order.slice(0, c.round.stage === 'open' ? step : t.order.length).map(i => t.items[i].text) : [],
     };
@@ -490,9 +502,14 @@ const unique: ModeImpl = {
 // MATCHMAKER
 // =====================================================================
 const blankPairs = () => new Array(MATCH_PAIRS).fill(-1) as number[];
+/** key[rechter Anzeigeplatz] = Anzeigeplatz des passenden linken Begriffs. Räume früherer Versionen kennen nur t.order. */
+const matchKey = (m: { L: number[]; R: number[] }) => m.R.map(i => m.L.indexOf(i));
+export const matchMix = (c: { round: RoundState; task: TaskDef }): { L: number[]; R: number[] } => c.round.m?.L ? c.round.m : { L: Array.from({ length: MATCH_PAIRS }, (_, i) => i), R: (c.task as MatchTask).order };
 const match: ModeImpl = {
-  maxPoints: () => MATCH_PAIRS * MATCH_PAIR_POINTS,
-  begin(c) { c.setStage('open', (c.task as MatchTask).seconds); },
+  maxPoints: () => MATCH_PAIRS * MATCH_PAIR_POINTS + 100,
+  begin(c) {
+    // Beide Spalten unabhängig gemischt; höchstens ein Paar liegt zufällig auf gleicher Höhe
+    c.round.m = mixFresh(c, () => ({ L: mixed(MATCH_PAIRS), R: mixed(MATCH_PAIRS) }), x => matchKey(x).join(), x => { const k = matchKey(x); return k.filter((v, i) => v === i).length <= 1 && k.some((v, i) => v !== MATCH_PAIRS - 1 - i); }); c.setStage('open', (c.task as MatchTask).seconds); },
   advance(c) { c.setStage('locked', null); },
   submit(c, pid, payload) {
     if (c.round.stage !== 'open') return err('closed');
@@ -503,27 +520,28 @@ const match: ModeImpl = {
     if (pm.final) return fin && sameJson(pm.pairs, pairs) ? { ok: true, dup: true } : err('already_submitted');
     if (!fin && sameJson(pm.pairs, pairs)) return { ok: true, dup: true };
     pm.pairs = pairs.slice();
-    if (fin) pm.final = true;
+    if (fin) { pm.final = true; pm.ms = elapsed(c); }
     return OK;
   },
   answered: (c, pid) => !!c.round.pm[pid]?.final,
   complete(c) { return c.round.stage === 'open' && c.players.length > 0 && c.players.every(p => !!c.round.pm[p.id]?.final); },
   score(c) {
-    const t = c.task as MatchTask;
+    const t = c.task as MatchTask, mx = matchMix(c), key = matchKey(mx), full = (c.round.stageSeconds ?? t.seconds) * 1000;
+    const fast = speedBonus(c.players.flatMap(p => { const pm = c.round.pm[p.id]; return scoreMatch(pm?.pairs, key).correct === MATCH_PAIRS ? [{ pid: p.id, ms: pm.ms ?? full }] : []; }), c.players.length);
     const rows = c.players.map(p => {
       const pm = c.round.pm[p.id];
-      const r = scoreMatch(pm?.pairs, t.order);
-      return { pid: p.id, submitted: !!pm && pm.pairs.some((x: number) => x >= 0), final: !!pm?.final, pairs: (pm?.pairs ?? blankPairs()) as number[], marks: r.rows, correct: r.correct, points: r.points };
+      const r = scoreMatch(pm?.pairs, key);
+      return { pid: p.id, submitted: !!pm && pm.pairs.some((x: number) => x >= 0), final: !!pm?.final, pairs: (pm?.pairs ?? blankPairs()) as number[], marks: r.rows, correct: r.correct, ms: pm?.ms ?? null, bonus: fast[p.id]?.bonus ?? 0, speed: fast[p.id]?.place ?? null, points: r.points + (fast[p.id]?.bonus ?? 0) };
     });
     return {
       entries: rows.filter(r => r.submitted).map(r => ({ pid: r.pid, delta: r.points, label: `${r.correct} von ${MATCH_PAIRS} Paaren richtig` })),
-      reveal: { media: t.pairs.some(p => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : undefined, pairs: t.pairs.map(p => ({ left: p.left, right: p.right, ...(p.leftImg ? { li: true } : {}), ...(p.rightImg ? { ri: true } : {}) })), order: t.order, right: t.order.map(i => t.pairs[i].right), explain: t.explain, rows, pointsPerPair: MATCH_PAIR_POINTS },
+      reveal: { media: t.pairs.some(p => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : undefined, pairs: mx.L.map(i => t.pairs[i]).map(p => ({ left: p.left, right: p.right, ...(p.leftImg ? { li: true } : {}), ...(p.rightImg ? { ri: true } : {}) })), order: key, right: mx.R.map(i => t.pairs[i].right), explain: t.explain, rows, pointsPerPair: MATCH_PAIR_POINTS },
     };
   },
   view(c, a) {
-    const t = c.task as MatchTask;
-    // Die rechte Spalte wird nur in gemischter Anzeigereihenfolge ausgeliefert; die Zuordnung (order) bleibt auf dem Server.
-    const base: any = { prompt: t.prompt, media: t.pairs.some(p => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : undefined, leftImg: t.pairs.map(p => !!p.leftImg), rightImg: t.order.map(i => !!t.pairs[i].rightImg), left: t.pairs.map(p => p.left), right: t.order.map(i => t.pairs[i].right), n: MATCH_PAIRS, pointsPerPair: MATCH_PAIR_POINTS };
+    const t = c.task as MatchTask, { L, R } = matchMix(c);
+    // Beide Spalten gehen nur gemischt hinaus; die Zuordnung bleibt auf dem Server.
+    const base: any = { prompt: t.prompt, media: t.pairs.some(p => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : undefined, leftImg: L.map(i => !!t.pairs[i].leftImg), rightImg: R.map(i => !!t.pairs[i].rightImg), left: L.map(i => t.pairs[i].left), right: R.map(i => t.pairs[i].right), n: MATCH_PAIRS, pointsPerPair: MATCH_PAIR_POINTS };
     if (a.role === 'player' && a.pid) { const pm = c.round.pm[a.pid]; base.mine = { pairs: pm?.pairs ?? blankPairs(), final: !!pm?.final }; }
     if (a.role === 'host') base.solution = t.pairs.map(p => `${p.left || 'Bild'} = ${p.right || 'Bild'}`);
     return base;

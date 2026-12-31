@@ -15,10 +15,15 @@ const shuffle = <T,>(a: T[]): T[] => { const x = a.slice(); for (let i = x.lengt
 interface BluffOption { id: string; text: string; truth: boolean; authors: string[] }
 const bluffOptions = (c: Ctx): BluffOption[] => c.round.m?.options ?? [];
 /** Baut nach der Schreibphase die Auswahlliste: die echte Antwort + alle erfundenen (gleiche Lügen werden zusammengefasst), gemischt. */
+/** Trifft die „Lüge“ die echte Antwort (auch mit Tippfehler)? Zahlen müssen dafür genau stimmen, sonst wäre 1981 dasselbe wie 1980. */
+export function hitsTruth(t: BluffTask, lie: string): boolean {
+  const num = (s: string) => (normText(s).match(/\d+/g) ?? []).join(' '), forms = [t.answer, ...t.accept];
+  return forms.some(f => num(f) === num(lie) && linkMatch(lie, f) !== 'none');
+}
 function buildBluffOptions(c: Ctx) {
   const t = c.task as BluffTask; const byNorm = new Map<string, BluffOption>();
   for (const p of c.players) {
-    const lie: string | undefined = c.round.pm[p.id]?.lie; if (!lie) continue;
+    const lie: string | undefined = c.round.pm[p.id]?.lie; if (!lie || c.round.pm[p.id].truth) continue;           // wahre Antworten nie doppelt anbieten
     const k = normText(lie); const o = byNorm.get(k);
     if (o) o.authors.push(p.id); else byNorm.set(k, { id: '', text: lie, truth: false, authors: [p.id] });
   }
@@ -42,10 +47,10 @@ const bluff: ModeImpl = {
     if (c.round.stage === 'open') {
       const lie = String(payload?.lie ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
       if (!lie) return err('invalid');
-      const n = normText(lie);
-      if ([t.answer, ...t.accept].some(a => normText(a) === n)) return err('is_truth');          // zu nah an der Wahrheit
+      if (!normText(lie)) return err('invalid');
       if (pm.lie) return pm.lie === lie ? { ok: true, dup: true } : err('already_submitted');
-      pm.lie = lie; return OK;
+      // Keine Rückmeldung, wenn es die Wahrheit ist: Sie gilt als gewusst (Wissenspunkte sicher), täuschen kann sie niemanden.
+      pm.lie = lie; if (hitsTruth(t, lie)) pm.truth = true; return OK;
     }
     if (c.round.stage === 'bet') {
       const opt = bluffOptions(c).find(o => o.id === String(payload?.option ?? '')); if (!opt) return err('invalid_option');
@@ -65,12 +70,12 @@ const bluff: ModeImpl = {
     const t = c.task as BluffTask; const opts = bluffOptions(c);
     const pickers = (id: string) => c.players.filter(p => c.round.pm[p.id]?.pick === id).map(p => p.id);
     const entries: Draft[] = []; const rows = c.players.map(p => {
-      const pm = c.round.pm[p.id] ?? {}; const picked = opts.find(o => o.id === pm.pick); const correct = !!picked?.truth;
+      const pm = c.round.pm[p.id] ?? {}; const picked = opts.find(o => o.id === pm.pick); const correct = !!picked?.truth || !!pm.truth;
       const fooled = opts.filter(o => o.authors.includes(p.id)).reduce((n, o) => n + pickers(o.id).length, 0);
       const pts = (correct ? t.points : 0) + fooled * t.bluffPoints;
-      if (correct) entries.push({ pid: p.id, delta: t.points, label: 'Wahrheit erkannt' });
+      if (correct) entries.push({ pid: p.id, delta: t.points, label: pm.truth ? 'Wahrheit gewusst' : 'Wahrheit erkannt' });
       if (fooled) entries.push({ pid: p.id, delta: fooled * t.bluffPoints, label: `${fooled} Spieler getäuscht` });
-      return { pid: p.id, lie: pm.lie ?? null, pick: pm.pick ?? null, correct, fooled, points: pts };
+      return { pid: p.id, lie: pm.lie ?? null, pick: pm.pick ?? null, correct, knew: !!pm.truth, fooled, know: correct ? t.points : 0, bluff: fooled * t.bluffPoints, points: pts };
     });
     return { entries, reveal: { answer: t.answer, explain: t.explain, points: t.points, bluffPoints: t.bluffPoints, rows,
       options: opts.map(o => ({ id: o.id, text: o.text, truth: o.truth, authors: o.authors, pickers: pickers(o.id) })) } };
