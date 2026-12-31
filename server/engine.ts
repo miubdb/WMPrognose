@@ -12,6 +12,8 @@ import type { PlanStep, PlayerRec, Room, RoundState } from './model';
 import { MODES, type Audience, type Ctx } from './modes';
 import { buzzHost, buzzTick, buzzView, BUZZER_MODES, judge } from './buzzer';
 import { hiloImage } from './hilo';
+import { lineupHost, lineupImage } from './lineup';
+import { BOT_NAMES, botTick } from './bots';
 import { normalizeBuzzer } from '../shared/validate';
 import { SCENES } from '../shared/scenes';
 
@@ -30,13 +32,13 @@ const MAX_PROCESSED = 600;
 export const DEFAULT_PLAN: PlanStep[] = ['wall', 'wall', 'wall', 'board', 'surprise', 'board', 'wall', 'wall', 'wall', 'board', 'final'];
 
 /** Startoptionen eines Raums. */
-export interface RoomOpts { format?: ShowFormat; pickRule?: PickRule; auto?: boolean; noPractice?: boolean; teams?: number }
+export interface RoomOpts { format?: ShowFormat; pickRule?: PickRule; auto?: boolean; noPractice?: boolean; teams?: number; /** Zahl virtueller Mitspieler; > 0 = Testshow */ bots?: number; group?: { id: string; name: string } }
 export const TEAM_NAMES = ['Team Gold', 'Team Blau', 'Team Grün', 'Team Pink'];
 /** Rücknehmbare Schritte des Showmasters (mit verständlicher Bezeichnung für das Handy). */
 const UNDO_LABEL: Record<string, string> = {
   'h.introDone': 'Eröffnung beendet', 'h.pick': 'Spielwahl', 'h.begin': 'Frage gestartet', 'h.lock': 'Antworten geschlossen', 'h.reveal': 'Auflösung', 'h.next': 'Nächste Frage', 'h.continue': 'Zwischenstand beendet',
   'h.adjust': 'Punkte geändert', 'h.mark': 'Bewertung geändert', 'h.judge': 'Antwort gewertet', 'h.buzz': 'Buzzer gesteuert', 'h.review': 'Antwort geprüft', 'h.skipTask': 'Frage übersprungen', 'h.skipTile': 'Runde übersprungen',
-  'h.restartTask': 'Frage neu gestartet', 'h.ceremonyNext': 'Siegerehrung weiter', 'h.backToWall': 'Zurück zur Spielwand', 'h.end': 'Show beendet', 'h.startShow': 'Show gestartet', 'h.scoreboard': 'Zwischenstand gezeigt', 'h.skipPractice': 'Proberunde übersprungen',
+  'h.restartTask': 'Frage neu gestartet', 'h.ceremonyNext': 'Siegerehrung weiter', 'h.backToWall': 'Zurück zur Spielwand', 'h.end': 'Show beendet', 'h.startShow': 'Show gestartet', 'h.scoreboard': 'Zwischenstand gezeigt', 'h.skipPractice': 'Proberunde übersprungen', 'h.turn': 'Zug geändert',
 };
 const UNDO_MAX = 25;
 const SNAP_SKIP = new Set(['players', 'processed', 'processedOrder', 'log', 'seq', 'code', 'hostKeyHash', 'hostPin', 'hostPinHash', 'sound', 'music', 'reduced', 'teams', 'auto', 'soundTest', 'nextPlayerNo', 'showPaused', 'frozen']);
@@ -45,6 +47,8 @@ interface UndoStep { label: string; at: number; snap: string; frozen: boolean }
 export class Engine {
   private undo = new WeakMap<Room, UndoStep[]>();
   constructor(public src: BookSource) {}
+  /** Wird nach jeder Auflösung gerufen (nicht bei Testshows): Grundlage der Fragenhistorie. */
+  onPlayed?: (room: Room, tile: TileDef, taskIndex: number, now: number) => void;
   /** Fester Inhaltsstand des Raums (Paketversion) – ändert sich nach Raumerstellung nie. */
   bk(room: Room): Book { return typeof this.src === 'function' ? this.src(room.bookId ?? 'legacy') : this.src; }
 
@@ -64,7 +68,8 @@ export class Engine {
       players: [], nextPlayerNo: 1, seq: 1, flow, plan: flow === 'show' ? Engine.showPlan(book) : DEFAULT_PLAN.slice(), planIdx: 0,
       bookId, tileStatus: Object.fromEntries(book.tiles.filter(t => t.kind === 'tile').map(t => [t.id, 'open' as const])),
       pickOrder: [], pickNo: 0, pickerId: null, round: null, scoreLog: [], scoreSeq: 1, scoreboard: null, lastBoard: {},
-      ceremonyStep: 0, tilesPlayed: 0, log: [], processed: {}, processedOrder: [], seed: hashSeed(code + now),
+      ceremonyStep: 0, tilesPlayed: 0, log: [], processed: {}, processedOrder: [], seed: hashSeed(code + now), neg: true,
+      ...(opts.group ? { group: opts.group } : {}), ...(opts.bots ? { test: true } : {}),
     };
     if (flow === 'show') {
       const format = opts.format ?? 'fixed'; room.format = format;
@@ -76,6 +81,9 @@ export class Engine {
     if (opts.auto) room.auto = { on: true };
     if (opts.noPractice) room.noPractice = true;
     if (opts.teams) this.setTeams(room, opts.teams);
+    for (let i = 0; i < Math.min(MAX_PLAYERS, opts.bots ?? 0); i++) {
+      const r = this.join(room, BOT_NAMES[i], { face: (i * 3) % 8, skin: i % 6, hair: (i * 2 + 1) % 9, hairColor: (i * 3) % 8, hat: i % 3 ? 0 : (i + 1) % 6, shirt: i % 5, shirtColor: (i * 3) % 10, acc: 0, bg: i }, now); if (r.ok) r.player.bot = true;
+    }
     this.log(room, now, `Raum ${code} erstellt`);
     return { room, hostKey };
   }
@@ -233,7 +241,7 @@ export class Engine {
   recompute(room: Room) {
     const bal: Record<string, number> = {};
     for (const e of room.scoreLog) {
-      e.applied = applyClamped(bal[e.pid] ?? 0, e.requested);
+      e.applied = room.neg ? e.requested : applyClamped(bal[e.pid] ?? 0, e.requested);
       bal[e.pid] = (bal[e.pid] ?? 0) + e.applied;
     }
     for (const p of room.players) p.score = bal[p.id] ?? 0;
@@ -248,9 +256,10 @@ export class Engine {
   // ---------------------------------------------------------------- Tick (Timer)
   /** Serverseitige Fristen. Gibt true zurück, wenn sich etwas geändert hat. */
   tick(room: Room, now: number): boolean {
-    const a = this.stageTick(room, now), b = this.autoTick(room, now);
-    return a || b;
+    const a = this.stageTick(room, now), b = this.autoTick(room, now), c = room.test ? botTick(this, room, now) : false;
+    return a || b || c;
   }
+  hasAnswered(room: Room, pid: string, now: number): boolean { const c = this.ctx(room, now); return !!c && MODES[c.task.mode].answered(c, pid); }
   /** Automatik: Wartezeit bis zum nächsten Schritt; null = hier entscheidet immer der Showmaster. */
   private autoDelay(room: Room): { wait: number; a: Action } | null {
     const r = room.round, done = this.ceremonySteps(room) - 1;
@@ -534,7 +543,9 @@ export class Engine {
       for (const e of res.entries) this.addEntry(room, key, e.pid, e.delta, e.label, now);
       this.recompute(room);
     }
+    if (c.task.image && c.task.mode !== 'link') r.result.reveal.solimg = mediaToken(room, r);
     c.setStage('reveal', null);
+    if (!room.test) this.onPlayed?.(room, this.curTile(room)!, r.taskIndex, now);
     this.log(room, now, `Auflösung: ${this.curTile(room)!.title} · Aufgabe ${r.taskIndex + 1}`);
     return { ok: true };
   }
@@ -672,6 +683,7 @@ export class Engine {
         if (c.task.mode === 'link') this.forceLock(c); else mode.advance(c);
         this.afterSubmit(room, c); return ok;
       }
+      case 'h.turn': return ['skip', 'ok', 'no'].includes(a.op) && lineupHost(c, a.op) ? ok : bad('wrong_phase');
       case 'h.reveal': return this.doReveal(room, c, now);
       case 'h.judge': {
         const res = judge(c, !!a.ok); if (!res) return bad('nobody_active');
@@ -681,7 +693,7 @@ export class Engine {
       case 'h.buzzer': {
         if (r.stage !== 'intro' || !BUZZER_MODES.includes(c.task.mode)) return bad('wrong_phase');
         const o = normalizeBuzzer(a.opts); if (!o) return bad('invalid');
-        r.m = { ...(r.m ?? {}), buzzerSet: o }; return ok;
+        r.m = { ...(r.m ?? {}), buzzerSet: o, buzzerNow: true }; return ok;
       }
       case 'h.mark': {
         if (r.stage !== 'reveal' || !r.result) return bad('not_revealed');
@@ -721,7 +733,7 @@ export class Engine {
       }
       case 'h.restartTask': {
         this.dropEntries(room, this.scoreKey(room)); this.recompute(room);
-        const keep = r.m?.buzzerSet; room.round = this.freshRound(r.tileId, r.taskIndex, now, r.attempt + 1); if (keep) room.round.m = { buzzerSet: keep };
+        const keep = r.m?.buzzerSet, fix = r.m?.buzzerNow; room.round = this.freshRound(r.tileId, r.taskIndex, now, r.attempt + 1); if (keep) room.round.m = { buzzerSet: keep, ...(fix ? { buzzerNow: true } : {}) };
         this.log(room, now, `Aufgabe ${r.taskIndex + 1} wurde neu gestartet`);
         return ok;
       }
@@ -768,7 +780,7 @@ export class Engine {
     const players: PlayerPublic[] = active.map(p => ({
       id: p.id, name: p.name, avatar: this.avatarOf(room, p), ...(p.teamId && room.teams ? { teamId: p.teamId } : {}),
       score: hide ? null : p.score, rank: hide ? null : rankOf.get(p.id) ?? null,
-      connected: this.liveSet.has(room.code + ':' + p.id),
+      connected: !!p.bot || this.liveSet.has(room.code + ':' + p.id), ...(p.bot ? { bot: true } : {}),
       answered: answeredFor(p.id), seatReleased: p.released, joinedOrder: p.joinedOrder,
     }));
     const view: View = {
@@ -783,7 +795,7 @@ export class Engine {
         liveRank: room.liveRank ?? true, music: room.music ?? { on: false, vol: 25 }, soundTest: room.soundTest ?? 0,
         ...(room.flow === 'show' ? { agenda: this.agenda(room, aud) } : {}),
         format: room.format ?? 'fixed', auto: { on: !!room.auto?.on, at: room.auto?.on ? room.auto.at ?? null : null },
-        ...(room.teams ? { teams: this.teamViews(room, hide) } : {}),
+        ...(room.teams ? { teams: this.teamViews(room, hide) } : {}), ...(room.test ? { test: true } : {}),
       },
       players, wall: null, round: null, scoreboard: null, ceremony: null,
     };
@@ -830,12 +842,14 @@ export class Engine {
       view.host = {
         pin: room.hostPin, recoveries: Object.fromEntries(active.map(p => [p.id, p.recovery])), log: room.log.slice(-40), scoreLog: room.scoreLog.slice(-60),
         tilesLeft: Object.entries(room.tileStatus).filter(([, s]) => s === 'open').map(([id]) => id),
-        planNext: this.planNextLabel(room), undo: this.undo.get(room)?.at(-1)?.label ?? null, ...(room.pickRule ? { pickRule: room.pickRule } : {}),
+        planNext: this.planNextLabel(room), undo: this.undo.get(room)?.at(-1)?.label ?? null, ...(room.pickRule ? { pickRule: room.pickRule } : {}), tvs: this.tvCount.get(room.code) ?? 0, ...(room.group ? { group: room.group.name } : {}),
       };
     }
     return view;
   }
 
+  /** Zahl verbundener Fernseher je Raum – von der Verbindungsschicht gepflegt */
+  tvCount = new Map<string, number>();
   liveSet = new Set<string>(); // "ROOM:pid" – von der Verbindungsschicht gepflegt
 
   /** Programm der festen Show (für TV und Showmaster). */
@@ -891,10 +905,10 @@ export class Engine {
       }
     }
   }
-  /** Name des Finales: KICKBASE-KONSENS (Gruppenabstimmung) oder FINAL LOCK – nie beides. */
-  finalName(room: Room): string { const f = this.bk(room).tiles.find(t => t.kind === 'final'); return f?.tasks.some(t => t.mode === 'vote') ? 'KICKBASE-KONSENS' : 'FINAL LOCK'; }
-  /** Einheitliche Bezeichnung der Zwischenstände (Paketregel boardTitle; bei „Zwischenstand nach jeder Runde“ standardmäßig Marktwert-Update). */
-  boardName(room: Room): string { const r = this.bk(room).rules; return r?.boardTitle || (r?.boardEveryRound ? 'Marktwert-Update' : 'Zwischenstand'); }
+  /** Name des Finales: bei der Gruppenabstimmung der Rundentitel (z. B. „Grafrather-Konsens“), sonst FINAL LOCK. */
+  finalName(room: Room): string { const f = this.bk(room).tiles.find(t => t.kind === 'final'); return f?.tasks.some(t => t.mode === 'vote') ? f.title || 'Konsens' : 'FINAL LOCK'; }
+  /** Einheitliche Bezeichnung der Zwischenstände (Paketregel boardTitle, sonst „Zwischenstand“). */
+  boardName(room: Room): string { const r = this.bk(room).rules; return r?.boardTitle || 'Zwischenstand'; }
   private planNextLabel(room: Room): string {
     const nxt = room.plan[room.planIdx + 1];
     if (nxt && nxt.startsWith('tile:')) { const t = this.tile(room, nxt.slice(5)); return t ? (t.kind === 'final' ? this.finalName(room) : t.kind === 'surprise' ? 'Überraschungsrunde' : `Runde: ${t.title}`) : 'nächste Runde'; }
@@ -927,9 +941,11 @@ export class Engine {
     const c = this.ctx(room, Date.now()); if (!c || room.phase !== 'round' || mediaToken(room, c.round) !== token) return null;
     const t: any = c.task; const done = c.round.stage === 'reveal' || c.round.stage === 'locked';
     let uri: string | undefined;
-    if (t.mode === 'pixel') { const m = /^l([0-4])$/.exec(name); if (m && (done || Number(m[1]) <= (c.round.m?.level ?? 0))) uri = t.levels[Number(m[1])]; }
+    if (name === 'solution') uri = c.round.stage === 'reveal' ? t.image : undefined;
+    else if (t.mode === 'match') { const m = /^([LR])([0-5])$/.exec(name), i = m ? Number(m[2]) : -1; if (m && c.round.stage !== 'intro') uri = m[1] === 'L' ? t.pairs[i]?.leftImg : t.pairs[t.order[i]]?.rightImg; }      // R zählt nach Anzeigeplatz, verrät also keine Zuordnung
+    else if (t.mode === 'lineup') uri = lineupImage(t, name);
+    else if (t.mode === 'pixel') { const m = /^l([0-4])$/.exec(name); if (m && (done || Number(m[1]) <= (c.round.m?.level ?? 0))) uri = t.levels[Number(m[1])]; }
     else if (t.mode === 'sound') { if (name === 'a1' && c.round.stage !== 'intro') uri = t.audio; else if (name === 'a2' && c.round.stage !== 'intro' && ((c.round.m?.phase ?? 0) >= 1 || done)) uri = t.audio2 ?? t.audio; }
-    else if (t.mode === 'link') { if (name === 'solution' && c.round.stage === 'reveal') uri = t.image; }
     else if (t.mode === 'hilo') uri = hiloImage(t, c.round.m, done, name);
     const mm = uri ? /^data:([a-z0-9.+\/-]+);base64,(.+)$/i.exec(uri) : null;
     return mm ? { mime: mm[1], data: Buffer.from(mm[2], 'base64') } : null;

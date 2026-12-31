@@ -88,3 +88,9 @@ Beim Erstellen eines Raums wählt der Showmaster: **🎬 Showmodus – fester Ab
 
 ## Neues Standardpaket in einer bestehenden Datenbank aktivieren
 Das mitgelieferte Paket „Standardpaket – Spieleabend“ (`standard-2`) ist bei einer **frischen** Datenbank sofort vorhanden. In einer **bestehenden** (online oder lokal) passiert beim Deployen nichts automatisch. Aktivierung: Admin → **Daten** → Hinweis „Neues Standardpaket verfügbar“ → (empfohlen) „Zuerst Voll-Backup laden“ → „Neues Standardpaket installieren“. Es werden nur fehlende Fragen/Kategorien/Szenen/Paket angelegt (nie überschrieben, keine Duplikate bei Wiederholung); das bisherige Standardpaket wird **archiviert**, nicht gelöscht (jederzeit wieder aktivierbar). Online wird vor der Installation zusätzlich automatisch eine Kopie unter `outplay/backups/` im Blob-Speicher abgelegt. Inhalte und Quellen: [docs/INHALTE-REDAKTION.md](docs/INHALTE-REDAKTION.md).
+
+## Seit 1.0.0-test3
+- Punktestände dürfen negativ sein (`Room.neg`, nur in neu eröffneten Räumen). Einsätze bleiben auf vorhandene Punkte begrenzt.
+- Neue Tabellen `groups` (Spielgruppen) und `plays` (wirklich aufgelöste Fragen). Beide entstehen beim Start per `CREATE TABLE IF NOT EXISTS`, vorhandene Zeilen werden nicht angefasst. Testshows schreiben nichts in `plays`.
+- `CategoryData.probes` legt Proben je Runde fest. Fehlt das Feld, gilt weiter `practice` an der Frage.
+- Neue mitgelieferte Fragen: `LIBRARY.rev` erhöhen und die IDs in `since` eintragen, sonst kämen gelöschte Fragen zurück.

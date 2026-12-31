@@ -35,7 +35,7 @@ export const STANDARD_SHOWS: SeedShow[] = [
   standard(SEED_SHOW_B44K, 'Kickbase-Abend bei MJ – Hauptversion', 'Der komplette Abend: Best-of mit je einer Probe pro Spielmodus, Marktwert-Update nach jeder Runde und dem Finale KICKBASE-KONSENS. Start mit 0 Punkten.'),
   standard(SEED_SHOW_AFTER, 'Kickbase-Abend bei MJ – Zweite Version', 'Der zweite Abend „Nachspielzeit“ mit frischen Fragen, die in der Hauptversion nicht vorkommen, und Marktwert-Update nach jeder Runde.'),
 ];
-import { libraryOf } from './library';
+import { libraryOf, LINEUP_POOL } from './library';
 import { signature } from '../shared/plan';
 /** Zusätzliche Fragen ohne eigenen Abend, damit Schnellstart und Bibliothek alle Spiele abdecken. */
-export const LIBRARY = { rev: 1, pool: libraryOf([...POOL_ALL.values()], STANDARD_SHOWS, signature) };
+export const LIBRARY = { rev: 2, pool: libraryOf([...POOL_ALL.values()], STANDARD_SHOWS, signature), since: Object.fromEntries(LINEUP_POOL.map(q => [q.id, 2])) };

@@ -15,7 +15,7 @@ const pl = (v: View, id: string | null | undefined): PlayerPublic | undefined =>
 const LET = (i: number) => String.fromCharCode(65 + i);
 /** Die Vorschau in der Verwaltung hat keinen Raum auf dem Server: Bilder und Töne kommen dort direkt aus der Frage. */
 export const previewTask: { task: any } = { task: null };
-const fromTask = (t: any, n: string): string => (t.mode === 'pixel' ? t.levels?.[+n.slice(1)] : t.mode === 'sound' ? (n === 'a2' && t.audio2) || t.audio : t.mode === 'hilo' ? t.items?.[+n.slice(1)]?.image : t.image) || '';
+const fromTask = (t: any, n: string): string => (n === 'solution' ? t.image : t.mode === 'match' ? (n[0] === 'L' ? t.pairs?.[+n[1]]?.leftImg : t.pairs?.[t.order?.[+n[1]]]?.rightImg) : t.mode === 'lineup' ? t.items?.[+n.slice(1)]?.image : t.mode === 'pixel' ? t.levels?.[+n.slice(1)] : t.mode === 'sound' ? (n === 'a2' && t.audio2) || t.audio : t.mode === 'hilo' ? t.items?.[+n.slice(1)]?.image : t.image) || '';
 const media = (v: View, token: string, name: string) => previewTask.task && location.pathname.startsWith('/admin') ? fromTask(previewTask.task, name) : `/api/media/${v.room.code}/${token}/${name}`;
 const expl = (t?: string) => (t && !/^So funktioniert/.test(t) ? t : '');
 const who = (v: View, ids: string[]) => ids.map(i => pl(v, i)?.name).filter(Boolean).join(', ');
@@ -91,9 +91,9 @@ function Unique({ view, round }: SP) {
   if (rev) { const u = groups.filter(g => rev.results[g.members[0]]?.points > 0); return <Solve pre={d.prompt} sol={u.length ? (u.length === 1 ? 'Eine Antwort war einzigartig' : `${u.length} Antworten waren einzigartig`) : 'Keine Antwort war einzigartig'} fact={rev.explain} />; }
   void view; return <Q t={d.prompt}>{round.stage !== 'open' && <p className="gold">{round.stage === 'review' ? 'Die Antworten werden geprüft …' : 'Alle Antworten sind da.'}</p>}</Q>;
 }
-function Match({ round }: SP) {
-  const d = round.data, rev = round.reveal;
-  return <div className="col"><div className="f2"><Q t={d.prompt} small /></div><div className={`f8 mm ${rev ? 'rev' : ''}`}>{Array.from({ length: d.left?.length ?? rev.pairs.length }, (_, i) => <div key={i} className="mr" style={{ animationDelay: `${i * 0.2}s` }}><div><Fit base={42} max={1}>{rev ? rev.pairs[i].left : d.left[i]}</Fit></div><i /><div><Fit base={42} max={1}>{rev ? rev.pairs[i].right : d.right[i]}</Fit></div></div>)}</div></div>;
+function Match({ view, round }: SP) {
+  const d = round.data, rev = round.reveal, tok = d.media ?? rev?.media, cell = (t: string, img: string | null) => img ? <div className={`mi ${t ? '' : 'solo'}`}><img src={media(view, tok, img)} alt="" />{t && <Fit base={42} max={1}>{t}</Fit>}</div> : <Fit base={42} max={1}>{t}</Fit>;
+  return <div className="col"><div className="f2"><Q t={d.prompt} small /></div><div className={`f8 mm ${rev ? 'rev' : ''}`}>{Array.from({ length: d.left?.length ?? rev.pairs.length }, (_, i) => <div key={i} className="mr" style={{ animationDelay: `${i * 0.2}s` }}><div>{rev ? cell(rev.pairs[i].left, rev.pairs[i].li ? 'L' + i : null) : cell(d.left[i], d.leftImg?.[i] ? 'L' + i : null)}</div><i /><div>{rev ? cell(rev.pairs[i].right, rev.pairs[i].ri ? 'R' + rev.order.indexOf(i) : null) : cell(d.right[i], d.rightImg?.[i] ? 'R' + i : null)}</div></div>)}</div></div>;
 }
 function Link(p: SP) {
   const { round } = p, d = round.data, rev = round.reveal; if (rev) { const sol = <Solve pre="Gesucht war" sol={rev.answer} fact={rev.explain} />; return rev.media ? <Two cols="1fr 42%"><div className="pix"><img className="clear" src={media(p.view, rev.media, 'solution')} alt="" /></div>{sol}</Two> : sol; }
@@ -174,7 +174,25 @@ function Hilo({ view, round, serverNow }: SP) {
   const open = round.stage === 'open', side = (c: any, q: boolean) => <div key={q ? 'q' + c.i : c.i} className={`cmp ${q ? (open ? 'asked' : 'done') : ''}`}>{c.img && <img src={img(c.i)} alt="" />}<Fit base={52} max={1.15}><h2 className="show">{c.name}</h2><div className="v show">{val(c.value)} {c.value !== null && <small>{d.unit}</small>}</div></Fit></div>;
   return <div className="col"><div className="f2"><Fit base={38} max={1}><p>{d.prompt}</p></Fit></div><div className="f8 cmps">{side(d.left, false)}<div className="hlq show">{open ? <><span>{d.highLabel}</span><Icon n="up" /><Icon n="down" /><span>{d.lowLabel}</span></> : <Icon n={d.res?.dir === 'eq' ? 'swap' : d.res?.dir === 'hi' ? 'up' : 'down'} />}</div>{side(d.right, true)}</div></div>;
 }
+/** AUS DER REIHE: links wer dran ist und welche Karte, darunter die wachsende Reihe bzw. Rangliste, dazwischen die Auswahl. */
+function Lineup({ view, round }: SP) {
+  const d = round.data, rev = round.reveal, { W } = useCanvas(), rank = d.variant === 'rank', tok = d.media ?? rev?.media, img = (i: number) => media(view, tok, 'i' + i);
+  const val = (c: any) => rank ? `${c.value}.` : `${fmt(c.value, d.unit)}${d.unit && !/jahr/i.test(d.unit) && d.unit.length <= 6 ? ' ' + d.unit : ''}`;
+  const line: any[] = rev ? rev.items : d.line, n = rank && !rev ? d.total : line.length, turn = pl(view, d.turn), card = d.pick !== null && !d.res ? d.pool.find((x: any) => x.i === d.pick) : null, fresh = d.res?.ok ? d.res.card : null, dense = rank || n > 16;
+  const per = Math.max(1, Math.min(n, Math.floor((W - 112) / 190))), rows = Math.ceil(n / per), size = Math.ceil(n / rows), cols = Math.min(W < 1500 ? 3 : 4, Math.ceil(n / (n > 20 ? 10 : 7)));
+  const head = rev ? <Fit base={40} max={1.2}><h2 className="q qs">{d.prompt}</h2>{expl(rev.explain) && <p className="mut">{expl(rev.explain)}</p>}{d.asof && <p className="mut sm">Stand: {d.asof}</p>}</Fit>
+    : d.res ? <Fit base={48}><h2 className={`sol show ${d.res.ok ? '' : 'bad'}`}>{d.res.ok ? 'Passt!' : d.res.slot === null ? 'Zeit vorbei!' : 'Daneben!'}</h2>{d.res.card !== null && <p>{d.res.ok ? (c => c && `${c.name}: ${rank ? 'Platz ' + c.value : val(c)}${c.note ? ` (${c.note})` : ''}`)(line.find(x => x.i === d.res.card)) : `${d.pool.find((x: any) => x.i === d.res.card)?.name ?? ''} geht zurück in die Auswahl.`}</p>}</Fit>
+    : !turn ? <Q t="Alle Karten sind gespielt" />
+    : <div className="lnow">{card && <div className="hc new">{card.img && <img src={img(card.i)} alt="" />}<div className="hn"><Fit base={54} max={1}><span className="show">{card.name}</span></Fit></div></div>}<Fit className="left" base={42} max={1.1}><p className="mut">{d.prompt}</p><h2 className="show who2" style={{ ['--c' as any]: accent(turn.avatar) }}>{turn.name}</h2><p>{card ? (rank && d.place === 'exact' ? 'Auf welchen Platz gehört die Karte?' : 'Wo gehört die Karte hin?') : 'sucht sich eine Karte aus'}</p></Fit></div>;
+  const at = (i: number) => rev ? line[i] : rank ? d.at[i] ?? null : line[i];
+  return <div className="col"><div className="f3">{head}</div>
+    {!rev && d.pool.length > 0 && <div className="f2 lpool"><Fit base={34} max={1}><div>{d.pool.map((c: any) => <span key={c.i} className={c.i === d.pick && !d.res ? 'on' : ''}>{c.name}</span>)}</div></Fit></div>}
+    <div className="f6 hl">{!rank && <div className="hlends"><span>{d.lowLabel}</span><i /><span>{d.highLabel}</span></div>}
+      {dense ? <div className="lgrid" style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gridTemplateRows: `repeat(${Math.ceil(n / cols)},minmax(0,1fr))` }}>{Array.from({ length: n }, (_, i) => { const c = at(i); return <div key={i} className={`${c ? (c.open ? 'miss' : 'set') : ''} ${c && c.i === fresh ? 'good' : ''}`}><b className="show">{rank ? (c ? val(c) : `${i + 1}.`) : i + 1}</b>{c?.img && <img src={img(c.i)} alt="" />}{c && <One className="show nm" size={40}>{c.name}</One>}{c && (rank ? c.note : true) && <em>{rank ? c.note : val(c)}</em>}</div>; })}</div>
+        : <div className="hlrows">{Array.from({ length: rows }, (_, r) => <div key={r} className="hlrow">{line.slice(r * size, (r + 1) * size).map((c, j) => { const i = r * size + j; return <div key={c.i} className="hw">{card && <b className="hg show">{i + 1}</b>}<div className={`hc ${c.img ? 'img' : ''} ${c.i === fresh ? 'good' : ''} ${c.open ? 'miss' : ''}`}><HCard c={c} img={img} v={val(c)} /></div>{card && i === n - 1 && <b className="hg show">{n + 1}</b>}</div>; })}</div>)}</div>}</div></div>;
+}
 const HCard = ({ c, img, v }: { c: any; img: (i: number) => string; v: string }) => <>{c.img && <img src={img(c.i)} alt="" />}<div className="hn"><Fit base={54} max={1}><span className="show">{c.name}</span></Fit></div><em className="show"><Fit base={62} max={1}>{v}</Fit></em></>;
 
-const ALL: Record<string, (p: SP) => ReactNode> = { geo: Geo, rank: Rank, estimate: Estimate, glitch: Glitch, codebreak: Code, unique: Unique, match: Match, link: Link, vote: Vote, bluff: Bluff, corridor: Corridor, twist: Twist, pixel: Pixel, duel: Duel, arena: Arena, sound: Sound, timeline: Timeline, panic: Panic, impostor: Impostor, hilo: Hilo };
-export function Stage(p: SP) { const C = ALL[p.round.mode] as (x: SP) => any; return <C {...p} />; }
+const ALL: Record<string, (p: SP) => ReactNode> = { geo: Geo, rank: Rank, estimate: Estimate, glitch: Glitch, codebreak: Code, unique: Unique, match: Match, link: Link, vote: Vote, bluff: Bluff, corridor: Corridor, twist: Twist, pixel: Pixel, duel: Duel, arena: Arena, sound: Sound, timeline: Timeline, panic: Panic, impostor: Impostor, hilo: Hilo, lineup: Lineup };
+export function Stage(p: SP) { const C = ALL[p.round.mode] as (x: SP) => any; const tok = p.round.mode !== 'link' && p.round.reveal?.solimg;
+  return tok ? <Two cols="minmax(0,1fr) 34%"><div className="solwrap"><C {...p} /></div><div className="pix"><img className="clear" src={media(p.view, tok, 'solution')} alt="" /></div></Two> : <C {...p} />; }

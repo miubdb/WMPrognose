@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Scene } from '../../../shared/scenes';
 import { Icon } from '../ui/Icon';
 import { adm, download, errText } from './api';
+import { Groups } from './Groups';
 import { QuestionPicker } from './Evening';
 import { answerOf, modeOfCat, textOf, useLib, type Cat } from './lib';
 import { SceneBuilder, ScenePair } from './SceneBuilder';
@@ -10,15 +11,15 @@ import { Sortable } from './Sortable';
 import { UpdateBar, type useUpdate } from './Update';
 import { Badge, Dialog, Empty, GameIcon, gameLabel, PageHead, plural, RowMenu, SearchBox, Toast, useConfirm, useToast } from './ui';
 
-type Tab = 'general' | 'backup' | 'scenes' | 'rounds';
-const TABS: [Tab, string][] = [['general', 'Allgemein'], ['backup', 'Sicherung'], ['scenes', 'Bilder für Glitch'], ['rounds', 'Spielrunden']];
+type Tab = 'general' | 'groups' | 'backup' | 'scenes' | 'rounds';
+const TABS: [Tab, string][] = [['general', 'Allgemein'], ['groups', 'Spielgruppen'], ['backup', 'Sicherung'], ['scenes', 'Bilder für Glitch'], ['rounds', 'Spielrunden']];
 export function Settings({ u, onHelp, onOut }: { u: ReturnType<typeof useUpdate>; onHelp: () => void; onOut: () => void }) {
   const [tab, setTab] = useState<Tab>('general'), lib = useLib();
   return <div className="page"><div className="pbody"><PageHead title="Einstellungen" /><div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === 'general' && <div className="narrow">{!lib.online && <section><h2>Fernseher</h2><p>Bildgröße und Rand einstellen, Testbild zeigen und nachlesen, wie der Laptop an den Fernseher kommt.</p><a className="btn" href="/tv"><Icon n="tv" />Fernseher einrichten</a></section>}
       <section><h2>Mitgelieferte Inhalte</h2><UpdateBar u={u} always /></section><section><h2>Hilfe</h2><p>Der Weg vom leeren Laptop bis zur laufenden Show auf einer Seite.</p><button className="btn" onClick={onHelp}><Icon n="help" />Erste Schritte</button></section>
       <section><h2>Anmeldung</h2><p>{lib.online ? 'Das Passwort steht als Variable ADMIN_PASSWORD im Vercel-Projekt.' : 'Passwort vergessen? Im Programmordner JANIQUIZITION-PASSWORT-ZURUECKSETZEN.bat doppelklicken. Fragen und Abende bleiben erhalten.'}</p><button className="btn" onClick={onOut}>Abmelden</button></section></div>}
-    {tab === 'backup' && <Backup reloadUpdate={u.reload} />}{tab === 'scenes' && <Scenes />}{tab === 'rounds' && <Rounds />}</div></div>;
+    {tab === 'groups' && <Groups />}{tab === 'backup' && <Backup reloadUpdate={u.reload} />}{tab === 'scenes' && <Scenes />}{tab === 'rounds' && <Rounds />}</div></div>;
 }
 
 function Backup({ reloadUpdate }: { reloadUpdate: () => void }) {
@@ -28,7 +29,7 @@ function Backup({ reloadUpdate }: { reloadUpdate: () => void }) {
   const send = async (d: any, dryRun: boolean, m = mode) => { setBusy(true); setErr(''); const r = await adm('POST', '/import', { data: d, onConflict: m, dryRun, publish: true }); setBusy(false); if (!r.ok) return setErr(errText(r)); setRep(r.data); if (!dryRun) { await lib.reload(); reloadUpdate(); } };
   const read = async (f: File) => { setRep(null); setFile(null); setName(f.name); setErr(''); let d: any; try { d = JSON.parse(await f.text()); } catch { return setErr('Diese Datei lässt sich nicht lesen.'); } if (d?.format !== 'outplay-content') return setErr('Das ist keine JANIQUIZITION-Datei. Du brauchst eine .json-Datei aus „Alles sichern“ oder „Als Datei speichern“.'); setFile(d); await send(d, true); };
   const n = (k: string) => rep?.[k]?.created + rep?.[k]?.renamed + rep?.[k]?.overwritten, same = rep ? rep.questions.identical + rep.questions.skipped : 0, bad = rep?.packResults?.filter((p: any) => p.errors.length) ?? [];
-  return <div className="narrow"><section><h2>Inhalte sichern</h2><p>Alle Fragen und Spieleabende in einer Datei, zum Aufbewahren oder für einen anderen Laptop.</p><button className="btn primary" onClick={exp}><Icon n="down" />Alles sichern</button></section>
+  return <div className="narrow"><section><h2>Inhalte sichern</h2><p>Alle Fragen, Bilder, Töne, Spieleabende, Spielgruppen und die Fragenhistorie in einer Datei, zum Aufbewahren oder für einen anderen Laptop.</p><button className="btn primary" onClick={exp}><Icon n="down" />Alles sichern</button></section>
     <section><h2>Datei einlesen</h2><p>Zum Beispiel einen Abend, den du online vorbereitet oder von Freunden bekommen hast.</p><input type="file" accept="application/json,.json" aria-label="Datei auswählen" onChange={e => { const f = e.target.files?.[0]; if (f) void read(f); e.target.value = ''; }} />
       {busy && <p className="mut">Moment …</p>}{err && <p className="bad" role="alert">{err}</p>}
       {rep && <div className="note stack"><b>{rep.dryRun ? name : 'Eingelesen'}</b><span>{[plural(n('questions'), 'neue Frage', 'neue Fragen'), plural(n('packs'), 'neuer Spieleabend', 'neue Spieleabende')].join(', ')}{same ? `, ${same} schon vorhanden` : ''}</span>{rep.packResults.map((p: any) => <span key={p.id}>„{p.name}“{p.errors.length ? `: ${p.errors[0]}` : rep.dryRun ? '' : ' ist spielbereit.'}</span>)}{rep.errors.map((x: string) => <span className="bad" key={x}>{x}</span>)}

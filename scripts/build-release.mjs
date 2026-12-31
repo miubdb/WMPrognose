@@ -10,7 +10,7 @@ import { join } from 'node:path';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const NODE_VERSION = process.env.NODE_VERSION || (await (await fetch('https://nodejs.org/dist/index.json')).json()).find(x => x.lts).version;   // neueste LTS
 // --test: eigener Ordner und Dateiname, damit eine Testversion nie eine bestehende Installation überschreibt
-const TEST = process.argv.includes('--test'), DIR = TEST ? 'JANIQUIZITION-Testversion' : 'JANIQUIZITION', ZIP = TEST ? 'JANIQUIZITION-Testversion-Windows.zip' : 'JANIQUIZITION-Windows.zip', VERSION = pkg.version + (TEST ? '-test2' : '');
+const TEST = process.argv.includes('--test'), DIR = TEST ? 'JANIQUIZITION-Testversion' : 'JANIQUIZITION', ZIP = TEST ? 'JANIQUIZITION-Testversion-Windows.zip' : 'JANIQUIZITION-Windows.zip', VERSION = pkg.version + (TEST ? '-test3' : '');
 const OUT = 'release-out', STAGE = join(OUT, DIR), CACHE = join(OUT, '.cache');
 rmSync(STAGE, { recursive: true, force: true }); mkdirSync(STAGE, { recursive: true }); mkdirSync(CACHE, { recursive: true });
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { stdio: 'inherit' }); if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} fehlgeschlagen`); };

@@ -20,6 +20,16 @@ export const HILO_POOL: PoolQuestion[] = [
   hilo('hl-filme', 'Film', 'place', 'Wann kam der Film in die Kinos?', '', [['Titanic', 1997], ['Der weiße Hai', 1975], ['Avatar', 2009], ['Zurück in die Zukunft', 1985], ['Barbie', 2023], ['Der König der Löwen', 1994], ['E.T.', 1982], ['Matrix', 1999], ['Psycho', 1960], ['Die Eiskönigin', 2013]], 'Zwischen Titanic und Avatar liegen zwölf Jahre. Beide sind von James Cameron.', { asof: 'Jahr der Erstveröffentlichung, Zeichentrick-Original beim König der Löwen', lowLabel: 'am ältesten', highLabel: 'am neuesten' }),
 ];
 
+const lineup = (id: string, topic: string, prompt: string, cards: Card[], x: Record<string, unknown> = {}): PoolQuestion => ({ id, topic, task: { mode: 'lineup', variant: 'line', place: 'exact', prompt, unit: '', items: cards.map(([name, value]) => ({ name, value })), start: Math.floor(cards.length / 2), lives: 2, seconds: 45, points: 100, bonus: 100, explain: '', ...x } as TaskDef });
+/** Aus der Reihe: feststehende Jahreszahlen und Ränge, die nicht veralten. */
+export const LINEUP_POOL: PoolQuestion[] = [
+  lineup('lu-filme', 'Filme', 'Wann kamen diese Filme heraus?', [['Der weiße Hai', 1975], ['Krieg der Sterne', 1977], ['E.T.', 1982], ['Zurück in die Zukunft', 1985], ['Dirty Dancing', 1987], ['Kevin – Allein zu Haus', 1990], ['Jurassic Park', 1993], ['Titanic', 1997], ['Matrix', 1999], ['Avatar', 2009], ['Inception', 2010], ['Barbie', 2023]], { asof: 'Jahr der ersten Veröffentlichung', lowLabel: 'früher', highLabel: 'später' }),
+  lineup('lu-geschichte', 'Geschichte', 'Wann ist das passiert?', [['Kolumbus erreicht Amerika', 1492], ['Beginn der Französischen Revolution', 1789], ['Untergang der Titanic', 1912], ['Beginn des Ersten Weltkriegs', 1914], ['Gründung der Bundesrepublik', 1949], ['Wunder von Bern', 1954], ['Erste Mondlandung', 1969], ['Unglück von Tschernobyl', 1986], ['Fall der Berliner Mauer', 1989], ['Euro als Bargeld', 2002], ['Start von Facebook', 2004], ['Erstes iPhone', 2007]], { lowLabel: 'früher', highLabel: 'später' }),
+  lineup('lu-wm', 'Fußball', 'Wann war die Fußball-WM der Männer in diesem Land?', [['Uruguay', 1930], ['Schweiz', 1954], ['Schweden', 1958], ['Chile', 1962], ['England', 1966], ['Argentinien', 1978], ['Spanien', 1982], ['USA', 1994], ['Südafrika', 2010], ['Russland', 2018], ['Katar', 2022]], { lowLabel: 'früher', highLabel: 'später' }),
+  lineup('lu-planeten', 'Weltall', 'Der wievielte Planet von der Sonne aus?', [['Merkur', 1], ['Venus', 2], ['Erde', 3], ['Mars', 4], ['Jupiter', 5], ['Saturn', 6], ['Uranus', 7], ['Neptun', 8]], { variant: 'rank', start: 2 }),
+  lineup('lu-laender', 'Deutschland', 'Die Bundesländer nach Fläche, das größte auf Platz 1', ['Bayern', 'Niedersachsen', 'Baden-Württemberg', 'Nordrhein-Westfalen', 'Brandenburg', 'Mecklenburg-Vorpommern', 'Hessen', 'Sachsen-Anhalt', 'Rheinland-Pfalz', 'Sachsen', 'Thüringen', 'Schleswig-Holstein', 'Saarland', 'Berlin', 'Hamburg', 'Bremen'].map((n, i): Card => [n, i + 1]), { variant: 'rank', place: 'between', start: 6 }),
+];
+
 /** Allgemeine „Wer von uns“-Fragen, damit ein Finale auch ohne Fußballrunde passt. */
 export const VOTE_POOL: PoolQuestion[] = ['Wer von uns würde bei einer Zombie-Apokalypse am längsten durchhalten?', 'Wer von uns braucht im Restaurant am längsten zum Bestellen?', 'Wer von uns würde als Erster ins Dschungelcamp gehen?', 'Wer von uns verläuft sich trotz Navi?', 'Wer von uns singt am lautesten mit, ohne den Text zu kennen?', 'Wer von uns hat die meisten ungelesenen Nachrichten?']
   .map((prompt, i) => ({ id: 'wvu-' + (i + 1), topic: 'Gruppenfrage', task: { mode: 'vote', prompt, seconds: 45, points: 100, explain: '' } as TaskDef }));
@@ -29,5 +39,5 @@ const OUT = /^(s5-kk-|b42-kk-|b4[23]-rank-t05$|b42-unique-p20$|v2-einzigartig-2$
 /** Alle geprüften Fragen, die nicht schon in einem Standardabend stecken; Proben werden nur für Spiele ohne eigene Probe gebraucht. */
 export function libraryOf(all: PoolQuestion[], standard: SeedShow[], same: (t: TaskDef) => string): PoolQuestion[] {
   const ids = new Set<string>(), sig = new Set<string>(); for (const q of standard.flatMap(s => s.pool)) { ids.add(q.id); sig.add(same(q.task)); }
-  return [...all, ...HILO_POOL, ...VOTE_POOL].filter(q => { const s = same(q.task); if (OUT.test(q.id) || ids.has(q.id) || sig.has(s) || (q.task.mode as string) === 'codebreak' || (q.task.practice && q.task.mode !== 'hilo')) return false; ids.add(q.id); sig.add(s); return true; });
+  return [...all, ...HILO_POOL, ...LINEUP_POOL, ...VOTE_POOL].filter(q => { const s = same(q.task); if (OUT.test(q.id) || ids.has(q.id) || sig.has(s) || (q.task.mode as string) === 'codebreak' || (q.task.practice && q.task.mode !== 'hilo')) return false; ids.add(q.id); sig.add(s); return true; });
 }

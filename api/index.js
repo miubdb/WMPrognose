@@ -11,12 +11,12 @@ var __require = /* @__PURE__ */ ((x3) => typeof require !== "undefined" ? requir
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x3 + '" is not supported');
 });
-var __esm = (fn, res, err6) => function __init() {
-  if (err6) throw err6[0];
+var __esm = (fn, res, err7) => function __init() {
+  if (err7) throw err7[0];
   try {
     return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
   } catch (e) {
-    throw err6 = [e], e;
+    throw err7 = [e], e;
   }
 };
 var __commonJS = (cb, mod) => function __require2() {
@@ -1637,7 +1637,7 @@ var require_resolveCommand = __commonJS({
       if (shouldSwitchCwd) {
         try {
           process.chdir(parsed.options.cwd);
-        } catch (err6) {
+        } catch (err7) {
         }
       }
       let resolved;
@@ -1822,9 +1822,9 @@ var require_enoent = __commonJS({
       const originalEmit = cp.emit;
       cp.emit = function(name, arg1) {
         if (name === "exit") {
-          const err6 = verifyENOENT(arg1, parsed);
-          if (err6) {
-            return originalEmit.call(cp, "error", err6);
+          const err7 = verifyENOENT(arg1, parsed);
+          if (err7) {
+            return originalEmit.call(cp, "error", err7);
           }
         }
         return originalEmit.apply(cp, arguments);
@@ -6914,11 +6914,11 @@ var require_get_vercel_oidc_token_with_refresh = __commonJS({
     var import_token_error = require_token_error();
     async function getVercelOidcToken3(options) {
       let token = "";
-      let err6;
+      let err7;
       try {
         token = (0, import_get_vercel_oidc_token_sync.getVercelOidcTokenSync)();
       } catch (error) {
-        err6 = error;
+        err7 = error;
       }
       try {
         const [{ getTokenPayload, isExpired }, { refreshToken }] = await Promise.all([
@@ -6930,7 +6930,7 @@ var require_get_vercel_oidc_token_with_refresh = __commonJS({
           token = (0, import_get_vercel_oidc_token_sync.getVercelOidcTokenSync)();
         }
       } catch (error) {
-        let message = err6 instanceof Error ? err6.message : "";
+        let message = err7 instanceof Error ? err7.message : "";
         if (error instanceof Error) {
           message = `${message}
 ${error.message}`;
@@ -8761,9 +8761,9 @@ var require_decrypt2 = __commonJS({
       let cek;
       try {
         cek = await (0, decrypt_key_management_js_1.default)(alg, key, encryptedKey, joseHeader, options);
-      } catch (err6) {
-        if (err6 instanceof TypeError || err6 instanceof errors_js_1.JWEInvalid || err6 instanceof errors_js_1.JOSENotSupported) {
-          throw err6;
+      } catch (err7) {
+        if (err7 instanceof TypeError || err7 instanceof errors_js_1.JWEInvalid || err7 instanceof errors_js_1.JOSENotSupported) {
+          throw err7;
         }
         cek = (0, cek_js_1.default)(enc);
       }
@@ -10866,14 +10866,14 @@ var require_remote = __commonJS({
         }
         try {
           return await this._local(protectedHeader, token);
-        } catch (err6) {
-          if (err6 instanceof errors_js_1.JWKSNoMatchingKey) {
+        } catch (err7) {
+          if (err7 instanceof errors_js_1.JWKSNoMatchingKey) {
             if (this.coolingDown() === false) {
               await this.reload();
               return this._local(protectedHeader, token);
             }
           }
-          throw err6;
+          throw err7;
         }
       }
       async reload() {
@@ -10893,9 +10893,9 @@ var require_remote = __commonJS({
           }
           this._jwksTimestamp = Date.now();
           this._pendingFetch = void 0;
-        }).catch((err6) => {
+        }).catch((err7) => {
           this._pendingFetch = void 0;
-          throw err6;
+          throw err7;
         });
         await this._pendingFetch;
       }
@@ -11575,20 +11575,20 @@ var require_retry_operation = __commonJS({
       this._timeouts = [];
       this._cachedTimeouts = null;
     };
-    RetryOperation.prototype.retry = function(err6) {
+    RetryOperation.prototype.retry = function(err7) {
       if (this._timeout) {
         clearTimeout(this._timeout);
       }
-      if (!err6) {
+      if (!err7) {
         return false;
       }
       var currentTime = (/* @__PURE__ */ new Date()).getTime();
-      if (err6 && currentTime - this._operationStart >= this._maxRetryTime) {
-        this._errors.push(err6);
+      if (err7 && currentTime - this._operationStart >= this._maxRetryTime) {
+        this._errors.push(err7);
         this._errors.unshift(new Error("RetryOperation timeout occurred"));
         return false;
       }
-      this._errors.push(err6);
+      this._errors.push(err7);
       var timeout = this._timeouts.shift();
       if (timeout === void 0) {
         if (this._cachedTimeouts) {
@@ -11739,11 +11739,11 @@ var require_retry = __commonJS({
           var op = exports.operation(options);
           var args = Array.prototype.slice.call(arguments, 1);
           var callback = args.pop();
-          args.push(function(err6) {
-            if (op.retry(err6)) {
+          args.push(function(err7) {
+            if (op.retry(err7)) {
               return;
             }
-            if (err6) {
+            if (err7) {
               arguments[0] = op.mainError();
             }
             callback.apply(this, arguments);
@@ -11777,30 +11777,30 @@ var require_lib = __commonJS({
           options.randomize = true;
         }
         op = retrier.operation(options);
-        function bail(err6) {
-          reject(err6 || new Error("Aborted"));
+        function bail(err7) {
+          reject(err7 || new Error("Aborted"));
         }
-        function onError(err6, num2) {
-          if (err6.bail) {
-            bail(err6);
+        function onError(err7, num2) {
+          if (err7.bail) {
+            bail(err7);
             return;
           }
-          if (!op.retry(err6)) {
+          if (!op.retry(err7)) {
             reject(op.mainError());
           } else if (options.onRetry) {
-            options.onRetry(err6, num2);
+            options.onRetry(err7, num2);
           }
         }
         function runAttempt(num2) {
           var val;
           try {
             val = fn(bail, num2);
-          } catch (err6) {
-            onError(err6, num2);
+          } catch (err7) {
+            onError(err7, num2);
             return;
           }
-          Promise.resolve(val).then(resolve).catch(function catchIt(err6) {
-            onError(err6, num2);
+          Promise.resolve(val).then(resolve).catch(function catchIt(err7) {
+            onError(err7, num2);
           });
         }
         op.attempt(runAttempt);
@@ -12680,7 +12680,7 @@ var require_util = __commonJS({
     function isDestroyed(body) {
       return body && !!(body.destroyed || body[kDestroyed] || stream.isDestroyed?.(body));
     }
-    function destroy(stream2, err6) {
+    function destroy(stream2, err7) {
       if (stream2 == null || !isStream2(stream2) || isDestroyed(stream2)) {
         return;
       }
@@ -12688,10 +12688,10 @@ var require_util = __commonJS({
         if (Object.getPrototypeOf(stream2).constructor === IncomingMessage) {
           stream2.socket = null;
         }
-        stream2.destroy(err6);
-      } else if (err6) {
+        stream2.destroy(err7);
+      } else if (err7) {
         queueMicrotask(() => {
-          stream2.emit("error", err6);
+          stream2.emit("error", err7);
         });
       }
       if (stream2.destroyed !== true) {
@@ -12922,12 +12922,12 @@ var require_util = __commonJS({
       }
       obj[kListeners] = null;
     }
-    function errorRequest(client, request, err6) {
+    function errorRequest(client, request, err7) {
       try {
-        request.onError(err6);
+        request.onError(err7);
         assert(request.aborted);
-      } catch (err7) {
-        client.emit("error", err7);
+      } catch (err8) {
+        client.emit("error", err8);
       }
     }
     var kEnumerableProperty = /* @__PURE__ */ Object.create(null);
@@ -13172,8 +13172,8 @@ var require_diagnostics = __commonJS({
           reason
         );
       });
-      diagnosticsChannel.channel("undici:websocket:socket_error").subscribe((err6) => {
-        websocketDebuglog("connection errored - %s", err6.message);
+      diagnosticsChannel.channel("undici:websocket:socket_error").subscribe((err7) => {
+        websocketDebuglog("connection errored - %s", err7.message);
       });
       diagnosticsChannel.channel("undici:websocket:ping").subscribe((evt) => {
         websocketDebuglog("ping received");
@@ -13278,11 +13278,11 @@ var require_request = __commonJS({
             };
             this.body.on("end", this.endHandler);
           }
-          this.errorHandler = (err6) => {
+          this.errorHandler = (err7) => {
             if (this.abort) {
-              this.abort(err6);
+              this.abort(err7);
             } else {
-              this.error = err6;
+              this.error = err7;
             }
           };
           this.body.on("error", this.errorHandler);
@@ -13347,8 +13347,8 @@ var require_request = __commonJS({
         if (this[kHandler].onBodySent) {
           try {
             return this[kHandler].onBodySent(chunk);
-          } catch (err6) {
-            this.abort(err6);
+          } catch (err7) {
+            this.abort(err7);
           }
         }
       }
@@ -13359,8 +13359,8 @@ var require_request = __commonJS({
         if (this[kHandler].onRequestSent) {
           try {
             return this[kHandler].onRequestSent();
-          } catch (err6) {
-            this.abort(err6);
+          } catch (err7) {
+            this.abort(err7);
           }
         }
       }
@@ -13385,8 +13385,8 @@ var require_request = __commonJS({
         }
         try {
           return this[kHandler].onHeaders(statusCode, headers, resume, statusText);
-        } catch (err6) {
-          this.abort(err6);
+        } catch (err7) {
+          this.abort(err7);
         }
       }
       onData(chunk) {
@@ -13394,8 +13394,8 @@ var require_request = __commonJS({
         assert(!this.completed);
         try {
           return this[kHandler].onData(chunk);
-        } catch (err6) {
-          this.abort(err6);
+        } catch (err7) {
+          this.abort(err7);
           return false;
         }
       }
@@ -13469,8 +13469,8 @@ var require_request = __commonJS({
         }
         try {
           return this[kHandler].onComplete(trailers);
-        } catch (err6) {
-          this.onError(err6);
+        } catch (err7) {
+          this.onError(err7);
         }
       }
       onError(error) {
@@ -13700,8 +13700,8 @@ var require_dispatcher_base = __commonJS({
       close(callback) {
         if (callback === void 0) {
           return new Promise((resolve, reject) => {
-            this.close((err6, data) => {
-              return err6 ? reject(err6) : resolve(data);
+            this.close((err7, data) => {
+              return err7 ? reject(err7) : resolve(data);
             });
           });
         }
@@ -13733,17 +13733,17 @@ var require_dispatcher_base = __commonJS({
           queueMicrotask(onClosed);
         });
       }
-      destroy(err6, callback) {
-        if (typeof err6 === "function") {
-          callback = err6;
-          err6 = null;
+      destroy(err7, callback) {
+        if (typeof err7 === "function") {
+          callback = err7;
+          err7 = null;
         }
         if (callback === void 0) {
           return new Promise((resolve, reject) => {
-            this.destroy(err6, (err7, data) => {
-              return err7 ? (
+            this.destroy(err7, (err8, data) => {
+              return err8 ? (
                 /* istanbul ignore next: should never error */
-                reject(err7)
+                reject(err8)
               ) : resolve(data);
             });
           });
@@ -13759,8 +13759,8 @@ var require_dispatcher_base = __commonJS({
           }
           return;
         }
-        if (!err6) {
-          err6 = new ClientDestroyedError();
+        if (!err7) {
+          err7 = new ClientDestroyedError();
         }
         this[kDestroyed] = true;
         this[kOnDestroyed] = this[kOnDestroyed] || [];
@@ -13772,7 +13772,7 @@ var require_dispatcher_base = __commonJS({
             callbacks[i2](null, null);
           }
         };
-        this[kDestroy](err6).then(() => {
+        this[kDestroy](err7).then(() => {
           queueMicrotask(onDestroyed);
         });
       }
@@ -13803,11 +13803,11 @@ var require_dispatcher_base = __commonJS({
             throw new ClientClosedError();
           }
           return this[kInterceptedDispatch](opts, handler2);
-        } catch (err6) {
+        } catch (err7) {
           if (typeof handler2.onError !== "function") {
             throw new InvalidArgumentError("invalid onError method");
           }
-          handler2.onError(err6);
+          handler2.onError(err7);
           return false;
         }
       }
@@ -14168,12 +14168,12 @@ var require_connect = __commonJS({
             callback = null;
             cb(null, this);
           }
-        }).on("error", function(err6) {
+        }).on("error", function(err7) {
           queueMicrotask(clearConnectTimeout);
           if (callback) {
             const cb = callback;
             callback = null;
-            cb(err6);
+            cb(err7);
           }
         });
         return socket;
@@ -15223,15 +15223,15 @@ var require_webidl = __commonJS({
     webidl.brandCheck = function(V2, I2, opts) {
       if (opts?.strict !== false) {
         if (!(V2 instanceof I2)) {
-          const err6 = new TypeError("Illegal invocation");
-          err6.code = "ERR_INVALID_THIS";
-          throw err6;
+          const err7 = new TypeError("Illegal invocation");
+          err7.code = "ERR_INVALID_THIS";
+          throw err7;
         }
       } else {
         if (V2?.[Symbol.toStringTag] !== I2.prototype[Symbol.toStringTag]) {
-          const err6 = new TypeError("Illegal invocation");
-          err6.code = "ERR_INVALID_THIS";
-          throw err6;
+          const err7 = new TypeError("Illegal invocation");
+          err7.code = "ERR_INVALID_THIS";
+          throw err7;
         }
       }
     };
@@ -15536,12 +15536,12 @@ var require_webidl = __commonJS({
       }
       return V2;
     };
-    webidl.converters.TypedArray = function(V2, T6, prefix, name, opts) {
-      if (webidl.util.Type(V2) !== "Object" || !types.isTypedArray(V2) || V2.constructor.name !== T6.name) {
+    webidl.converters.TypedArray = function(V2, T7, prefix, name, opts) {
+      if (webidl.util.Type(V2) !== "Object" || !types.isTypedArray(V2) || V2.constructor.name !== T7.name) {
         throw webidl.errors.conversionFailed({
           prefix,
           argument: `${name} ("${webidl.util.Stringify(V2)}")`,
-          types: [T6.name]
+          types: [T7.name]
         });
       }
       if (opts?.allowShared === false && types.isSharedArrayBuffer(V2.buffer)) {
@@ -16184,9 +16184,9 @@ var require_util2 = __commonJS({
       try {
         controller.close();
         controller.byobRequest?.respond(0);
-      } catch (err6) {
-        if (!err6.message.includes("Controller is already closed") && !err6.message.includes("ReadableStream is already closed")) {
-          throw err6;
+      } catch (err7) {
+        if (!err7.message.includes("Controller is already closed") && !err7.message.includes("ReadableStream is already closed")) {
+          throw err7;
         }
       }
     }
@@ -16319,7 +16319,7 @@ var require_util2 = __commonJS({
           this._inflateStream = (chunk[0] & 15) === 8 ? zlib2.createInflate(this.#zlibOptions) : zlib2.createInflateRaw(this.#zlibOptions);
           this._inflateStream.on("data", this.push.bind(this));
           this._inflateStream.on("end", () => this.push(null));
-          this._inflateStream.on("error", (err6) => this.destroy(err6));
+          this._inflateStream.on("error", (err7) => this.destroy(err7));
         }
         this._inflateStream.write(chunk, encoding, callback);
       }
@@ -17487,8 +17487,8 @@ var require_client_h1 = __commonJS({
             currentBufferRef = data;
             currentParser = this;
             ret = llhttp.llhttp_execute(this.ptr, currentBufferPtr, data.length);
-          } catch (err6) {
-            throw err6;
+          } catch (err7) {
+            throw err7;
           } finally {
             currentParser = null;
             currentBufferRef = null;
@@ -17505,8 +17505,8 @@ var require_client_h1 = __commonJS({
               throw this.createError(ret, body);
             }
           }
-        } catch (err6) {
-          util.destroy(socket, err6);
+        } catch (err7) {
+          util.destroy(socket, err7);
         }
       }
       finish() {
@@ -17823,9 +17823,9 @@ var require_client_h1 = __commonJS({
       socket[kIdleSocketValidationTimeout] = null;
       socket[kSocketUsed] = false;
       socket[kParser] = new Parser(client, socket, llhttpInstance);
-      addListener(socket, "error", function(err6) {
+      addListener(socket, "error", function(err7) {
         const parser = this[kParser];
-        if (err6.code === "ECONNRESET" && parser.statusCode && !parser.shouldKeepAlive) {
+        if (err7.code === "ECONNRESET" && parser.statusCode && !parser.shouldKeepAlive) {
           const parserErr = parser.finish();
           if (parserErr) {
             this[kError] = parserErr;
@@ -17833,8 +17833,8 @@ var require_client_h1 = __commonJS({
           }
           return;
         }
-        this[kError] = err6;
-        this[kClient][kOnError](err6);
+        this[kError] = err7;
+        this[kClient][kOnError](err7);
       });
       addListener(socket, "readable", function() {
         const parser = this[kParser];
@@ -17864,7 +17864,7 @@ var require_client_h1 = __commonJS({
           this[kParser].destroy();
           this[kParser] = null;
         }
-        const err6 = this[kError] || new SocketError("closed", util.getSocketInfo(this));
+        const err7 = this[kError] || new SocketError("closed", util.getSocketInfo(this));
         client2[kSocket] = null;
         client2[kHTTPContext] = null;
         if (client2.destroyed) {
@@ -17872,16 +17872,16 @@ var require_client_h1 = __commonJS({
           const requests = client2[kQueue].splice(client2[kRunningIdx]);
           for (let i2 = 0; i2 < requests.length; i2++) {
             const request = requests[i2];
-            util.errorRequest(client2, request, err6);
+            util.errorRequest(client2, request, err7);
           }
-        } else if (client2[kRunning] > 0 && err6.code !== "UND_ERR_INFO") {
+        } else if (client2[kRunning] > 0 && err7.code !== "UND_ERR_INFO") {
           const request = client2[kQueue][client2[kRunningIdx]];
           client2[kQueue][client2[kRunningIdx]++] = null;
-          util.errorRequest(client2, request, err6);
+          util.errorRequest(client2, request, err7);
         }
         client2[kPendingIdx] = client2[kRunningIdx];
         assert(client2[kRunning] === 0);
-        client2.emit("disconnect", client2[kUrl], [client2], err6);
+        client2.emit("disconnect", client2[kUrl], [client2], err7);
         client2[kResume]();
       });
       let closed3 = false;
@@ -17897,11 +17897,11 @@ var require_client_h1 = __commonJS({
         resume() {
           resumeH1(client);
         },
-        destroy(err6, callback) {
+        destroy(err7, callback) {
           if (closed3) {
             queueMicrotask(callback);
           } else {
-            socket.destroy(err6).on("close", callback);
+            socket.destroy(err7).on("close", callback);
           }
         },
         get destroyed() {
@@ -18055,8 +18055,8 @@ var require_client_h1 = __commonJS({
       };
       try {
         request.onConnect(abort);
-      } catch (err6) {
-        util.errorRequest(client, request, err6);
+      } catch (err7) {
+        util.errorRequest(client, request, err7);
       }
       if (request.aborted) {
         return false;
@@ -18142,8 +18142,8 @@ upgrade: ${upgrade}\r
           if (!writer.write(chunk) && this.pause) {
             this.pause();
           }
-        } catch (err6) {
-          util.destroy(this, err6);
+        } catch (err7) {
+          util.destroy(this, err7);
         }
       };
       const onDrain = function() {
@@ -18159,11 +18159,11 @@ upgrade: ${upgrade}\r
           body.removeListener("error", onFinished);
         });
         if (!finished) {
-          const err6 = new RequestAbortedError();
-          queueMicrotask(() => onFinished(err6));
+          const err7 = new RequestAbortedError();
+          queueMicrotask(() => onFinished(err7));
         }
       };
-      const onFinished = function(err6) {
+      const onFinished = function(err7) {
         if (finished) {
           return;
         }
@@ -18171,16 +18171,16 @@ upgrade: ${upgrade}\r
         assert(socket.destroyed || socket[kWriting] && client[kRunning] <= 1);
         socket.off("drain", onDrain).off("error", onFinished);
         body.removeListener("data", onData).removeListener("end", onFinished).removeListener("close", onClose);
-        if (!err6) {
+        if (!err7) {
           try {
             writer.end();
           } catch (er) {
-            err6 = er;
+            err7 = er;
           }
         }
-        writer.destroy(err6);
-        if (err6 && (err6.code !== "UND_ERR_INFO" || err6.message !== "reset")) {
-          util.destroy(body, err6);
+        writer.destroy(err7);
+        if (err7 && (err7.code !== "UND_ERR_INFO" || err7.message !== "reset")) {
+          util.destroy(body, err7);
         } else {
           util.destroy(body);
         }
@@ -18226,8 +18226,8 @@ upgrade: ${upgrade}\r
         }
         request.onRequestSent();
         client[kResume]();
-      } catch (err6) {
-        abort(err6);
+      } catch (err7) {
+        abort(err7);
       }
     }
     async function writeBlob(abort, body, client, request, socket, contentLength, header, expectsPayload) {
@@ -18249,8 +18249,8 @@ upgrade: ${upgrade}\r
           socket[kReset] = true;
         }
         client[kResume]();
-      } catch (err6) {
-        abort(err6);
+      } catch (err7) {
+        abort(err7);
       }
     }
     async function writeIterable(abort, body, client, request, socket, contentLength, header, expectsPayload) {
@@ -18283,8 +18283,8 @@ upgrade: ${upgrade}\r
           }
         }
         writer.end();
-      } catch (err6) {
-        writer.destroy(err6);
+      } catch (err7) {
+        writer.destroy(err7);
       } finally {
         socket.off("close", onDrain).off("drain", onDrain);
       }
@@ -18387,12 +18387,12 @@ ${len.toString(16)}\r
         }
         client[kResume]();
       }
-      destroy(err6) {
+      destroy(err7) {
         const { socket, client, abort } = this;
         socket[kWriting] = false;
-        if (err6) {
+        if (err7) {
           assert(client[kRunning] <= 1, "pipeline should only contain this request");
-          abort(err6);
+          abort(err7);
         }
       }
     };
@@ -18492,36 +18492,36 @@ var require_client_h2 = __commonJS({
       util.addListener(session, "close", function() {
         const { [kClient]: client2 } = this;
         const { [kSocket]: socket2 } = client2;
-        const err6 = this[kSocket][kError] || this[kError] || new SocketError("closed", util.getSocketInfo(socket2));
+        const err7 = this[kSocket][kError] || this[kError] || new SocketError("closed", util.getSocketInfo(socket2));
         client2[kHTTP2Session] = null;
         if (client2.destroyed) {
           assert(client2[kPending] === 0);
           const requests = client2[kQueue].splice(client2[kRunningIdx]);
           for (let i2 = 0; i2 < requests.length; i2++) {
             const request = requests[i2];
-            util.errorRequest(client2, request, err6);
+            util.errorRequest(client2, request, err7);
           }
         }
       });
       session.unref();
       client[kHTTP2Session] = session;
       socket[kHTTP2Session] = session;
-      util.addListener(socket, "error", function(err6) {
-        this[kError] = err6;
-        this[kClient][kOnError](err6);
+      util.addListener(socket, "error", function(err7) {
+        this[kError] = err7;
+        this[kClient][kOnError](err7);
       });
       util.addListener(socket, "end", function() {
         util.destroy(this, new SocketError("other side closed", util.getSocketInfo(this)));
       });
       util.addListener(socket, "close", function() {
-        const err6 = this[kError] || new SocketError("closed", util.getSocketInfo(this));
+        const err7 = this[kError] || new SocketError("closed", util.getSocketInfo(this));
         client[kSocket] = null;
         if (this[kHTTP2Session] != null) {
-          this[kHTTP2Session].destroy(err6);
+          this[kHTTP2Session].destroy(err7);
         }
         client[kPendingIdx] = client[kRunningIdx];
         assert(client[kRunning] === 0);
-        client.emit("disconnect", client[kUrl], [client], err6);
+        client.emit("disconnect", client[kUrl], [client], err7);
         client[kResume]();
       });
       let closed3 = false;
@@ -18537,11 +18537,11 @@ var require_client_h2 = __commonJS({
         resume() {
           resumeH2(client);
         },
-        destroy(err6, callback) {
+        destroy(err7, callback) {
           if (closed3) {
             queueMicrotask(callback);
           } else {
-            socket.destroy(err6).on("close", callback);
+            socket.destroy(err7).on("close", callback);
           }
         },
         get destroyed() {
@@ -18564,40 +18564,40 @@ var require_client_h2 = __commonJS({
         }
       }
     }
-    function onHttp2SessionError(err6) {
-      this[kSocket][kError] = err6;
-      this[kClient][kOnError](err6);
+    function onHttp2SessionError(err7) {
+      this[kSocket][kError] = err7;
+      this[kClient][kOnError](err7);
     }
     function onHttp2FrameError(type, code2, id) {
       if (id === 0) {
-        const err6 = new InformationalError(`HTTP/2: "frameError" received - type ${type}, code ${code2}`);
-        this[kSocket][kError] = err6;
-        this[kClient][kOnError](err6);
+        const err7 = new InformationalError(`HTTP/2: "frameError" received - type ${type}, code ${code2}`);
+        this[kSocket][kError] = err7;
+        this[kClient][kOnError](err7);
       }
     }
     function onHttp2SessionEnd() {
-      const err6 = new SocketError("other side closed", util.getSocketInfo(this[kSocket]));
-      this.destroy(err6);
-      util.destroy(this[kSocket], err6);
+      const err7 = new SocketError("other side closed", util.getSocketInfo(this[kSocket]));
+      this.destroy(err7);
+      util.destroy(this[kSocket], err7);
     }
     function onHTTP2GoAway(code2) {
-      const err6 = this[kError] || new SocketError(`HTTP/2: "GOAWAY" frame received with code ${code2}`, util.getSocketInfo(this));
+      const err7 = this[kError] || new SocketError(`HTTP/2: "GOAWAY" frame received with code ${code2}`, util.getSocketInfo(this));
       const client = this[kClient];
       client[kSocket] = null;
       client[kHTTPContext] = null;
       if (this[kHTTP2Session] != null) {
-        this[kHTTP2Session].destroy(err6);
+        this[kHTTP2Session].destroy(err7);
         this[kHTTP2Session] = null;
       }
-      util.destroy(this[kSocket], err6);
+      util.destroy(this[kSocket], err7);
       if (client[kRunningIdx] < client[kQueue].length) {
         const request = client[kQueue][client[kRunningIdx]];
         client[kQueue][client[kRunningIdx]++] = null;
-        util.errorRequest(client, request, err6);
+        util.errorRequest(client, request, err7);
         client[kPendingIdx] = client[kRunningIdx];
       }
       assert(client[kRunning] === 0);
-      client.emit("disconnect", client[kUrl], [client], err6);
+      client.emit("disconnect", client[kUrl], [client], err7);
       client[kResume]();
     }
     function shouldSendContentLength(method) {
@@ -18652,8 +18652,8 @@ var require_client_h2 = __commonJS({
       };
       try {
         request.onConnect(abort);
-      } catch (err6) {
-        util.errorRequest(client, request, err6);
+      } catch (err7) {
+        util.errorRequest(client, request, err7);
       }
       if (request.aborted) {
         return false;
@@ -18751,9 +18751,9 @@ var require_client_h2 = __commonJS({
         const { [HTTP2_HEADER_STATUS]: statusCode, ...realHeaders } = headers2;
         request.onResponseStarted();
         if (request.aborted) {
-          const err6 = new RequestAbortedError();
-          util.errorRequest(client, request, err6);
-          util.destroy(stream, err6);
+          const err7 = new RequestAbortedError();
+          util.errorRequest(client, request, err7);
+          util.destroy(stream, err7);
           return;
         }
         if (request.onHeaders(Number(statusCode), parseH2Headers(realHeaders), stream.resume.bind(stream), "") === false) {
@@ -18783,8 +18783,8 @@ var require_client_h2 = __commonJS({
           session.unref();
         }
       });
-      stream.once("error", function(err6) {
-        abort(err6);
+      stream.once("error", function(err7) {
+        abort(err7);
       });
       stream.once("frameError", (type, code2) => {
         abort(new InformationalError(`HTTP/2: "frameError" received - type ${type}, code ${code2}`));
@@ -18888,10 +18888,10 @@ var require_client_h2 = __commonJS({
       const pipe = pipeline(
         body,
         h2stream,
-        (err6) => {
-          if (err6) {
-            util.destroy(pipe, err6);
-            abort(err6);
+        (err7) => {
+          if (err7) {
+            util.destroy(pipe, err7);
+            abort(err7);
           } else {
             util.removeAllListeners(pipe);
             request.onRequestSent();
@@ -18924,8 +18924,8 @@ var require_client_h2 = __commonJS({
           socket[kReset] = true;
         }
         client[kResume]();
-      } catch (err6) {
-        abort(err6);
+      } catch (err7) {
+        abort(err7);
       }
     }
     async function writeIterable(abort, h2stream, body, client, request, socket, contentLength, expectsPayload) {
@@ -18964,8 +18964,8 @@ var require_client_h2 = __commonJS({
           socket[kReset] = true;
         }
         client[kResume]();
-      } catch (err6) {
-        abort(err6);
+      } catch (err7) {
+        abort(err7);
       } finally {
         h2stream.off("close", onDrain).off("drain", onDrain);
       }
@@ -19374,7 +19374,7 @@ var require_client = __commonJS({
         this[kRunningIdx] = 0;
         this[kPendingIdx] = 0;
         this[kResume] = (sync) => resume(this, sync);
-        this[kOnError] = (err6) => onError(this, err6);
+        this[kOnError] = (err7) => onError(this, err7);
       }
       get pipelining() {
         return this[kPipelining];
@@ -19430,12 +19430,12 @@ var require_client = __commonJS({
           }
         });
       }
-      async [kDestroy](err6) {
+      async [kDestroy](err7) {
         return new Promise((resolve) => {
           const requests = this[kQueue].splice(this[kPendingIdx]);
           for (let i2 = 0; i2 < requests.length; i2++) {
             const request = requests[i2];
-            util.errorRequest(this, request, err6);
+            util.errorRequest(this, request, err7);
           }
           const callback = () => {
             if (this[kClosedResolve]) {
@@ -19445,7 +19445,7 @@ var require_client = __commonJS({
             resolve(null);
           };
           if (this[kHTTPContext]) {
-            this[kHTTPContext].destroy(err6, callback);
+            this[kHTTPContext].destroy(err7, callback);
             this[kHTTPContext] = null;
           } else {
             queueMicrotask(callback);
@@ -19455,13 +19455,13 @@ var require_client = __commonJS({
       }
     };
     var createRedirectInterceptor = require_redirect_interceptor();
-    function onError(client, err6) {
-      if (client[kRunning] === 0 && err6.code !== "UND_ERR_INFO" && err6.code !== "UND_ERR_SOCKET") {
+    function onError(client, err7) {
+      if (client[kRunning] === 0 && err7.code !== "UND_ERR_INFO" && err7.code !== "UND_ERR_SOCKET") {
         assert(client[kPendingIdx] === client[kRunningIdx]);
         const requests = client[kQueue].splice(client[kRunningIdx]);
         for (let i2 = 0; i2 < requests.length; i2++) {
           const request = requests[i2];
-          util.errorRequest(client, request, err6);
+          util.errorRequest(client, request, err7);
         }
         assert(client[kSize] === 0);
       }
@@ -19501,9 +19501,9 @@ var require_client = __commonJS({
             port,
             servername: client[kServerName],
             localAddress: client[kLocalAddress]
-          }, (err6, socket2) => {
-            if (err6) {
-              reject(err6);
+          }, (err7, socket2) => {
+            if (err7) {
+              reject(err7);
             } else {
               resolve(socket2);
             }
@@ -19516,9 +19516,9 @@ var require_client = __commonJS({
         assert(socket);
         try {
           client[kHTTPContext] = socket.alpnProtocol === "h2" ? await connectH2(client, socket) : await connectH1(client, socket);
-        } catch (err6) {
+        } catch (err7) {
           socket.destroy().on("error", noop);
-          throw err6;
+          throw err7;
         }
         client[kConnecting] = false;
         socket[kCounter] = 0;
@@ -19541,7 +19541,7 @@ var require_client = __commonJS({
           });
         }
         client.emit("connect", client[kUrl], [client]);
-      } catch (err6) {
+      } catch (err7) {
         if (client.destroyed) {
           return;
         }
@@ -19558,19 +19558,19 @@ var require_client = __commonJS({
               localAddress: client[kLocalAddress]
             },
             connector: client[kConnector],
-            error: err6
+            error: err7
           });
         }
-        if (err6.code === "ERR_TLS_CERT_ALTNAME_INVALID") {
+        if (err7.code === "ERR_TLS_CERT_ALTNAME_INVALID") {
           assert(client[kRunning] === 0);
           while (client[kPending] > 0 && client[kQueue][client[kPendingIdx]].servername === client[kServerName]) {
             const request = client[kQueue][client[kPendingIdx]++];
-            util.errorRequest(client, request, err6);
+            util.errorRequest(client, request, err7);
           }
         } else {
-          onError(client, err6);
+          onError(client, err7);
         }
-        client.emit("connectionError", client[kUrl], [client], err6);
+        client.emit("connectionError", client[kUrl], [client], err7);
       }
       client[kResume]();
     }
@@ -19796,11 +19796,11 @@ var require_pool_base = __commonJS({
         this[kOnConnect] = (origin, targets) => {
           pool.emit("connect", origin, [pool, ...targets]);
         };
-        this[kOnDisconnect] = (origin, targets, err6) => {
-          pool.emit("disconnect", origin, [pool, ...targets], err6);
+        this[kOnDisconnect] = (origin, targets, err7) => {
+          pool.emit("disconnect", origin, [pool, ...targets], err7);
         };
-        this[kOnConnectionError] = (origin, targets, err6) => {
-          pool.emit("connectionError", origin, [pool, ...targets], err6);
+        this[kOnConnectionError] = (origin, targets, err7) => {
+          pool.emit("connectionError", origin, [pool, ...targets], err7);
         };
         this[kStats] = new PoolStats(this);
       }
@@ -19846,15 +19846,15 @@ var require_pool_base = __commonJS({
           });
         }
       }
-      async [kDestroy](err6) {
+      async [kDestroy](err7) {
         while (true) {
           const item = this[kQueue].shift();
           if (!item) {
             break;
           }
-          item.handler.onError(err6);
+          item.handler.onError(err7);
         }
-        await Promise.all(this[kClients].map((c) => c.destroy(err6)));
+        await Promise.all(this[kClients].map((c) => c.destroy(err7)));
       }
       [kDispatch](opts, handler2) {
         const dispatcher = this[kGetDispatcher]();
@@ -20067,8 +20067,8 @@ var require_balanced_pool = __commonJS({
           this._updateBalancedPoolStats();
         });
         pool.on("disconnect", (...args) => {
-          const err6 = args[2];
-          if (err6 && err6.code === "UND_ERR_SOCKET") {
+          const err7 = args[2];
+          if (err7 && err7.code === "UND_ERR_SOCKET") {
             pool[kWeight] = Math.max(1, pool[kWeight] - this[kErrorPenalty]);
             this._updateBalancedPoolStats();
           }
@@ -20187,11 +20187,11 @@ var require_agent = __commonJS({
         this[kOnConnect] = (origin, targets) => {
           this.emit("connect", origin, [this, ...targets]);
         };
-        this[kOnDisconnect] = (origin, targets, err6) => {
-          this.emit("disconnect", origin, [this, ...targets], err6);
+        this[kOnDisconnect] = (origin, targets, err7) => {
+          this.emit("disconnect", origin, [this, ...targets], err7);
         };
-        this[kOnConnectionError] = (origin, targets, err6) => {
-          this.emit("connectionError", origin, [this, ...targets], err6);
+        this[kOnConnectionError] = (origin, targets, err7) => {
+          this.emit("connectionError", origin, [this, ...targets], err7);
         };
       }
       get [kRunning]() {
@@ -20223,10 +20223,10 @@ var require_agent = __commonJS({
         this[kClients].clear();
         await Promise.all(closePromises);
       }
-      async [kDestroy](err6) {
+      async [kDestroy](err7) {
         const destroyPromises = [];
         for (const client of this[kClients].values()) {
-          destroyPromises.push(client.destroy(err6));
+          destroyPromises.push(client.destroy(err7));
         }
         this[kClients].clear();
         await Promise.all(destroyPromises);
@@ -20310,8 +20310,8 @@ var require_proxy_agent = __commonJS({
       async [kClose]() {
         return this.#client.close();
       }
-      async [kDestroy](err6) {
-        return this.#client.destroy(err6);
+      async [kDestroy](err7) {
+        return this.#client.destroy(err7);
       }
     };
     var ProxyAgent = class extends DispatcherBase {
@@ -20392,11 +20392,11 @@ var require_proxy_agent = __commonJS({
                 servername = opts2.servername;
               }
               this[kConnectEndpoint]({ ...opts2, servername, httpSocket: socket }, callback);
-            } catch (err6) {
-              if (err6.code === "ERR_TLS_CERT_ALTNAME_INVALID") {
-                callback(new SecureProxyConnectionError(err6));
+            } catch (err7) {
+              if (err7.code === "ERR_TLS_CERT_ALTNAME_INVALID") {
+                callback(new SecureProxyConnectionError(err7));
               } else {
-                callback(err6);
+                callback(err7);
               }
             }
           }
@@ -20515,13 +20515,13 @@ var require_env_http_proxy_agent = __commonJS({
           await this[kHttpsProxyAgent].close();
         }
       }
-      async [kDestroy](err6) {
-        await this[kNoProxyAgent].destroy(err6);
+      async [kDestroy](err7) {
+        await this[kNoProxyAgent].destroy(err7);
         if (!this[kHttpProxyAgent][kDestroyed]) {
-          await this[kHttpProxyAgent].destroy(err6);
+          await this[kHttpProxyAgent].destroy(err7);
         }
         if (!this[kHttpsProxyAgent][kDestroyed]) {
-          await this[kHttpsProxyAgent].destroy(err6);
+          await this[kHttpsProxyAgent].destroy(err7);
         }
       }
       #getProxyAgentForUrl(url) {
@@ -20724,8 +20724,8 @@ var require_retry_handler = __commonJS({
       onBodySent(chunk) {
         if (this.handler.onBodySent) return this.handler.onBodySent(chunk);
       }
-      static [kRetryHandlerDefaultRetry](err6, { state, opts }, cb) {
-        const { statusCode, code: code2, headers } = err6;
+      static [kRetryHandlerDefaultRetry](err7, { state, opts }, cb) {
+        const { statusCode, code: code2, headers } = err7;
         const { method, retryOptions } = opts;
         const {
           maxRetries,
@@ -20738,19 +20738,19 @@ var require_retry_handler = __commonJS({
         } = retryOptions;
         const { counter } = state;
         if (code2 && code2 !== "UND_ERR_REQ_RETRY" && !errorCodes.includes(code2)) {
-          cb(err6);
+          cb(err7);
           return;
         }
         if (Array.isArray(methods) && !methods.includes(method)) {
-          cb(err6);
+          cb(err7);
           return;
         }
         if (statusCode != null && Array.isArray(statusCodes) && !statusCodes.includes(statusCode)) {
-          cb(err6);
+          cb(err7);
           return;
         }
         if (counter > maxRetries) {
-          cb(err6);
+          cb(err7);
           return;
         }
         let retryAfterHeader = headers?.["retry-after"];
@@ -20882,11 +20882,11 @@ var require_retry_handler = __commonJS({
             statusMessage
           );
         }
-        const err6 = new RequestRetryError("Request failed", statusCode, {
+        const err7 = new RequestRetryError("Request failed", statusCode, {
           headers,
           data: { count: this.retryCount }
         });
-        this.abort(err6);
+        this.abort(err7);
         return false;
       }
       onData(chunk) {
@@ -20897,9 +20897,9 @@ var require_retry_handler = __commonJS({
         this.retryCount = 0;
         return this.handler.onComplete(rawTrailers);
       }
-      onError(err6) {
+      onError(err7) {
         if (this.aborted || isDisturbed(this.opts.body) || this.headersSent && this.resume == null) {
-          return this.handler.onError(err6);
+          return this.handler.onError(err7);
         }
         if (this.retryCount - this.retryCountCheckpoint > 0) {
           this.retryCount = this.retryCountCheckpoint + (this.retryCount - this.retryCountCheckpoint);
@@ -20907,16 +20907,16 @@ var require_retry_handler = __commonJS({
           this.retryCount += 1;
         }
         this.retryOpts.retry(
-          err6,
+          err7,
           {
             state: { counter: this.retryCount },
             opts: { retryOptions: this.retryOpts, ...this.opts }
           },
           onRetry.bind(this)
         );
-        function onRetry(err7) {
-          if (err7 != null || this.aborted || isDisturbed(this.opts.body)) {
-            return this.handler.onError(err7);
+        function onRetry(err8) {
+          if (err8 != null || this.aborted || isDisturbed(this.opts.body)) {
+            return this.handler.onError(err8);
           }
           if (this.start !== 0) {
             const headers = { range: `bytes=${this.start}-${this.end ?? ""}` };
@@ -20934,8 +20934,8 @@ var require_retry_handler = __commonJS({
           try {
             this.retryCountCheckpoint = this.retryCount;
             this.dispatch(this.opts, this);
-          } catch (err8) {
-            this.handler.onError(err8);
+          } catch (err9) {
+            this.handler.onError(err9);
           }
         }
       }
@@ -21018,22 +21018,22 @@ var require_readable = __commonJS({
         this[kContentLength] = contentLength;
         this[kReading] = false;
       }
-      destroy(err6) {
-        if (!err6 && !this._readableState.endEmitted) {
-          err6 = new RequestAbortedError();
+      destroy(err7) {
+        if (!err7 && !this._readableState.endEmitted) {
+          err7 = new RequestAbortedError();
         }
-        if (err6) {
+        if (err7) {
           this[kAbort]();
         }
-        return super.destroy(err6);
+        return super.destroy(err7);
       }
-      _destroy(err6, callback) {
+      _destroy(err7, callback) {
         if (!this[kReading]) {
           setImmediate(() => {
-            callback(err6);
+            callback(err7);
           });
         } else {
-          callback(err6);
+          callback(err7);
         }
       }
       on(ev, ...args) {
@@ -21147,8 +21147,8 @@ var require_readable = __commonJS({
         if (isUnusable(stream)) {
           const rState = stream._readableState;
           if (rState.destroyed && rState.closeEmitted === false) {
-            stream.on("error", (err6) => {
-              reject(err6);
+            stream.on("error", (err7) => {
+              reject(err7);
             }).on("close", () => {
               reject(new TypeError("unusable"));
             });
@@ -21165,8 +21165,8 @@ var require_readable = __commonJS({
               length: 0,
               body: []
             };
-            stream.on("error", function(err6) {
-              consumeFinish(this[kConsume], err6);
+            stream.on("error", function(err7) {
+              consumeFinish(this[kConsume], err7);
             }).on("close", function() {
               if (this[kConsume].body !== null) {
                 consumeFinish(this[kConsume], new RequestAbortedError());
@@ -21244,20 +21244,20 @@ var require_readable = __commonJS({
           resolve(chunksConcat(body, length));
         }
         consumeFinish(consume2);
-      } catch (err6) {
-        stream.destroy(err6);
+      } catch (err7) {
+        stream.destroy(err7);
       }
     }
     function consumePush(consume2, chunk) {
       consume2.length += chunk.length;
       consume2.body.push(chunk);
     }
-    function consumeFinish(consume2, err6) {
+    function consumeFinish(consume2, err7) {
       if (consume2.body === null) {
         return;
       }
-      if (err6) {
-        consume2.reject(err6);
+      if (err7) {
+        consume2.reject(err7);
       } else {
         consume2.resolve();
       }
@@ -21366,11 +21366,11 @@ var require_api_request = __commonJS({
             throw new InvalidArgumentError("invalid onInfo callback");
           }
           super("UNDICI_REQUEST");
-        } catch (err6) {
+        } catch (err7) {
           if (util.isStream(body)) {
-            util.destroy(body.on("error", util.nop), err6);
+            util.destroy(body.on("error", util.nop), err7);
           }
-          throw err6;
+          throw err7;
         }
         this.method = method;
         this.responseHeaders = responseHeaders || null;
@@ -21388,8 +21388,8 @@ var require_api_request = __commonJS({
         this.reason = null;
         this.removeAbortListener = null;
         if (util.isStream(body)) {
-          body.on("error", (err6) => {
-            this.onError(err6);
+          body.on("error", (err7) => {
+            this.onError(err7);
           });
         }
         if (this.signal) {
@@ -21471,23 +21471,23 @@ var require_api_request = __commonJS({
         util.parseHeaders(trailers, this.trailers);
         this.res.push(null);
       }
-      onError(err6) {
+      onError(err7) {
         const { res, callback, body, opaque } = this;
         if (callback) {
           this.callback = null;
           queueMicrotask(() => {
-            this.runInAsyncScope(callback, null, err6, { opaque });
+            this.runInAsyncScope(callback, null, err7, { opaque });
           });
         }
         if (res) {
           this.res = null;
           queueMicrotask(() => {
-            util.destroy(res, err6);
+            util.destroy(res, err7);
           });
         }
         if (body) {
           this.body = null;
-          util.destroy(body, err6);
+          util.destroy(body, err7);
         }
         if (this.removeAbortListener) {
           res?.off("close", this.removeAbortListener);
@@ -21499,19 +21499,19 @@ var require_api_request = __commonJS({
     function request(opts, callback) {
       if (callback === void 0) {
         return new Promise((resolve, reject) => {
-          request.call(this, opts, (err6, data) => {
-            return err6 ? reject(err6) : resolve(data);
+          request.call(this, opts, (err7, data) => {
+            return err7 ? reject(err7) : resolve(data);
           });
         });
       }
       try {
         this.dispatch(opts, new RequestHandler(opts, callback));
-      } catch (err6) {
+      } catch (err7) {
         if (typeof callback !== "function") {
-          throw err6;
+          throw err7;
         }
         const opaque = opts?.opaque;
-        queueMicrotask(() => callback(err6, { opaque }));
+        queueMicrotask(() => callback(err7, { opaque }));
       }
     }
     module.exports = request;
@@ -21604,11 +21604,11 @@ var require_api_stream = __commonJS({
             throw new InvalidArgumentError("invalid onInfo callback");
           }
           super("UNDICI_STREAM");
-        } catch (err6) {
+        } catch (err7) {
           if (util.isStream(body)) {
-            util.destroy(body.on("error", util.nop), err6);
+            util.destroy(body.on("error", util.nop), err7);
           }
-          throw err6;
+          throw err7;
         }
         this.responseHeaders = responseHeaders || null;
         this.opaque = opaque || null;
@@ -21622,8 +21622,8 @@ var require_api_stream = __commonJS({
         this.onInfo = onInfo || null;
         this.throwOnError = throwOnError || false;
         if (util.isStream(body)) {
-          body.on("error", (err6) => {
-            this.onError(err6);
+          body.on("error", (err7) => {
+            this.onError(err7);
           });
         }
         addSignal(this, signal);
@@ -21671,15 +21671,15 @@ var require_api_stream = __commonJS({
           if (!res || typeof res.write !== "function" || typeof res.end !== "function" || typeof res.on !== "function") {
             throw new InvalidReturnValueError("expected Writable");
           }
-          finished(res, { readable: false }, (err6) => {
+          finished(res, { readable: false }, (err7) => {
             const { callback: callback2, res: res2, opaque: opaque2, trailers, abort } = this;
             this.res = null;
-            if (err6 || !res2.readable) {
-              util.destroy(res2, err6);
+            if (err7 || !res2.readable) {
+              util.destroy(res2, err7);
             }
             this.callback = null;
-            this.runInAsyncScope(callback2, null, err6 || null, { opaque: opaque2, trailers });
-            if (err6) {
+            this.runInAsyncScope(callback2, null, err7 || null, { opaque: opaque2, trailers });
+            if (err7) {
               abort();
             }
           });
@@ -21702,41 +21702,41 @@ var require_api_stream = __commonJS({
         this.trailers = util.parseHeaders(trailers);
         res.end();
       }
-      onError(err6) {
+      onError(err7) {
         const { res, callback, opaque, body } = this;
         removeSignal(this);
         this.factory = null;
         if (res) {
           this.res = null;
-          util.destroy(res, err6);
+          util.destroy(res, err7);
         } else if (callback) {
           this.callback = null;
           queueMicrotask(() => {
-            this.runInAsyncScope(callback, null, err6, { opaque });
+            this.runInAsyncScope(callback, null, err7, { opaque });
           });
         }
         if (body) {
           this.body = null;
-          util.destroy(body, err6);
+          util.destroy(body, err7);
         }
       }
     };
     function stream(opts, factory, callback) {
       if (callback === void 0) {
         return new Promise((resolve, reject) => {
-          stream.call(this, opts, factory, (err6, data) => {
-            return err6 ? reject(err6) : resolve(data);
+          stream.call(this, opts, factory, (err7, data) => {
+            return err7 ? reject(err7) : resolve(data);
           });
         });
       }
       try {
         this.dispatch(opts, new StreamHandler(opts, factory, callback));
-      } catch (err6) {
+      } catch (err7) {
         if (typeof callback !== "function") {
-          throw err6;
+          throw err7;
         }
         const opaque = opts?.opaque;
-        queueMicrotask(() => callback(err6, { opaque }));
+        queueMicrotask(() => callback(err7, { opaque }));
       }
     }
     module.exports = stream;
@@ -21774,9 +21774,9 @@ var require_api_pipeline = __commonJS({
           resume();
         }
       }
-      _destroy(err6, callback) {
+      _destroy(err7, callback) {
         this._read();
-        callback(err6);
+        callback(err7);
       }
     };
     var PipelineResponse = class extends Readable2 {
@@ -21787,11 +21787,11 @@ var require_api_pipeline = __commonJS({
       _read() {
         this[kResume]();
       }
-      _destroy(err6, callback) {
-        if (!err6 && !this._readableState.endEmitted) {
-          err6 = new RequestAbortedError();
+      _destroy(err7, callback) {
+        if (!err7 && !this._readableState.endEmitted) {
+          err7 = new RequestAbortedError();
         }
-        callback(err6);
+        callback(err7);
       }
     };
     var PipelineHandler = class extends AsyncResource {
@@ -21837,19 +21837,19 @@ var require_api_pipeline = __commonJS({
               req[kResume] = callback;
             }
           },
-          destroy: (err6, callback) => {
+          destroy: (err7, callback) => {
             const { body, req, res, ret, abort } = this;
-            if (!err6 && !ret._readableState.endEmitted) {
-              err6 = new RequestAbortedError();
+            if (!err7 && !ret._readableState.endEmitted) {
+              err7 = new RequestAbortedError();
             }
-            if (abort && err6) {
+            if (abort && err7) {
               abort();
             }
-            util.destroy(body, err6);
-            util.destroy(req, err6);
-            util.destroy(res, err6);
+            util.destroy(body, err7);
+            util.destroy(req, err7);
+            util.destroy(res, err7);
             removeSignal(this);
-            callback(err6);
+            callback(err7);
           }
         }).on("prefinish", () => {
           const { req } = this;
@@ -21890,9 +21890,9 @@ var require_api_pipeline = __commonJS({
             body: this.res,
             context
           });
-        } catch (err6) {
+        } catch (err7) {
           this.res.on("error", util.nop);
-          throw err6;
+          throw err7;
         }
         if (!body || typeof body.on !== "function") {
           throw new InvalidReturnValueError("expected Readable");
@@ -21902,9 +21902,9 @@ var require_api_pipeline = __commonJS({
           if (!ret.push(chunk) && body2.pause) {
             body2.pause();
           }
-        }).on("error", (err6) => {
+        }).on("error", (err7) => {
           const { ret } = this;
-          util.destroy(ret, err6);
+          util.destroy(ret, err7);
         }).on("end", () => {
           const { ret } = this;
           ret.push(null);
@@ -21924,10 +21924,10 @@ var require_api_pipeline = __commonJS({
         const { res } = this;
         res.push(null);
       }
-      onError(err6) {
+      onError(err7) {
         const { ret } = this;
         this.handler = null;
-        util.destroy(ret, err6);
+        util.destroy(ret, err7);
       }
     };
     function pipeline(opts, handler2) {
@@ -21935,8 +21935,8 @@ var require_api_pipeline = __commonJS({
         const pipelineHandler = new PipelineHandler(opts, handler2);
         this.dispatch({ ...opts, body: pipelineHandler.req }, pipelineHandler);
         return pipelineHandler.ret;
-      } catch (err6) {
-        return new PassThrough().destroy(err6);
+      } catch (err7) {
+        return new PassThrough().destroy(err7);
       }
     }
     module.exports = pipeline;
@@ -21997,13 +21997,13 @@ var require_api_upgrade = __commonJS({
           context
         });
       }
-      onError(err6) {
+      onError(err7) {
         const { callback, opaque } = this;
         removeSignal(this);
         if (callback) {
           this.callback = null;
           queueMicrotask(() => {
-            this.runInAsyncScope(callback, null, err6, { opaque });
+            this.runInAsyncScope(callback, null, err7, { opaque });
           });
         }
       }
@@ -22011,8 +22011,8 @@ var require_api_upgrade = __commonJS({
     function upgrade(opts, callback) {
       if (callback === void 0) {
         return new Promise((resolve, reject) => {
-          upgrade.call(this, opts, (err6, data) => {
-            return err6 ? reject(err6) : resolve(data);
+          upgrade.call(this, opts, (err7, data) => {
+            return err7 ? reject(err7) : resolve(data);
           });
         });
       }
@@ -22023,12 +22023,12 @@ var require_api_upgrade = __commonJS({
           method: opts.method || "GET",
           upgrade: opts.protocol || "Websocket"
         }, upgradeHandler);
-      } catch (err6) {
+      } catch (err7) {
         if (typeof callback !== "function") {
-          throw err6;
+          throw err7;
         }
         const opaque = opts?.opaque;
-        queueMicrotask(() => callback(err6, { opaque }));
+        queueMicrotask(() => callback(err7, { opaque }));
       }
     }
     module.exports = upgrade;
@@ -22091,13 +22091,13 @@ var require_api_connect = __commonJS({
           context
         });
       }
-      onError(err6) {
+      onError(err7) {
         const { callback, opaque } = this;
         removeSignal(this);
         if (callback) {
           this.callback = null;
           queueMicrotask(() => {
-            this.runInAsyncScope(callback, null, err6, { opaque });
+            this.runInAsyncScope(callback, null, err7, { opaque });
           });
         }
       }
@@ -22105,20 +22105,20 @@ var require_api_connect = __commonJS({
     function connect(opts, callback) {
       if (callback === void 0) {
         return new Promise((resolve, reject) => {
-          connect.call(this, opts, (err6, data) => {
-            return err6 ? reject(err6) : resolve(data);
+          connect.call(this, opts, (err7, data) => {
+            return err7 ? reject(err7) : resolve(data);
           });
         });
       }
       try {
         const connectHandler = new ConnectHandler(opts, callback);
         this.dispatch({ ...opts, method: "CONNECT" }, connectHandler);
-      } catch (err6) {
+      } catch (err7) {
         if (typeof callback !== "function") {
-          throw err6;
+          throw err7;
         }
         const opaque = opts?.opaque;
-        queueMicrotask(() => callback(err6, { opaque }));
+        queueMicrotask(() => callback(err7, { opaque }));
       }
     }
     module.exports = connect;
@@ -22413,7 +22413,7 @@ var require_mock_utils = __commonJS({
         const responseData = getResponseData(body);
         const responseHeaders = generateKeyValues(headers);
         const responseTrailers = generateKeyValues(trailers);
-        handler2.onConnect?.((err6) => handler2.onError(err6), null);
+        handler2.onConnect?.((err7) => handler2.onError(err7), null);
         handler2.onHeaders?.(statusCode, responseHeaders, resume, getStatusText(statusCode));
         handler2.onData?.(Buffer.from(responseData));
         handler2.onComplete?.(responseTrailers);
@@ -23127,12 +23127,12 @@ var require_dump = __commonJS({
           statusMessage
         );
       }
-      onError(err6) {
+      onError(err7) {
         if (this.#dumped) {
           return;
         }
-        err6 = this.#reason ?? err6;
-        this.#handler.onError(err6);
+        err7 = this.#reason ?? err7;
+        this.#handler.onError(err7);
       }
       onData(chunk) {
         this.#size = this.#size + chunk.length;
@@ -23219,9 +23219,9 @@ var require_dns = __commonJS({
           maxItems: this.#maxItems
         };
         if (ips == null) {
-          this.lookup(origin, newOpts, (err6, addresses) => {
-            if (err6 || addresses == null || addresses.length === 0) {
-              cb(err6 ?? new InformationalError("No DNS entries found"));
+          this.lookup(origin, newOpts, (err7, addresses) => {
+            if (err7 || addresses == null || addresses.length === 0) {
+              cb(err7 ?? new InformationalError("No DNS entries found"));
               return;
             }
             this.setRecords(origin, addresses);
@@ -23277,9 +23277,9 @@ var require_dns = __commonJS({
             family: this.dualStack === false ? this.affinity : 0,
             order: "ipv4first"
           },
-          (err6, addresses) => {
-            if (err6) {
-              return cb(err6);
+          (err7, addresses) => {
+            if (err7) {
+              return cb(err7);
             }
             const results = /* @__PURE__ */ new Map();
             for (const addr of addresses) {
@@ -23364,14 +23364,14 @@ var require_dns = __commonJS({
         this.#state = state;
         this.#dispatch = dispatch;
       }
-      onError(err6) {
-        switch (err6.code) {
+      onError(err7) {
+        switch (err7.code) {
           case "ETIMEDOUT":
           case "ECONNREFUSED": {
             if (this.#state.dualStack) {
-              this.#state.runLookup(this.#origin, this.#opts, (err7, newOrigin) => {
-                if (err7) {
-                  return this.#handler.onError(err7);
+              this.#state.runLookup(this.#origin, this.#opts, (err8, newOrigin) => {
+                if (err8) {
+                  return this.#handler.onError(err8);
                 }
                 const dispatchOpts = {
                   ...this.#opts,
@@ -23381,14 +23381,14 @@ var require_dns = __commonJS({
               });
               return;
             }
-            this.#handler.onError(err6);
+            this.#handler.onError(err7);
             return;
           }
           case "ENOTFOUND":
             this.#state.deleteRecord(this.#origin);
           // eslint-disable-next-line no-fallthrough
           default:
-            this.#handler.onError(err6);
+            this.#handler.onError(err7);
             break;
         }
       }
@@ -23437,9 +23437,9 @@ var require_dns = __commonJS({
           if (isIP(origin.hostname) !== 0) {
             return dispatch(origDispatchOpts, handler2);
           }
-          instance.runLookup(origin, origDispatchOpts, (err6, newOrigin) => {
-            if (err6) {
-              return handler2.onError(err6);
+          instance.runLookup(origin, origDispatchOpts, (err7, newOrigin) => {
+            if (err7) {
+              return handler2.onError(err7);
             }
             let dispatchOpts = null;
             dispatchOpts = {
@@ -23967,8 +23967,8 @@ var require_response = __commonJS({
         let parsedURL;
         try {
           parsedURL = new URL(url, relevantRealm.settingsObject.baseUrl);
-        } catch (err6) {
-          throw new TypeError(`Failed to parse URL from ${url}`, { cause: err6 });
+        } catch (err7) {
+          throw new TypeError(`Failed to parse URL from ${url}`, { cause: err7 });
         }
         if (!redirectStatusSet.has(status)) {
           throw new RangeError(`Invalid status code ${status}`);
@@ -24196,9 +24196,9 @@ var require_response = __commonJS({
         assert(false);
       }
     }
-    function makeAppropriateNetworkError(fetchParams, err6 = null) {
+    function makeAppropriateNetworkError(fetchParams, err7 = null) {
       assert(isCancelled(fetchParams));
-      return isAborted(fetchParams) ? makeNetworkError(Object.assign(new DOMException("The operation was aborted.", "AbortError"), { cause: err6 })) : makeNetworkError(Object.assign(new DOMException("Request was cancelled."), { cause: err6 }));
+      return isAborted(fetchParams) ? makeNetworkError(Object.assign(new DOMException("The operation was aborted.", "AbortError"), { cause: err7 })) : makeNetworkError(Object.assign(new DOMException("Request was cancelled."), { cause: err7 }));
     }
     function initializeResponse(response, init, body) {
       if (init.status !== null && (init.status < 200 || init.status > 599)) {
@@ -24430,8 +24430,8 @@ var require_request2 = __commonJS({
           let parsedURL;
           try {
             parsedURL = new URL(input, baseUrl);
-          } catch (err6) {
-            throw new TypeError("Failed to parse URL from " + input, { cause: err6 });
+          } catch (err7) {
+            throw new TypeError("Failed to parse URL from " + input, { cause: err7 });
           }
           if (parsedURL.username || parsedURL.password) {
             throw new TypeError(
@@ -24521,8 +24521,8 @@ var require_request2 = __commonJS({
             let parsedReferrer;
             try {
               parsedReferrer = new URL(referrer, baseUrl);
-            } catch (err6) {
-              throw new TypeError(`Referrer "${referrer}" is not a valid URL.`, { cause: err6 });
+            } catch (err7) {
+              throw new TypeError(`Referrer "${referrer}" is not a valid URL.`, { cause: err7 });
             }
             if (parsedReferrer.protocol === "about:" && parsedReferrer.hostname === "client" || origin && !sameOrigin(parsedReferrer, environmentSettingsObject.settingsObject.baseUrl)) {
               request.referrer = "client";
@@ -25241,11 +25241,11 @@ var require_fetch = __commonJS({
         p.reject(error);
       }
       if (request.body != null && isReadable(request.body?.stream)) {
-        request.body.stream.cancel(error).catch((err6) => {
-          if (err6.code === "ERR_INVALID_STATE") {
+        request.body.stream.cancel(error).catch((err7) => {
+          if (err7.code === "ERR_INVALID_STATE") {
             return;
           }
-          throw err6;
+          throw err7;
         });
       }
       if (responseObject == null) {
@@ -25253,11 +25253,11 @@ var require_fetch = __commonJS({
       }
       const response = responseObject[kState];
       if (response.body != null && isReadable(response.body?.stream)) {
-        response.body.stream.cancel(error).catch((err6) => {
-          if (err6.code === "ERR_INVALID_STATE") {
+        response.body.stream.cancel(error).catch((err7) => {
+          if (err7.code === "ERR_INVALID_STATE") {
             return;
           }
-          throw err6;
+          throw err7;
         });
       }
     }
@@ -25322,8 +25322,8 @@ var require_fetch = __commonJS({
       }
       if (subresourceSet.has(request.destination)) {
       }
-      mainFetch(fetchParams).catch((err6) => {
-        fetchParams.controller.terminate(err6);
+      mainFetch(fetchParams).catch((err7) => {
+        fetchParams.controller.terminate(err7);
       });
       return fetchParams.controller;
     }
@@ -25508,7 +25508,7 @@ var require_fetch = __commonJS({
         }
         case "http:":
         case "https:": {
-          return httpFetch(fetchParams).catch((err6) => makeNetworkError(err6));
+          return httpFetch(fetchParams).catch((err7) => makeNetworkError(err7));
         }
         default: {
           return Promise.resolve(makeNetworkError("unknown scheme"));
@@ -25633,8 +25633,8 @@ var require_fetch = __commonJS({
         if (locationURL == null) {
           return response;
         }
-      } catch (err6) {
-        return Promise.resolve(makeNetworkError(err6));
+      } catch (err7) {
+        return Promise.resolve(makeNetworkError(err7));
       }
       if (!urlIsHttpHttpsScheme(locationURL)) {
         return Promise.resolve(makeNetworkError("URL scheme must be a HTTP(S) scheme"));
@@ -25805,11 +25805,11 @@ var require_fetch = __commonJS({
       fetchParams.controller.connection = {
         abort: null,
         destroyed: false,
-        destroy(err6, abort = true) {
+        destroy(err7, abort = true) {
           if (!this.destroyed) {
             this.destroyed = true;
             if (abort) {
-              this.abort?.(err6 ?? new DOMException("The operation was aborted.", "AbortError"));
+              this.abort?.(err7 ?? new DOMException("The operation was aborted.", "AbortError"));
             }
           }
         }
@@ -25860,8 +25860,8 @@ var require_fetch = __commonJS({
               yield* processBodyChunk(bytes2);
             }
             processEndOfBody();
-          } catch (err6) {
-            processBodyError(err6);
+          } catch (err7) {
+            processBodyError(err7);
           }
         })();
       }
@@ -25874,12 +25874,12 @@ var require_fetch = __commonJS({
           fetchParams.controller.next = () => iterator.next();
           response = makeResponse({ status, statusText, headersList });
         }
-      } catch (err6) {
-        if (err6.name === "AbortError") {
+      } catch (err7) {
+        if (err7.name === "AbortError") {
           fetchParams.controller.connection.destroy();
-          return makeAppropriateNetworkError(fetchParams, err6);
+          return makeAppropriateNetworkError(fetchParams, err7);
         }
-        return makeNetworkError(err6);
+        return makeNetworkError(err7);
       }
       const pullAlgorithm = async () => {
         await fetchParams.controller.resume();
@@ -25917,11 +25917,11 @@ var require_fetch = __commonJS({
               break;
             }
             bytes2 = done ? void 0 : value;
-          } catch (err6) {
+          } catch (err7) {
             if (fetchParams.controller.ended && !timingInfo.encodedBodySize) {
               bytes2 = void 0;
             } else {
-              bytes2 = err6;
+              bytes2 = err7;
               isFailure = true;
             }
           }
@@ -26049,9 +26049,9 @@ var require_fetch = __commonJS({
                 status,
                 statusText,
                 headersList,
-                body: decoders.length ? pipeline(this.body, ...decoders, (err6) => {
-                  if (err6) {
-                    this.onError(err6);
+                body: decoders.length ? pipeline(this.body, ...decoders, (err7) => {
+                  if (err7) {
+                    this.onError(err7);
                   }
                 }).on("error", onError) : this.body.on("error", onError)
               });
@@ -28919,8 +28919,8 @@ var require_permessage_deflate = __commonJS({
           }
           try {
             this.#inflate = createInflateRaw({ windowBits });
-          } catch (err6) {
-            callback(err6);
+          } catch (err7) {
+            callback(err7);
             return;
           }
           this.#inflate[kBuffer] = [];
@@ -28936,9 +28936,9 @@ var require_permessage_deflate = __commonJS({
             }
             this.#inflate[kBuffer].push(data);
           });
-          this.#inflate.on("error", (err6) => {
+          this.#inflate.on("error", (err7) => {
             this.#inflate = null;
-            callback(err6);
+            callback(err7);
           });
         }
         this.#inflate.write(chunk);
@@ -29303,8 +29303,8 @@ var require_receiver = __commonJS({
             const closeFrame = new WebsocketFrameSend(body2);
             this.ws[kResponse].socket.write(
               closeFrame.createFrame(opcodes.CLOSE),
-              (err6) => {
-                if (!err6) {
+              (err7) => {
+                if (!err7) {
                   this.ws[kSentClose] = sentCloseFrameState.SENT;
                 }
               }
@@ -29796,16 +29796,16 @@ var require_websocket = __commonJS({
     function onParserDrain() {
       this.ws[kResponse].socket.resume();
     }
-    function onParserError(err6) {
+    function onParserError(err7) {
       let message;
       let code2;
-      if (err6 instanceof CloseEvent) {
-        message = err6.reason;
-        code2 = err6.code;
+      if (err7 instanceof CloseEvent) {
+        message = err7.reason;
+        code2 = err7.code;
       } else {
-        message = err6.message;
+        message = err7.message;
       }
-      fireEvent("error", this, () => new ErrorEvent("error", { error: err6, message }));
+      fireEvent("error", this, () => new ErrorEvent("error", { error: err7, message }));
       closeWebSocketConnection(this, code2);
     }
     module.exports = {
@@ -30642,11 +30642,11 @@ var require_undici = __commonJS({
     module.exports.fetch = async function fetch4(init, options = void 0) {
       try {
         return await fetchImpl(init, options);
-      } catch (err6) {
-        if (err6 && typeof err6 === "object") {
-          Error.captureStackTrace(err6);
+      } catch (err7) {
+        if (err7 && typeof err7 === "object") {
+          Error.captureStackTrace(err7);
         }
-        throw err6;
+        throw err7;
       }
     };
     module.exports.Headers = require_headers().Headers;
@@ -31810,7 +31810,7 @@ function createPutMethod({
   getPresignedUrlPayload,
   extraChecks
 }) {
-  return async function put2(pathname, body, optionsInput) {
+  return async function put3(pathname, body, optionsInput) {
     var _a3;
     if (!body) {
       throw new BlobError("body is required");
@@ -32491,8 +32491,8 @@ var init_chunk_VIBDXTF6 = __esm({
     DOMException2 = (_a22 = globalThis.DOMException) != null ? _a22 : (() => {
       try {
         atob("~");
-      } catch (err6) {
-        return Object.getPrototypeOf(err6).constructor;
+      } catch (err7) {
+        return Object.getPrototypeOf(err7).constructor;
       }
     })();
     objectToString = Object.prototype.toString;
@@ -32806,7 +32806,7 @@ __export(dist_exports, {
   parseStoreIdFromDelegationToken: () => parseStoreIdFromDelegationToken,
   parseStoreIdFromPresignedUrl: () => parseStoreIdFromPresignedUrl,
   presignUrl: () => presignUrl,
-  put: () => put,
+  put: () => put2,
   putFromUrl: () => putFromUrl,
   putImage: () => putImage,
   rename: () => rename2,
@@ -33268,12 +33268,12 @@ async function putFromUrl(pathname, url, options) {
   );
   return toPutBlobResult(response);
 }
-var import_undici2, put, createMultipartUpload2, createMultipartUploader, uploadPart2, completeMultipartUpload2;
+var import_undici2, put2, createMultipartUpload2, createMultipartUploader, uploadPart2, completeMultipartUpload2;
 var init_dist = __esm({
   "node_modules/@vercel/blob/dist/index.js"() {
     init_chunk_VIBDXTF6();
     import_undici2 = __toESM(require_undici(), 1);
-    put = createPutMethod({
+    put2 = createPutMethod({
       allowedOptions: [
         "cacheControlMaxAge",
         "addRandomSuffix",
@@ -33477,11 +33477,11 @@ function placeFactor(table, place, n) {
   return table[lo] * (1 - f) + table[hi] * f;
 }
 function rankAscending(items, eps = 0) {
-  const sorted = items.slice().sort((a, b2) => a.value - b2.value);
+  const sorted2 = items.slice().sort((a, b2) => a.value - b2.value);
   const out = [];
-  sorted.forEach((it, i2) => {
+  sorted2.forEach((it, i2) => {
     let place = i2 + 1;
-    if (i2 > 0 && Math.abs(it.value - sorted[i2 - 1].value) <= eps) place = out[i2 - 1].place;
+    if (i2 > 0 && Math.abs(it.value - sorted2[i2 - 1].value) <= eps) place = out[i2 - 1].place;
     out.push({ pid: it.pid, value: it.value, place });
   });
   return out;
@@ -33646,8 +33646,8 @@ function matchValidDetail(input, valid) {
   if (n.length < 6) return null;
   const lim = n.length >= 11 ? 2 : 1;
   const forms = valid.flatMap((v2) => [v2.name, ...v2.variants].map((f) => ({ name: v2.name, f: normText(f) }))).filter((x3) => x3.f.length >= 6 && x3.f[0] === n[0]);
-  const near = forms.map((x3) => ({ ...x3, d: typoDistance(n, x3.f) })).filter((x3) => x3.d <= lim);
-  const names = [...new Set(near.map((x3) => x3.name))];
+  const near2 = forms.map((x3) => ({ ...x3, d: typoDistance(n, x3.f) })).filter((x3) => x3.d <= lim);
+  const names = [...new Set(near2.map((x3) => x3.name))];
   if (names.length !== 1) return null;
   const target = names[0];
   const others = valid.filter((v2) => v2.name !== target).flatMap((v2) => [v2.name, ...v2.variants].map(normText));
@@ -33820,6 +33820,8 @@ function taskSeconds(t, m = "expected") {
       return { play: (t.seconds + t.voteSeconds) * a, reveal: rv2(60) };
     case "hilo":
       return { play: (t.items.length - 1) * (t.seconds * (m === "max" ? 1 : 0.6) + 5), reveal: rv2(20) };
+    case "lineup":
+      return { play: (t.items.length - 1) * (Math.min(t.seconds, 40) * (m === "max" ? 1 : 0.5) + 6), reveal: rv2(20) };
     case "unique":
       return { play: t.seconds * a + (m === "max" ? 60 : 30), reveal: rv2(50) };
   }
@@ -33844,50 +33846,10 @@ function fixedShowSeconds(tiles, boards, m = "expected") {
   return OVERHEAD.lobby + (OVERHEAD.intro + boards * OVERHEAD.scoreboard + OVERHEAD.ceremony) * k2 + tiles.reduce((a, t) => a + tileSeconds(t, m, true), 0);
 }
 
-// shared/plan.ts
-var norm = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
-function signature(t) {
-  const x3 = t, list2 = (a) => a.map(norm).sort().join("|");
-  switch (t.mode) {
-    case "geo":
-      return "geo:" + norm(t.answer.label.split(",")[0]);
-    case "rank":
-      return "rank:" + list2(t.items.map((i2) => i2.text));
-    case "match":
-      return "match:" + list2(t.pairs.map((p) => p.left));
-    case "glitch":
-      return "glitch:" + t.scene;
-    case "link":
-    case "pixel":
-    case "sound":
-    case "twist":
-      return t.mode + ":" + norm(x3.answer);
-    case "impostor":
-      return "impostor:" + norm(t.word);
-    case "hilo":
-      return "hilo:" + list2(t.items.map((i2) => i2.name));
-    case "duel":
-    case "arena":
-      return t.mode + ":" + list2(t.questions.map((q2) => q2.q));
-    default:
-      return t.mode + ":" + norm(x3.prompt).replace(/kopie$/, "");
-  }
-}
-var GROUPS = [
-  ["Fu\xDFball & Sport", /fu(ß|ss)ball|bundesliga|champions|verein|sport|tore\b/i],
-  ["Film, Musik & Popkultur", /film|musik|pop|serie|märchen|gaming|promi/i],
-  ["Orte & Geografie", /geogra|orte|länder|deutschland|bauwerk|reise|wiesn/i],
-  ["Geschichte & Technik", /geschicht|technik|internet|erfind|marken|zeit/i],
-  ["Spa\xDF & Party", /gruppe|lügen|team|hochstapler|geräusch|bilder|beobacht|glitch|rätsel/i]
-];
-var TOPIC_GROUPS = [...GROUPS.map((g) => g[0]), "Allgemeinwissen"];
-
-// server/content.ts
-import { createHash, randomBytes } from "node:crypto";
-
 // shared/validate.ts
-var MODES = ["geo", "rank", "estimate", "glitch", "unique", "match", "link", "vote", "codebreak", "bluff", "corridor", "twist", "pixel", "duel", "arena", "sound", "timeline", "panic", "impostor", "hilo"];
+var MODES = ["geo", "rank", "estimate", "glitch", "unique", "match", "link", "vote", "codebreak", "bluff", "corridor", "twist", "pixel", "duel", "arena", "sound", "timeline", "panic", "impostor", "hilo", "lineup"];
 var BUZZER_MODES = ["link", "pixel", "sound", "twist"];
+var DEFAULT_BUZZER = { on: true, wrong: "open", minus: 0, answerSeconds: 10 };
 function normalizeBuzzer(b2) {
   if (!b2 || typeof b2 !== "object") return void 0;
   const n = (v2, d2, lo, hi) => {
@@ -33897,7 +33859,9 @@ function normalizeBuzzer(b2) {
   return { on: b2.on === true, wrong: b2.wrong === "next" || b2.wrong === "end" ? b2.wrong : "open", minus: n(b2.minus, 0, 0, 500), answerSeconds: n(b2.answerSeconds, 10, 3, 60) };
 }
 var FINAL_ONLY_MODES = ["vote"];
-var ACTIVE_MODES = ["geo", "rank", "estimate", "glitch", "unique", "match", "link", "bluff", "corridor", "twist", "pixel", "duel", "arena", "sound", "timeline", "panic", "impostor", "hilo"];
+var ACTIVE_MODES = ["geo", "rank", "estimate", "glitch", "unique", "match", "link", "bluff", "corridor", "twist", "pixel", "duel", "arena", "sound", "timeline", "panic", "impostor", "hilo", "lineup"];
+var IMAGE_MODES = ["link", "geo", "rank", "estimate", "unique", "bluff", "corridor", "twist", "sound", "timeline"];
+var LINEUP_MAX = 40;
 function taskMax(t) {
   if (t.practice) return 0;
   switch (t.mode) {
@@ -33921,6 +33885,8 @@ function taskMax(t) {
       return t.points + 100;
     case "hilo":
       return t.points * (t.variant === "compare" ? Math.max(1, t.items.length - 1) : Math.max(1, Math.ceil((t.items.length - 1) / 3)));
+    case "lineup":
+      return t.points * Math.max(1, Math.ceil((t.items.length - 1) / 3)) + t.bonus;
     default:
       return t.points;
   }
@@ -33934,9 +33900,12 @@ var strList = (v2, max2, len = 80) => Array.isArray(v2) ? v2.map((x3) => str(x3,
 function normalizeTask(raw) {
   const t = normalizeTaskCore(raw);
   if (raw?.practice === true) t.practice = true;
+  if (BUZZER_MODES.includes(t.mode) && (raw.answerBy === "buzzer" || raw.answerBy === "input")) t.answerBy = raw.answerBy;
+  if (IMAGE_MODES.includes(t.mode) && isImg(raw.image, 7e5)) t.image = raw.image;
   if (typeof raw?.review === "string" && raw.review.trim()) t.review = raw.review.trim().slice(0, 400);
   return t;
 }
+var isImg = (v2, max2) => typeof v2 === "string" && v2.length <= max2 && /^data:image\/(png|jpeg|webp);base64,/.test(v2);
 function normalizeTaskCore(raw) {
   const r2 = raw ?? {};
   switch (r2.mode) {
@@ -34004,13 +33973,13 @@ function normalizeTaskCore(raw) {
         valid: (Array.isArray(r2.valid) ? r2.valid : []).slice(0, 60).map((v2) => ({ name: str(v2?.name, 60), variants: strList(v2?.variants, 12, 60) }))
       };
     case "match": {
-      const pairs = (Array.isArray(r2.pairs) ? r2.pairs : []).slice(0, MATCH_PAIRS).map((p) => ({ left: str(p?.left, 50), right: str(p?.right, 50) }));
+      const pairs = (Array.isArray(r2.pairs) ? r2.pairs : []).slice(0, MATCH_PAIRS).map((p) => ({ left: str(p?.left, 50), right: str(p?.right, 50), ...isImg(p?.leftImg, 4e5) ? { leftImg: p.leftImg } : {}, ...isImg(p?.rightImg, 4e5) ? { rightImg: p.rightImg } : {} }));
       return { mode: "match", prompt: str(r2.prompt, 200), pairs, order: Array.isArray(r2.order) ? r2.order.map((x3) => num(x3)) : [], seconds: num(r2.seconds, 60), points: MATCH_PAIRS * MATCH_PAIR_POINTS, explain: str(r2.explain, 500) };
     }
     case "vote":
       return { mode: "vote", prompt: str(r2.prompt, 200), seconds: num(r2.seconds), points: num(r2.points), explain: str(r2.explain, 300), ...str(r2.candidate, 40) ? { candidate: str(r2.candidate, 40) } : {} };
     case "pixel":
-      return { mode: "pixel", prompt: str(r2.prompt, 200), answer: str(r2.answer, 80), accept: strList(r2.accept, 12, 80), levels: (Array.isArray(r2.levels) ? r2.levels : []).slice(0, 5).map((x3) => typeof x3 === "string" && x3.startsWith("data:image/") ? x3.slice(0, 6e5) : ""), levelSeconds: num(r2.levelSeconds, 6), points: 300, explain: str(r2.explain, 500) };
+      return { mode: "pixel", prompt: str(r2.prompt, 200), answer: str(r2.answer, 80), accept: strList(r2.accept, 12, 80), levels: (Array.isArray(r2.levels) ? r2.levels : []).slice(0, 5).map((x3) => typeof x3 === "string" && x3.startsWith("data:image/") ? x3.slice(0, 6e5) : ""), ...[1, 2, 3].includes(r2.strength) ? { strength: r2.strength } : {}, levelSeconds: num(r2.levelSeconds, 6), points: 300, explain: str(r2.explain, 500) };
     case "duel":
       return { mode: "duel", prompt: str(r2.prompt, 120), questions: mcList(r2.questions), seconds: num(r2.seconds, 20), points: 250, explain: str(r2.explain, 500) };
     case "arena":
@@ -34041,6 +34010,26 @@ function normalizeTaskCore(raw) {
         points: num(r2.points, 100),
         explain: str(r2.explain, 500)
       };
+    case "lineup": {
+      const items = (Array.isArray(r2.items) ? r2.items : []).slice(0, LINEUP_MAX).map((x3) => ({ name: str(x3?.name, 48), value: num(x3?.value), ...str(x3?.note, 30) ? { note: str(x3.note, 30) } : {}, ...isImg(x3?.image, 4e5) ? { image: x3.image } : {} }));
+      return {
+        mode: "lineup",
+        prompt: str(r2.prompt, 160),
+        variant: r2.variant === "rank" ? "rank" : "line",
+        place: r2.place === "between" ? "between" : "exact",
+        unit: str(r2.unit, 24),
+        ...str(r2.asof, 60) ? { asof: str(r2.asof, 60) } : {},
+        ...str(r2.lowLabel, 24) ? { lowLabel: str(r2.lowLabel, 24) } : {},
+        ...str(r2.highLabel, 24) ? { highLabel: str(r2.highLabel, 24) } : {},
+        items,
+        start: Math.max(0, Math.min(Math.max(0, items.length - 1), Math.trunc(num(r2.start, 0)))),
+        lives: Math.max(1, Math.min(5, Math.trunc(num(r2.lives, 2)))),
+        seconds: num(r2.seconds, 45),
+        points: num(r2.points, 100),
+        bonus: Math.max(0, Math.min(1e3, Math.trunc(num(r2.bonus, 100)))),
+        explain: str(r2.explain, 500)
+      };
+    }
     case "twist":
       return { mode: "twist", prompt: str(r2.prompt, 200), twisted: str(r2.twisted, 200), answer: str(r2.answer, 80), accept: strList(r2.accept, 12, 80), seconds: num(r2.seconds, 40), points: num(r2.points, 300), explain: str(r2.explain, 500) };
     case "link":
@@ -34052,8 +34041,7 @@ function normalizeTaskCore(raw) {
         accept: strList(r2.accept, 12, 80),
         clueSeconds: num(r2.clueSeconds, 20),
         points: LINK_POINTS[0],
-        explain: str(r2.explain, 500),
-        ...typeof r2.image === "string" && r2.image.length <= 7e5 && /^data:image\/(png|jpeg|webp);base64,/.test(r2.image) ? { image: r2.image } : {}
+        explain: str(r2.explain, 500)
       };
     default:
       return r2;
@@ -34097,10 +34085,10 @@ function validateTask(t, sceneExists = () => true) {
       if (!inRange(t.seconds, 20, 300)) e.push("Zeitlimit 20\u2013300 Sekunden");
       break;
     case "match": {
-      const filled = t.pairs.length === MATCH_PAIRS && t.pairs.every((p) => p.left && p.right);
-      if (!filled) e.push("Genau sechs vollst\xE4ndige Paare eintragen (links und rechts)");
+      const filled = t.pairs.length === MATCH_PAIRS && t.pairs.every((p) => (p.left || p.leftImg) && (p.right || p.rightImg));
+      if (!filled) e.push("Genau sechs vollst\xE4ndige Paare eintragen (links und rechts je Text oder Bild)");
       else {
-        const L2 = t.pairs.map((p) => p.left.toLowerCase()), R3 = t.pairs.map((p) => p.right.toLowerCase());
+        const L2 = t.pairs.map((p) => p.left.toLowerCase() || p.leftImg), R3 = t.pairs.map((p) => p.right.toLowerCase() || p.rightImg);
         if (new Set(L2).size !== MATCH_PAIRS) e.push("Die linken Begriffe m\xFCssen sich unterscheiden");
         if (new Set(R3).size !== MATCH_PAIRS) e.push("Die rechten Begriffe m\xFCssen sich unterscheiden (sonst g\xE4be es mehrere richtige Zuordnungen)");
       }
@@ -34165,9 +34153,21 @@ function validateTask(t, sceneExists = () => true) {
       if (t.items.length < (t.variant === "place" ? 4 : 2)) e.push(t.variant === "place" ? "Mindestens vier Karten eintragen" : "Mindestens zwei Karten eintragen");
       if (t.items.some((i2) => !i2.name)) e.push("Jede Karte braucht einen Namen");
       if (t.items.some((i2) => !Number.isFinite(i2.value))) e.push("Jede Karte braucht einen Zahlenwert");
-      if (new Set(t.items.map((i2) => i2.name.toLowerCase())).size !== t.items.length) e.push("Jede Karte darf nur einmal vorkommen");
+      if (new Set(t.items.filter((i2) => i2.name).map((i2) => i2.name.toLowerCase())).size !== t.items.filter((i2) => i2.name).length) e.push("Jede Karte darf nur einmal vorkommen");
       if (!inRange(t.seconds, 5, 90)) e.push("Zeit je Karte 5\u201390 Sekunden");
       break;
+    case "lineup": {
+      if (t.items.length < 4) e.push("Mindestens vier Karten eintragen");
+      if (t.items.some((i2) => !i2.name)) e.push("Jede Karte braucht einen Namen");
+      if (t.items.some((i2) => !Number.isFinite(i2.value))) e.push(t.variant === "rank" ? "Jede Karte braucht einen Rang" : "Jede Karte braucht einen Zahlenwert");
+      else if (t.variant === "rank") {
+        const v2 = t.items.map((i2) => i2.value).sort((a, b2) => a - b2);
+        if (v2.some((x3, i2) => x3 !== i2 + 1 && !(i2 > 0 && x3 === v2[i2 - 1]))) e.push(`Die R\xE4nge m\xFCssen l\xFCckenlos von 1 bis ${v2.length} gehen (geteilte Pl\xE4tze: 1, 2, 2, 4)`);
+      }
+      if (new Set(t.items.filter((i2) => i2.name).map((i2) => i2.name.toLowerCase())).size !== t.items.filter((i2) => i2.name).length) e.push("Jede Karte darf nur einmal vorkommen");
+      if (!inRange(t.seconds, 10, 180)) e.push("Zeit je Zug 10\u2013180 Sekunden");
+      break;
+    }
     case "twist":
       if (!t.twisted) e.push("Der verdrehte Text fehlt");
       if (!t.answer) e.push("Originalantwort fehlt");
@@ -34203,7 +34203,8 @@ function normalizeCategory(raw) {
     football: !!r2.football,
     blurb: str(r2.blurb, 300),
     taskIds: Array.isArray(r2.taskIds) ? r2.taskIds.map((x3) => str(x3, 80)).filter(Boolean).slice(0, 12) : [],
-    disabled: !!r2.disabled
+    disabled: !!r2.disabled,
+    ...Array.isArray(r2.probes) ? { probes: r2.probes.map((x3) => str(x3, 80)).filter(Boolean).slice(0, 12) } : {}
   };
 }
 function validateCategory(c) {
@@ -34213,6 +34214,49 @@ function validateCategory(c) {
   if (!c.blurb) e.push("Regeltext f\xFCr die TV-Regelkarte fehlt");
   return e;
 }
+
+// shared/plan.ts
+var norm = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+function signature(t) {
+  const x3 = t, list2 = (a) => a.map(norm).sort().join("|");
+  switch (t.mode) {
+    case "geo":
+      return "geo:" + norm(t.answer.label.split(",")[0]);
+    case "rank":
+      return "rank:" + list2(t.items.map((i2) => i2.text));
+    case "match":
+      return "match:" + list2(t.pairs.map((p, i2) => p.left || p.right || `bild${i2}${(p.leftImg ?? "").length}`));
+    case "glitch":
+      return "glitch:" + t.scene;
+    case "link":
+    case "pixel":
+    case "sound":
+    case "twist":
+      return t.mode + ":" + norm(x3.answer);
+    case "impostor":
+      return "impostor:" + norm(t.word);
+    case "hilo":
+      return "hilo:" + list2(t.items.map((i2) => i2.name));
+    case "lineup":
+      return "lineup:" + list2(t.items.map((i2) => i2.name));
+    case "duel":
+    case "arena":
+      return t.mode + ":" + list2(t.questions.map((q2) => q2.q));
+    default:
+      return t.mode + ":" + norm(x3.prompt).replace(/kopie$/, "");
+  }
+}
+var GROUPS = [
+  ["Fu\xDFball & Sport", /fu(ß|ss)ball|bundesliga|champions|verein|sport|tore\b/i],
+  ["Film, Musik & Popkultur", /film|musik|pop|serie|märchen|gaming|promi/i],
+  ["Orte & Geografie", /geogra|orte|länder|deutschland|bauwerk|reise|wiesn/i],
+  ["Geschichte & Technik", /geschicht|technik|internet|erfind|marken|zeit/i],
+  ["Spa\xDF & Party", /gruppe|lügen|team|hochstapler|geräusch|bilder|beobacht|glitch|rätsel/i]
+];
+var TOPIC_GROUPS = [...GROUPS.map((g) => g[0]), "Allgemeinwissen"];
+
+// server/content.ts
+import { createHash, randomBytes } from "node:crypto";
 
 // shared/sceneTemplates.ts
 var T3 = (id, x3, y2, text, size, fill, o = {}) => ({ id, t: "text", x: x3, y: y2, text, size, fill, ...o });
@@ -34467,6 +34511,8 @@ function normalizePack(raw) {
     categoryIds: Array.isArray(r2.categoryIds) ? [...new Set(r2.categoryIds.map((x3) => s(x3, 80)).filter(Boolean))].slice(0, 20) : [],
     surprise: s(r2.surprise, 80),
     final: s(r2.final, 80),
+    ...s(r2.group, 40) ? { group: s(r2.group, 40) } : {},
+    ...r2.template === true ? { template: true } : {},
     ...Array.isArray(r2.show) && r2.show.length ? { show: r2.show.slice(0, 40).map((x3) => x3?.k === "board" ? { k: "board" } : (x3?.k === "round" || x3?.k === "surprise" || x3?.k === "final") && s(x3.cat, 80) ? { k: x3.k, cat: s(x3.cat, 80) } : null).filter((x3) => !!x3) } : {},
     rules: {
       startCredit: n(r2.rules?.startCredit, DEFAULT_RULES.startCredit, 0, 1e3),
@@ -34478,6 +34524,7 @@ function normalizePack(raw) {
       tasksPerMode: n(r2.rules?.tasksPerMode, DEFAULT_RULES.tasksPerMode, 3, 12),
       ...["wall", "random"].includes(r2.rules?.format) ? { format: r2.rules.format } : {},
       ...n(r2.rules?.teams, 0, 0, 4) > 1 ? { teams: n(r2.rules.teams, 0, 0, 4) } : {},
+      ...s(r2.rules?.hostName, 40) ? { hostName: s(r2.rules.hostName, 40) } : {},
       estimateBets: Array.isArray(r2.rules?.estimateBets) ? [...new Set(r2.rules.estimateBets.map((x3) => Math.trunc(Number(x3))).filter((x3) => Number.isFinite(x3) && x3 >= 0 && x3 <= 1e3))].sort((a, b2) => a - b2).slice(0, 5) : [],
       estimateBonus: n(r2.rules?.estimateBonus, 0, 0, 500),
       tagline: s(r2.rules?.tagline, 80),
@@ -34617,8 +34664,8 @@ var ContentService = class _ContentService {
       }
       const lib = this.seed.library;
       if (lib && Number(this.setting("library") ?? 0) < lib.rev) {
-        const have = new Set(this.listQuestions().map((q2) => signature(q2.task)));
-        for (const q2 of lib.pool) if (!have.has(signature(q2.task))) report.created.questions += run("INSERT OR IGNORE INTO questions(id,mode,topic,data,archived,created,updated) VALUES(?,?,?,?,0,?,?)", q2.id, q2.task.mode, q2.topic, JSON.stringify(q2.task), t, t);
+        const have = new Set(this.listQuestions().map((q2) => signature(q2.task))), had2 = Number(this.setting("library") ?? 0);
+        for (const q2 of lib.pool) if ((lib.since?.[q2.id] ?? 1) > had2 && !have.has(signature(q2.task))) report.created.questions += run("INSERT OR IGNORE INTO questions(id,mode,topic,data,archived,created,updated) VALUES(?,?,?,?,0,?,?)", q2.id, q2.task.mode, q2.topic, JSON.stringify(q2.task), t, t);
         this.setSetting("library", String(lib.rev));
         report.alreadyInstalled = false;
       }
@@ -34685,14 +34732,57 @@ var ContentService = class _ContentService {
     };
   }
   listQuestions(f = {}) {
-    const usage = this.questionUsage();
+    const usage = this.questionUsage(), hist = this.playIndex();
     const needle = (f.q ?? "").toLowerCase();
-    return this.db.prepare("SELECT * FROM questions ORDER BY updated DESC").all().map((r2) => ({ ...this.qRow(r2), usedIn: usage[r2.id] ?? [] })).filter((q2) => (f.archived === void 0 ? true : q2.archived === f.archived) && (!f.mode || q2.mode === f.mode) && (!f.topic || q2.topic === f.topic) && (!needle || (q2.task.prompt + " " + q2.topic + " " + q2.id + " " + q2.task.explain).toLowerCase().includes(needle)));
+    return this.db.prepare("SELECT * FROM questions ORDER BY updated DESC").all().map((r2) => {
+      const q2 = this.qRow(r2);
+      return { ...q2, usedIn: usage[r2.id] ?? [], plays: hist(q2.id, q2.task) };
+    }).filter((q2) => (f.archived === void 0 ? true : q2.archived === f.archived) && (!f.mode || q2.mode === f.mode) && (!f.topic || q2.topic === f.topic) && (!needle || (q2.task.prompt + " " + q2.topic + " " + q2.id + " " + q2.task.explain).toLowerCase().includes(needle)));
   }
   getQuestion(id) {
     const r2 = this.db.prepare("SELECT * FROM questions WHERE id=?").get(id);
     if (!r2) throw new ApiError(404, "Frage nicht gefunden");
     return { ...this.qRow(r2), usedIn: this.questionUsage()[id] ?? [] };
+  }
+  // ------------------------------------------------------------- Spielgruppen und Fragenhistorie
+  listGroups() {
+    return this.db.prepare("SELECT * FROM groups ORDER BY name COLLATE NOCASE").all().map((g) => ({ id: g.id, name: g.name, members: J2(g.members), played: this.db.prepare("SELECT COUNT(*) n, MAX(at) last FROM plays WHERE group_id=?").get(g.id) }));
+  }
+  saveGroup(id, raw) {
+    const name = String(raw?.name ?? "").trim().slice(0, 40), members = [...new Set((Array.isArray(raw?.members) ? raw.members : []).map((x3) => String(x3 ?? "").trim().slice(0, 14)).filter(Boolean))].slice(0, 30), t = this.now();
+    if (!name) throw new ApiError(422, "Name fehlt");
+    if (this.listGroups().some((g) => g.id !== id && g.name.toLowerCase() === name.toLowerCase())) throw new ApiError(409, "Eine Gruppe mit diesem Namen gibt es schon");
+    if (id && !this.db.prepare("SELECT 1 FROM groups WHERE id=?").get(id)) throw new ApiError(404, "Gruppe nicht gefunden");
+    const gid = id ?? nid("g_");
+    this.db.prepare("INSERT INTO groups(id,name,members,created,updated) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, members=excluded.members, updated=excluded.updated").run(gid, name, JSON.stringify(members), t, t);
+    if (id) this.db.prepare("UPDATE plays SET group_name=? WHERE group_id=?").run(name, id);
+    return this.listGroups().find((g) => g.id === gid);
+  }
+  /** Löscht nur die Gruppe; was gespielt wurde, bleibt mit Namen und Datum in der Historie. */
+  deleteGroup(id) {
+    this.db.prepare("DELETE FROM groups WHERE id=?").run(id);
+  }
+  /** Hält fest, dass eine Frage wirklich gespielt und aufgelöst wurde. Neustart derselben Frage im selben Raum zählt nur einmal. */
+  recordPlay(p) {
+    const task = p.tile.tasks[p.taskIndex];
+    if (!task) return;
+    const sig = signature(task), own = this.listCategoriesRaw().find((c) => c.id === p.tile.id)?.data.taskIds ?? [], rows = this.db.prepare("SELECT id,data FROM questions WHERE mode=?").all(task.mode);
+    const same = rows.filter((r2) => signature(J2(r2.data)) === sig).map((r2) => r2.id), q2 = own.find((id) => same.includes(id)) ?? same[0] ?? null;
+    this.db.prepare("INSERT OR REPLACE INTO plays(id,question,sig,mode,text,group_id,group_name,players,pack,practice,at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(`${p.room}#${p.tile.id}#${p.taskIndex}`, q2, sig, task.mode, String(task.prompt ?? "").slice(0, 200), p.group?.id ?? null, p.group?.name ?? null, JSON.stringify(p.players), p.pack, task.practice ? 1 : 0, p.at);
+  }
+  /** Zuordnung über die Fragen-ID und über den Inhalt: Kopien derselben Frage gelten ebenfalls als gespielt. */
+  playIndex() {
+    const by = /* @__PURE__ */ new Map(), put3 = (k2, v2) => by.set(k2, [...by.get(k2) ?? [], v2]);
+    for (const r2 of this.db.prepare("SELECT * FROM plays ORDER BY at DESC").all()) {
+      const v2 = { id: r2.id, p: { group: r2.group_id, name: r2.group_name, at: r2.at, who: J2(r2.players), ...r2.practice ? { practice: true } : {} } };
+      if (r2.question) put3("q:" + r2.question, v2);
+      put3("s:" + r2.sig, v2);
+    }
+    if (!by.size) return () => [];
+    return (id, t) => {
+      const l = new Map([...by.get("q:" + id) ?? [], ...by.get("s:" + signature(t)) ?? []].map((x3) => [x3.id, x3.p]));
+      return [...l.values()].sort((a, b2) => b2.at - a.at);
+    };
   }
   questionUsage() {
     const out = {};
@@ -34780,6 +34870,7 @@ var ContentService = class _ContentService {
   duplicateCategory(id, copyQuestions = false) {
     const c = this.getCategory(id);
     const taskIds = copyQuestions ? c.taskIds.map((q2) => this.duplicateQuestion(q2).id) : c.taskIds.slice();
+    if (copyQuestions && c.probes) c.probes = c.probes.flatMap((p) => taskIds[c.taskIds.indexOf(p)] ?? []);
     return this.createCategory({ ...c, title: (c.title + " (Kopie)").slice(0, 40), taskIds, disabled: true });
   }
   deleteCategory(id) {
@@ -34820,9 +34911,10 @@ var ContentService = class _ContentService {
     this.db.prepare("UPDATE packs SET data=?, updated=? WHERE id=?").run(JSON.stringify(d2), this.now(), id);
     return this.getPack(id);
   }
-  duplicatePack(id) {
+  duplicatePack(id, o = {}) {
     const p = this.getPack(id);
-    return this.createPack({ ...p, name: (p.name + " (Kopie)").slice(0, 60) });
+    if (p.rules?.boardTitle === "Marktwert-Update") p.rules = { ...p.rules, boardTitle: "" };
+    return this.createPack({ ...p, name: (String(o.name ?? "").trim() || p.name + " (Kopie)").slice(0, 60), template: o.template === true, ...o.group !== void 0 ? { group: o.group } : {} });
   }
   setPackStatus(id, status) {
     const p = this.getPack(id);
@@ -34860,7 +34952,12 @@ var ContentService = class _ContentService {
         if (!q2) continue;
         if (q2.archived) errors.push(`${label}: Frage \u201E${q2.task.prompt.slice(0, 40)}\u201C ist archiviert`);
         for (const p of q2.problems) errors.push(`${label} \xB7 \u201E${q2.task.prompt.slice(0, 40)}\u201C: ${p}`);
-        tasks.push(q2.task);
+        if (!c.probes || c.kind === "final") {
+          tasks.push(q2.task);
+          continue;
+        }
+        const { practice: _p, ...rest } = q2.task;
+        tasks.push(c.probes.includes(id) ? { ...rest, practice: true } : rest);
       }
       if ((kind === "tile" || kind === "surprise") && pack.show?.length) {
         let reg2 = 0;
@@ -35004,7 +35101,7 @@ var ContentService = class _ContentService {
   listPublished() {
     const cur = this.curation();
     const rank3 = (id) => id === _ContentService.MAIN_PACK ? 0 : id === cur?.second ? 1 : 2;
-    return this.listPacks().filter((p) => p.status === "published" && p.currentVersion !== null).sort((a, b2) => rank3(a.id) - rank3(b2.id) || String(a.data.name).localeCompare(String(b2.data.name), "de")).map((p) => ({ id: p.id, name: p.data.name, description: p.data.description, version: p.currentVersion, ref: `${p.id}@${p.currentVersion}`, ...p.data.rules.format ? { format: p.data.rules.format } : {}, ...p.data.rules.teams ? { teams: p.data.rules.teams } : {}, ...this.flowsOf(`${p.id}@${p.currentVersion}`) }));
+    return this.listPacks().filter((p) => p.status === "published" && p.currentVersion !== null && !p.data.template).sort((a, b2) => rank3(a.id) - rank3(b2.id) || String(a.data.name).localeCompare(String(b2.data.name), "de")).map((p) => ({ id: p.id, name: p.data.name, description: p.data.description, version: p.currentVersion, ref: `${p.id}@${p.currentVersion}`, ...p.data.rules.format ? { format: p.data.rules.format } : {}, ...p.data.rules.teams ? { teams: p.data.rules.teams } : {}, ...p.data.group ? { group: p.data.group } : {}, ...this.flowsOf(`${p.id}@${p.currentVersion}`) }));
   }
   /**
    * Paketbereinigung: nur show-5 (Haupt), show-4z (Finale KICKBASE-KONSENS) und show-3 (Backup) bleiben aktiv.
@@ -35199,6 +35296,8 @@ var ContentService = class _ContentService {
         final: p.final,
         rules: p.rules,
         ...p.show ? { show: p.show } : {},
+        ...p.group ? { group: p.group } : {},
+        ...p.template ? { template: true } : {},
         status: p.status,
         currentVersion: p.currentVersion,
         ...p.currentVersion ? (() => {
@@ -35213,10 +35312,14 @@ var ContentService = class _ContentService {
         out.packs = [packRow(p, false)];
       } else out.packs = this.listPacksView().map((p) => packRow(p, true));
       const cats = this.listCategories().filter((c) => !catIds || catIds.has(c.id));
-      out.categories = cats.map((c) => ({ id: c.id, title: c.title, topic: c.topic, icon: c.icon, color: c.color, kind: c.kind, football: c.football, blurb: c.blurb, taskIds: c.taskIds, disabled: !!c.disabled }));
+      out.categories = cats.map((c) => ({ id: c.id, title: c.title, topic: c.topic, icon: c.icon, color: c.color, kind: c.kind, football: c.football, blurb: c.blurb, taskIds: c.taskIds, disabled: !!c.disabled, ...c.buzzer ? { buzzer: c.buzzer } : {}, ...c.probes ? { probes: c.probes } : {} }));
       const qids = new Set(cats.flatMap((c) => c.taskIds));
-      const qs = this.listQuestions().filter((q2) => qids.has(q2.id));
-      out.questions = qs.map((q2) => ({ id: q2.id, topic: q2.topic, archived: q2.archived, task: q2.task }));
+      const qs = this.listQuestions().filter((q2) => !catIds || qids.has(q2.id));
+      out.questions = qs.map((q2) => ({ id: q2.id, topic: q2.topic, archived: q2.archived, created: q2.created, task: q2.task }));
+      if (!catIds) {
+        out.groups = this.db.prepare("SELECT * FROM groups").all();
+        out.plays = this.db.prepare("SELECT * FROM plays").all();
+      }
       out.scenes = wantScenes(qs);
     }
     out.counts = { questions: out.questions.length, categories: out.categories?.length ?? 0, scenes: out.scenes.length, packs: out.packs?.length ?? 0 };
@@ -35314,14 +35417,14 @@ var ContentService = class _ContentService {
         const id = place("q", "questions", "q_", q2.id, canonical({ task, topic }), res.questions);
         if (!id) continue;
         const t = this.now();
-        this.db.prepare("INSERT INTO questions(id,mode,topic,data,archived,created,updated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET mode=excluded.mode, topic=excluded.topic, data=excluded.data, updated=excluded.updated").run(id, task.mode, topic, JSON.stringify(task), q2.archived ? 1 : 0, t, t);
+        this.db.prepare("INSERT INTO questions(id,mode,topic,data,archived,created,updated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET mode=excluded.mode, topic=excluded.topic, data=excluded.data, updated=excluded.updated").run(id, task.mode, topic, JSON.stringify(task), q2.archived ? 1 : 0, Number(q2.created) > 0 && Number(q2.created) < t ? Math.trunc(Number(q2.created)) : t, t);
       }
       for (const c of Array.isArray(data.categories) ? data.categories : []) {
         if (!c?.id) continue;
         const taskIds = (c.taskIds ?? []).map((x3) => maps.q.get(x3) ?? x3);
         const missing = taskIds.filter((x3) => !get2("questions", x3));
         if (missing.length) res.warnings.push(`Kategorie \u201E${c.title}\u201C: ${missing.length} Frage(n) fehlen und wurden nicht verkn\xFCpft`);
-        const cat = normalizeCategory({ ...c, taskIds: taskIds.filter((x3) => !missing.includes(x3)) });
+        const cat = normalizeCategory({ ...c, taskIds: taskIds.filter((x3) => !missing.includes(x3)), ...Array.isArray(c.probes) ? { probes: c.probes.map((x3) => maps.q.get(x3) ?? x3) } : {} });
         const id = place("c", "categories", "c_", c.id, canonical(cat), res.categories);
         if (!id) continue;
         const t = this.now();
@@ -35377,6 +35480,9 @@ var ContentService = class _ContentService {
         }
         res.packResults.push(result);
       }
+      const S2 = (v2, m = 200) => String(v2 ?? "").slice(0, m);
+      for (const g of Array.isArray(data.groups) ? data.groups : []) if (g?.id && g.name) this.db.prepare("INSERT OR IGNORE INTO groups(id,name,members,created,updated) VALUES(?,?,?,?,?)").run(S2(g.id, 40), S2(g.name, 40), S2(g.members ?? "[]", 2e3), Number(g.created) || t0, Number(g.updated) || t0);
+      for (const p of Array.isArray(data.plays) ? data.plays : []) if (p?.id && p.sig) this.db.prepare("INSERT OR IGNORE INTO plays(id,question,sig,mode,text,group_id,group_name,players,pack,practice,at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(S2(p.id), p.question ? maps.q.get(p.question) ?? S2(p.question, 80) : null, S2(p.sig, 4e3), S2(p.mode, 20), S2(p.text), p.group_id ? S2(p.group_id, 40) : null, p.group_name ? S2(p.group_name, 40) : null, S2(p.players ?? "[]", 2e3), S2(p.pack, 80), p.practice ? 1 : 0, Number(p.at) || t0);
       res.idMap = { scenes: Object.fromEntries(maps.s), questions: Object.fromEntries(maps.q), categories: Object.fromEntries(maps.c), packs: Object.fromEntries(maps.p) };
     };
     if (data.checksum) {
@@ -35397,26 +35503,6 @@ var ContentService = class _ContentService {
     return res;
   }
 };
-
-// server/engine.ts
-import { createHash as createHash3, randomBytes as randomBytes2, randomInt as randomInt2 } from "node:crypto";
-
-// shared/types.ts
-var AVATAR_LIMITS = {
-  face: 8,
-  skin: 6,
-  hair: 9,
-  hairColor: 8,
-  hat: 6,
-  shirt: 5,
-  shirtColor: 10,
-  acc: 7,
-  bg: 8
-};
-
-// shared/brand.ts
-var BRAND = { first: "JANI", second: "QUIZITION", tagline: "Die Quiz-Inquisition" };
-var BRAND_NAME = BRAND.first + BRAND.second;
 
 // server/newmodes2.ts
 import { createHash as createHash2 } from "node:crypto";
@@ -35955,8 +36041,341 @@ var impostor = {
 };
 var NEW_MODES2 = { pixel, duel, arena, sound, timeline, panic, impostor };
 
-// server/newmodes.ts
+// server/hilo.ts
 var err3 = (e) => ({ ok: false, err: e });
+var HILO_LIVES = 2;
+var SHOW = 5;
+function validSlots(line, v2) {
+  const out = [];
+  for (let s = 0; s <= line.length; s++) if ((s === 0 || line[s - 1] <= v2) && (s === line.length || v2 <= line[s])) out.push(s);
+  return out;
+}
+var T4 = (c) => c.task;
+var addPts = (c, pid, ok) => {
+  const s = c.round.m.stat[pid] ??= { n: 0, ok: 0 };
+  s.n++;
+  if (ok) s.ok++;
+};
+function nextTurn(c) {
+  const m = c.round.m, t = T4(c);
+  m.k++;
+  const alive2 = (id) => (m.lives[id] ?? 0) > 0 && c.players.some((p) => p.id === id);
+  if (m.k >= t.items.length || !m.order.some(alive2)) return false;
+  for (let i2 = m.ti + 1; i2 < m.order.length; i2++) if (alive2(m.order[i2])) {
+    m.ti = i2;
+    return true;
+  }
+  if (t.items.length - m.k < m.order.filter(alive2).length) return false;
+  m.ti = m.order.findIndex(alive2);
+  return true;
+}
+var hilo = {
+  maxPoints: (t) => t.points,
+  begin(c) {
+    const t = T4(c);
+    const ids2 = c.players.map((p) => p.id);
+    const off = ids2.length ? c.round.taskIndex % ids2.length : 0;
+    c.round.m = { k: 1, line: [0], order: [...ids2.slice(off), ...ids2.slice(0, off)], ti: 0, lives: Object.fromEntries(ids2.map((i2) => [i2, HILO_LIVES])), g: {}, res: null, slot: null, stat: {} };
+    c.setStage("open", t.seconds);
+  },
+  advance(c) {
+    const t = T4(c), m = c.round.m;
+    if (c.round.stage === "open") {
+      if (t.variant === "compare") {
+        const a = t.items[m.k - 1].value, b2 = t.items[m.k].value;
+        const right = [];
+        for (const p of c.players) {
+          const g = m.g[p.id];
+          const ok = !!g && (a === b2 || g === "hi" === b2 > a);
+          addPts(c, p.id, ok);
+          if (ok) right.push(p.id);
+        }
+        m.res = { right, dir: a === b2 ? "eq" : b2 > a ? "hi" : "lo" };
+      } else {
+        const v2 = t.items[m.k].value, vals = m.line.map((i2) => t.items[i2].value), slots = validSlots(vals, v2);
+        const pid = m.order[m.ti];
+        const ok = m.slot !== null && slots.includes(m.slot);
+        addPts(c, pid, ok);
+        if (!ok) m.lives[pid]--;
+        m.res = { pid, ok, slot: m.slot, at: ok ? m.slot : slots[0] };
+        m.line.splice(m.res.at, 0, m.k);
+      }
+      c.setStage("bet", SHOW);
+      return;
+    }
+    if (c.round.stage === "bet") {
+      m.res = null;
+      m.slot = null;
+      m.g = {};
+      const more = t.variant === "compare" ? ++m.k < t.items.length : nextTurn(c);
+      if (more) c.setStage("open", t.seconds);
+      else c.setStage("locked", null);
+      return;
+    }
+    c.setStage("locked", null);
+  },
+  submit(c, pid, payload) {
+    const t = T4(c), m = c.round.m;
+    if (c.round.stage !== "open") return err3("closed");
+    if (payload?.k !== void 0 && Number(payload.k) !== m.k) return err3("closed");
+    if (t.variant === "compare") {
+      const g = payload?.guess;
+      if (g !== "hi" && g !== "lo") return err3("invalid");
+      if (m.g[pid]) return m.g[pid] === g ? { ok: true, dup: true } : err3("already_submitted");
+      m.g[pid] = g;
+      return { ok: true };
+    }
+    if (m.order[m.ti] !== pid) return err3("not_your_turn");
+    const s = Number(payload?.slot);
+    if (!Number.isInteger(s) || s < 0 || s > m.line.length) return err3("invalid");
+    if (m.slot !== null) return m.slot === s ? { ok: true, dup: true } : err3("already_submitted");
+    m.slot = s;
+    return { ok: true };
+  },
+  answered(c, pid) {
+    const m = c.round.m;
+    return T4(c).variant === "compare" ? !!m.g?.[pid] : c.round.stage !== "open" ? true : m.slot !== null && m.order[m.ti] === pid;
+  },
+  complete(c) {
+    const m = c.round.m;
+    return c.round.stage === "open" && c.players.length > 0 && (T4(c).variant === "compare" ? c.players.every((p) => !!m.g[p.id]) : m.slot !== null);
+  },
+  score(c) {
+    const t = T4(c), m = c.round.m;
+    const rows = c.players.map((p) => {
+      const s = m.stat[p.id] ?? { n: 0, ok: 0 };
+      return { pid: p.id, ok: s.ok, n: s.n, points: s.ok * t.points, correct: s.ok > 0 };
+    });
+    return { entries: rows.filter((r2) => r2.n).map((r2) => ({ pid: r2.pid, delta: r2.points, label: `${r2.ok} von ${r2.n} richtig` })), reveal: { explain: t.explain, rows, unit: t.unit, variant: t.variant, media: mediaToken(c.room, c.round), items: t.items.map((x3, i2) => ({ i: i2, name: x3.name, value: x3.value, img: !!x3.image })).sort((a, b2) => a.value - b2.value), asof: t.asof } };
+  },
+  view(c, a) {
+    const t = T4(c), m = c.round.m, done = c.round.stage === "bet";
+    const card = (i2, open) => ({ i: i2, name: t.items[i2].name, value: open ? t.items[i2].value : null, img: !!t.items[i2].image });
+    const live = c.round.stage === "open" || done;
+    const k2 = Math.min(m.k, t.items.length - 1);
+    const base = { prompt: t.prompt, variant: t.variant, unit: t.unit, asof: t.asof ?? null, lowLabel: t.lowLabel ?? "weniger", highLabel: t.highLabel ?? "mehr", points: t.points, k: m.k, total: t.items.length - 1, media: a.role === "player" ? void 0 : mediaToken(c.room, c.round), res: m.res, playerCount: c.players.length };
+    if (t.variant === "compare") {
+      base.left = card(k2 - 1, true);
+      base.right = live ? card(k2, done) : null;
+      base.answeredCount = c.players.filter((p) => m.g[p.id]).length;
+      if (done) base.guesses = m.g;
+      if (a.pid) base.mine = m.g[a.pid] ?? null;
+    } else {
+      base.line = m.line.map((i2) => card(i2, true));
+      base.card = live && !done ? card(k2, false) : null;
+      base.newIdx = done ? m.k : null;
+      base.turn = live ? m.order[m.ti] : null;
+      base.slot = m.slot;
+      base.lives = m.lives;
+    }
+    if (a.role === "host" && live) base.solution = `${t.items[k2].name}: ${t.items[k2].value.toLocaleString("de-DE", { useGrouping: t.unit !== "" && !/jahr/i.test(t.unit) })} ${t.unit}`.trim();
+    return base;
+  }
+};
+function hiloImage(t, m, done, name) {
+  const x3 = /^i(\d+)$/.exec(name);
+  return x3 && (done || Number(x3[1]) <= (m?.k ?? 0)) ? t.items[Number(x3[1])]?.image : void 0;
+}
+
+// server/lineup.ts
+var err4 = (e) => ({ ok: false, err: e });
+var SHOW2 = 6;
+var T5 = (c) => c.task;
+var sorted = (t) => t.items.map((_2, i2) => i2).sort((a, b2) => t.items[a].value - t.items[b2].value || a - b2);
+function rankPlaces(t, i2) {
+  return sorted(t).flatMap((x3, p) => t.items[x3].value === t.items[i2].value ? [p] : []);
+}
+var isExact = (t) => t.variant === "rank" && t.place === "exact";
+var alive = (c, id) => (c.round.m.lives[id] ?? 0) > 0 && c.players.some((p) => p.id === id);
+function goodSlots(c, i2) {
+  const t = T5(c), m = c.round.m;
+  if (isExact(t)) return rankPlaces(t, i2).filter((p) => m.at[p] === void 0);
+  return validSlots(m.line.map((x3) => t.items[x3].value), t.items[i2].value);
+}
+function put(c, i2, slot) {
+  const t = T5(c), m = c.round.m;
+  if (t.variant === "rank") {
+    const free = rankPlaces(t, i2).filter((p) => m.at[p] === void 0);
+    m.at[isExact(t) && free.includes(slot) ? slot : free[0]] = i2;
+    m.line = Object.keys(m.at).map(Number).sort((a, b2) => a - b2).map((p) => m.at[p]);
+  } else m.line.splice(slot, 0, i2);
+  m.pool = m.pool.filter((x3) => x3 !== i2);
+}
+function takeBack(c, i2) {
+  const m = c.round.m;
+  m.line = m.line.filter((x3) => x3 !== i2);
+  for (const p of Object.keys(m.at)) if (m.at[p] === i2) delete m.at[p];
+  m.pool = [...m.pool, i2];
+}
+function nextTurn2(c) {
+  const m = c.round.m, left = m.order.filter((id) => alive(c, id));
+  m.k++;
+  m.pick = null;
+  m.slot = null;
+  m.res = null;
+  if (!m.pool.length || !left.length || left.length === 1 && m.order.length > 1) return false;
+  for (let s = 1; s <= m.order.length; s++) {
+    const i2 = (m.ti + s) % m.order.length;
+    if (alive(c, m.order[i2])) {
+      m.ti = i2;
+      return true;
+    }
+  }
+  return false;
+}
+var lineup = {
+  maxPoints: (t) => t.points,
+  begin(c) {
+    const t = T5(c), start = Math.min(t.start, t.items.length - 1);
+    const order = c.players.slice().sort((a, b2) => a.score - b2.score || a.joinedOrder - b2.joinedOrder).map((p) => p.id);
+    c.round.m = { k: 1, line: [start], at: t.variant === "rank" ? { [rankPlaces(t, start)[0]]: start } : {}, pool: shuffled(t.items.map((_2, i2) => i2).filter((i2) => i2 !== start), rng(c.room.seed + c.round.taskIndex * 7919 + t.items.length)), order, ti: 0, lives: Object.fromEntries(order.map((i2) => [i2, t.lives])), pick: null, slot: null, res: null, stat: {} };
+    c.setStage("open", t.seconds);
+  },
+  advance(c) {
+    const t = T5(c), m = c.round.m;
+    if (c.round.stage === "open") {
+      const pid = m.order[m.ti], s = m.stat[pid] ??= { n: 0, ok: 0 }, ok = m.pick !== null && m.slot !== null && goodSlots(c, m.pick).includes(m.slot);
+      s.n++;
+      if (ok) {
+        s.ok++;
+        put(c, m.pick, m.slot);
+      } else m.lives[pid]--;
+      m.res = { pid, ok, card: m.pick, slot: m.slot };
+      c.setStage("bet", SHOW2);
+      return;
+    }
+    if (c.round.stage === "bet") {
+      if (nextTurn2(c)) c.setStage("open", t.seconds);
+      else c.setStage("locked", null);
+      return;
+    }
+    c.setStage("locked", null);
+  },
+  submit(c, pid, payload) {
+    const t = T5(c), m = c.round.m;
+    if (c.round.stage !== "open") return err4("closed");
+    if (payload?.k !== void 0 && Number(payload.k) !== m.k) return err4("closed");
+    if (m.order[m.ti] !== pid) return err4("not_your_turn");
+    if (m.slot !== null) return m.pick === payload?.card && m.slot === payload?.slot ? { ok: true, dup: true } : err4("already_submitted");
+    const card = Number(payload?.card);
+    if (!m.pool.includes(card)) return err4("invalid");
+    if (payload.slot === void 0 || payload.slot === null) {
+      m.pick = card;
+      return { ok: true };
+    }
+    const s = Number(payload.slot), max2 = isExact(t) ? t.items.length - 1 : m.line.length;
+    if (!Number.isInteger(s) || s < 0 || s > max2 || isExact(t) && m.at[s] !== void 0) return err4("invalid");
+    m.pick = card;
+    m.slot = s;
+    return { ok: true };
+  },
+  answered(c, pid) {
+    const m = c.round.m;
+    return c.round.stage !== "open" || m.slot !== null && m.order[m.ti] === pid;
+  },
+  complete(c) {
+    return c.round.stage === "open" && c.round.m.slot !== null;
+  },
+  score(c) {
+    const t = T5(c), m = c.round.m;
+    const rows = c.players.map((p) => {
+      const s = m.stat[p.id] ?? { n: 0, ok: 0 }, live = (m.lives[p.id] ?? 0) > 0, bonus = live && s.ok > 0 ? t.bonus : 0;
+      return { pid: p.id, ok: s.ok, n: s.n, alive: live, bonus, points: s.ok * t.points + bonus, correct: s.ok > 0 };
+    });
+    return {
+      entries: rows.filter((r2) => r2.n).map((r2) => ({ pid: r2.pid, delta: r2.points, label: `${r2.ok} von ${r2.n} richtig${r2.bonus ? ", \xFCberlebt" : ""}` })),
+      reveal: { explain: t.explain, rows, unit: t.unit, variant: t.variant, media: mediaToken(c.room, c.round), asof: t.asof, items: sorted(t).map((i2, p) => ({ i: i2, name: t.items[i2].name, value: t.items[i2].value, note: t.items[i2].note ?? null, img: !!t.items[i2].image, open: m.pool.includes(i2), place: p })) }
+    };
+  },
+  view(c, a) {
+    const t = T5(c), m = c.round.m, open = c.round.stage === "open", done = c.round.stage === "bet", val = (i2) => ({ i: i2, name: t.items[i2].name, value: t.items[i2].value, note: t.items[i2].note ?? null, img: !!t.items[i2].image }), hid = (i2) => ({ i: i2, name: t.items[i2].name, value: null, img: !!t.items[i2].image });
+    const base = {
+      prompt: t.prompt,
+      variant: t.variant,
+      place: isExact(t) ? "exact" : "between",
+      unit: t.unit,
+      asof: t.asof ?? null,
+      lowLabel: t.lowLabel ?? (t.variant === "rank" ? "Platz 1" : "weniger"),
+      highLabel: t.highLabel ?? (t.variant === "rank" ? `Platz ${t.items.length}` : "mehr"),
+      points: t.points,
+      bonus: t.bonus,
+      maxLives: t.lives,
+      k: m.k,
+      total: t.items.length,
+      line: m.line.map(val),
+      pool: m.pool.map(hid),
+      pick: m.pick,
+      slot: a.role === "player" && a.pid !== m.order[m.ti] ? null : m.slot,
+      turn: open || done ? m.order[m.ti] : null,
+      order: m.order,
+      lives: m.lives,
+      res: m.res,
+      media: t.items.some((i2) => i2.image) ? mediaToken(c.room, c.round) : void 0,
+      playerCount: c.players.length
+    };
+    if (t.variant === "rank") base.at = Object.fromEntries(Object.entries(m.at).map(([p, i2]) => [p, val(i2)]));
+    if (a.role === "host" && open && m.pick !== null) {
+      const g = goodSlots(c, m.pick), x3 = t.items[m.pick];
+      base.solution = isExact(t) ? `${x3.name}: Platz ${g.map((p) => p + 1).join(" oder ")}` : `${x3.name}: ${t.variant === "rank" ? "Platz " : ""}${x3.value.toLocaleString("de-DE", { useGrouping: t.unit !== "" && !/jahr/i.test(t.unit) })} ${t.unit}`.trim() + `, Stelle ${g.map((p) => p + 1).join(" oder ")}`;
+    }
+    return base;
+  }
+};
+function lineupHost(c, op) {
+  const m = c.round.m, t = T5(c);
+  if (c.task.mode !== "lineup") return false;
+  if (op === "skip") {
+    if (c.round.stage !== "open") return false;
+    if (nextTurn2(c)) c.setStage("open", t.seconds);
+    else c.setStage("locked", null);
+    return true;
+  }
+  const r2 = m.res;
+  if (c.round.stage !== "bet" || !r2 || r2.card === null || r2.ok === (op === "ok")) return false;
+  const s = m.stat[r2.pid];
+  if (op === "ok") {
+    const g = goodSlots(c, r2.card);
+    if (!g.length) return false;
+    put(c, r2.card, g[0]);
+    s.ok++;
+    m.lives[r2.pid]++;
+    r2.ok = true;
+  } else {
+    takeBack(c, r2.card);
+    s.ok--;
+    m.lives[r2.pid]--;
+    r2.ok = false;
+  }
+  c.setStage("bet", SHOW2);
+  return true;
+}
+var lineupImage = (t, name) => {
+  const x3 = /^i(\d+)$/.exec(name);
+  return x3 ? t.items[Number(x3[1])]?.image : void 0;
+};
+
+// server/engine.ts
+import { createHash as createHash3, randomBytes as randomBytes2, randomInt as randomInt2 } from "node:crypto";
+
+// shared/types.ts
+var AVATAR_LIMITS = {
+  face: 8,
+  skin: 6,
+  hair: 9,
+  hairColor: 8,
+  hat: 6,
+  shirt: 5,
+  shirtColor: 10,
+  acc: 7,
+  bg: 8
+};
+
+// shared/brand.ts
+var BRAND = { first: "JANI", second: "QUIZITION", tagline: "Die Quiz-Inquisition" };
+var BRAND_NAME = BRAND.first + BRAND.second;
+
+// server/newmodes.ts
+var err5 = (e) => ({ ok: false, err: e });
 var OK2 = { ok: true };
 var shuffle2 = (a) => {
   const x3 = a.slice();
@@ -36003,22 +36422,22 @@ var bluff = {
     const pm = c.round.pm[pid] ??= {};
     if (c.round.stage === "open") {
       const lie = String(payload?.lie ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
-      if (!lie) return err3("invalid");
+      if (!lie) return err5("invalid");
       const n = normText(lie);
-      if ([t.answer, ...t.accept].some((a) => normText(a) === n)) return err3("is_truth");
-      if (pm.lie) return pm.lie === lie ? { ok: true, dup: true } : err3("already_submitted");
+      if ([t.answer, ...t.accept].some((a) => normText(a) === n)) return err5("is_truth");
+      if (pm.lie) return pm.lie === lie ? { ok: true, dup: true } : err5("already_submitted");
       pm.lie = lie;
       return OK2;
     }
     if (c.round.stage === "bet") {
       const opt = bluffOptions(c).find((o) => o.id === String(payload?.option ?? ""));
-      if (!opt) return err3("invalid_option");
-      if (opt.authors.includes(pid)) return err3("own_lie");
-      if (pm.pick) return pm.pick === opt.id ? { ok: true, dup: true } : err3("already_submitted");
+      if (!opt) return err5("invalid_option");
+      if (opt.authors.includes(pid)) return err5("own_lie");
+      if (pm.pick) return pm.pick === opt.id ? { ok: true, dup: true } : err5("already_submitted");
       pm.pick = opt.id;
       return OK2;
     }
-    return err3("closed");
+    return err5("closed");
   },
   answered: (c, pid) => (c.round.stage === "bet" || c.round.stage === "locked" || c.round.stage === "reveal") && c.round.m?.options ? !!c.round.pm[pid]?.pick : !!c.round.pm[pid]?.lie,
   complete(c) {
@@ -36077,12 +36496,12 @@ var corridor = {
     c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err3("closed");
+    if (c.round.stage !== "open") return err5("closed");
     const low = parseNumber(payload?.low), high = parseNumber(payload?.high);
-    if (low === null || high === null || Math.abs(low) > 1e15 || Math.abs(high) > 1e15) return err3("invalid");
-    if (low > high) return err3("low_gt_high");
+    if (low === null || high === null || Math.abs(low) > 1e15 || Math.abs(high) > 1e15) return err5("invalid");
+    if (low > high) return err5("low_gt_high");
     const cur = c.round.pm[pid];
-    if (cur) return cur.low === low && cur.high === high ? { ok: true, dup: true } : err3("already_submitted");
+    if (cur) return cur.low === low && cur.high === high ? { ok: true, dup: true } : err5("already_submitted");
     c.round.pm[pid] = { low, high };
     return OK2;
   },
@@ -36120,11 +36539,11 @@ var twist = {
   },
   submit(c, pid, payload) {
     const t = c.task;
-    if (c.round.stage !== "open") return err3("closed");
+    if (c.round.stage !== "open") return err5("closed");
     const answer = String(payload?.answer ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
-    if (!answer) return err3("invalid");
+    if (!answer) return err5("invalid");
     const cur = c.round.pm[pid];
-    if (cur) return cur.answer === answer ? { ok: true, dup: true } : err3("already_submitted");
+    if (cur) return cur.answer === answer ? { ok: true, dup: true } : err5("already_submitted");
     const ok = linkMatch(answer, t.answer, t.accept) !== "none";
     c.round.pm[pid] = { answer, ok, ms: c.now - c.round.stageStartedAt };
     return OK2;
@@ -36215,8 +36634,8 @@ function rankPresses(press2) {
   const win = tied.length > 1 ? tied[lot.pick(tied.length)] : first;
   const order = [win, ...s.filter((p) => p !== win)];
   const isLot = tied.length > 1;
-  const near = s.filter((p) => p.at - first.at <= CLOSE_MS);
-  const close = near.length < 2 ? null : isLot ? { lot: true, order: [win, ...tied.filter((p) => p !== win)].map((p) => ({ pid: p.pid, d: 0 })) } : { lot: false, order: near.map((p) => ({ pid: p.pid, d: Math.round(p.at - first.at) })) };
+  const near2 = s.filter((p) => p.at - first.at <= CLOSE_MS);
+  const close = near2.length < 2 ? null : isLot ? { lot: true, order: [win, ...tied.filter((p) => p !== win)].map((p) => ({ pid: p.pid, d: 0 })) } : { lot: false, order: near2.map((p) => ({ pid: p.pid, d: Math.round(p.at - first.at) })) };
   return { order: order.map((p) => p.pid), lot: isLot, close };
 }
 function decide(c, b2) {
@@ -36355,7 +36774,8 @@ function buzzable(base) {
   };
 }
 function buzzerOpts(c) {
-  return c.round.m?.buzzerSet ?? c.tile?.buzzer ?? null;
+  const o = c.round.m?.buzzerSet ?? c.tile?.buzzer ?? null, by = c.task.answerBy;
+  return !by || c.round.m?.buzzerNow ? o : { ...o ?? DEFAULT_BUZZER, on: by === "buzzer" };
 }
 function buzzView(c, a) {
   if (!BUZZER_MODES2.includes(c.task.mode)) return void 0;
@@ -36369,142 +36789,6 @@ function buzzView(c, a) {
   const st = c.round.stage;
   const state = st !== "open" ? "locked" : b2.active ? b2.active === mine ? "me" : mine && b2.tried.includes(mine) ? "out" : "other" : mine && b2.tried.includes(mine) ? "out" : mine && b2.press.some((p) => p.pid === mine) ? "pressed" : b2.open ? "ready" : "locked";
   return { on: true, opts: b2.o, gen: b2.gen, open: b2.open && !b2.press.length, active: b2.active, worth: b2.active || b2.press.length ? b2.worth : st === "open" ? worthNow(c) : 0, tried: b2.tried, close: b2.close, answerUntil: b2.answerUntil, state };
-}
-
-// server/hilo.ts
-var err4 = (e) => ({ ok: false, err: e });
-var HILO_LIVES = 2;
-var SHOW = 5;
-function validSlots(line, v2) {
-  const out = [];
-  for (let s = 0; s <= line.length; s++) if ((s === 0 || line[s - 1] <= v2) && (s === line.length || v2 <= line[s])) out.push(s);
-  return out;
-}
-var T4 = (c) => c.task;
-var addPts = (c, pid, ok) => {
-  const s = c.round.m.stat[pid] ??= { n: 0, ok: 0 };
-  s.n++;
-  if (ok) s.ok++;
-};
-function nextTurn(c) {
-  const m = c.round.m, t = T4(c);
-  m.k++;
-  const alive = (id) => (m.lives[id] ?? 0) > 0 && c.players.some((p) => p.id === id);
-  if (m.k >= t.items.length || !m.order.some(alive)) return false;
-  for (let i2 = m.ti + 1; i2 < m.order.length; i2++) if (alive(m.order[i2])) {
-    m.ti = i2;
-    return true;
-  }
-  if (t.items.length - m.k < m.order.filter(alive).length) return false;
-  m.ti = m.order.findIndex(alive);
-  return true;
-}
-var hilo = {
-  maxPoints: (t) => t.points,
-  begin(c) {
-    const t = T4(c);
-    const ids2 = c.players.map((p) => p.id);
-    const off = ids2.length ? c.round.taskIndex % ids2.length : 0;
-    c.round.m = { k: 1, line: [0], order: [...ids2.slice(off), ...ids2.slice(0, off)], ti: 0, lives: Object.fromEntries(ids2.map((i2) => [i2, HILO_LIVES])), g: {}, res: null, slot: null, stat: {} };
-    c.setStage("open", t.seconds);
-  },
-  advance(c) {
-    const t = T4(c), m = c.round.m;
-    if (c.round.stage === "open") {
-      if (t.variant === "compare") {
-        const a = t.items[m.k - 1].value, b2 = t.items[m.k].value;
-        const right = [];
-        for (const p of c.players) {
-          const g = m.g[p.id];
-          const ok = !!g && (a === b2 || g === "hi" === b2 > a);
-          addPts(c, p.id, ok);
-          if (ok) right.push(p.id);
-        }
-        m.res = { right, dir: a === b2 ? "eq" : b2 > a ? "hi" : "lo" };
-      } else {
-        const v2 = t.items[m.k].value, vals = m.line.map((i2) => t.items[i2].value), slots = validSlots(vals, v2);
-        const pid = m.order[m.ti];
-        const ok = m.slot !== null && slots.includes(m.slot);
-        addPts(c, pid, ok);
-        if (!ok) m.lives[pid]--;
-        m.res = { pid, ok, slot: m.slot, at: ok ? m.slot : slots[0] };
-        m.line.splice(m.res.at, 0, m.k);
-      }
-      c.setStage("bet", SHOW);
-      return;
-    }
-    if (c.round.stage === "bet") {
-      m.res = null;
-      m.slot = null;
-      m.g = {};
-      const more = t.variant === "compare" ? ++m.k < t.items.length : nextTurn(c);
-      if (more) c.setStage("open", t.seconds);
-      else c.setStage("locked", null);
-      return;
-    }
-    c.setStage("locked", null);
-  },
-  submit(c, pid, payload) {
-    const t = T4(c), m = c.round.m;
-    if (c.round.stage !== "open") return err4("closed");
-    if (payload?.k !== void 0 && Number(payload.k) !== m.k) return err4("closed");
-    if (t.variant === "compare") {
-      const g = payload?.guess;
-      if (g !== "hi" && g !== "lo") return err4("invalid");
-      if (m.g[pid]) return m.g[pid] === g ? { ok: true, dup: true } : err4("already_submitted");
-      m.g[pid] = g;
-      return { ok: true };
-    }
-    if (m.order[m.ti] !== pid) return err4("not_your_turn");
-    const s = Number(payload?.slot);
-    if (!Number.isInteger(s) || s < 0 || s > m.line.length) return err4("invalid");
-    if (m.slot !== null) return m.slot === s ? { ok: true, dup: true } : err4("already_submitted");
-    m.slot = s;
-    return { ok: true };
-  },
-  answered(c, pid) {
-    const m = c.round.m;
-    return T4(c).variant === "compare" ? !!m.g?.[pid] : c.round.stage !== "open" ? true : m.slot !== null && m.order[m.ti] === pid;
-  },
-  complete(c) {
-    const m = c.round.m;
-    return c.round.stage === "open" && c.players.length > 0 && (T4(c).variant === "compare" ? c.players.every((p) => !!m.g[p.id]) : m.slot !== null);
-  },
-  score(c) {
-    const t = T4(c), m = c.round.m;
-    const rows = c.players.map((p) => {
-      const s = m.stat[p.id] ?? { n: 0, ok: 0 };
-      return { pid: p.id, ok: s.ok, n: s.n, points: s.ok * t.points, correct: s.ok > 0 };
-    });
-    return { entries: rows.filter((r2) => r2.n).map((r2) => ({ pid: r2.pid, delta: r2.points, label: `${r2.ok} von ${r2.n} richtig` })), reveal: { explain: t.explain, rows, unit: t.unit, variant: t.variant, media: mediaToken(c.room, c.round), items: t.items.map((x3, i2) => ({ i: i2, name: x3.name, value: x3.value, img: !!x3.image })).sort((a, b2) => a.value - b2.value), asof: t.asof } };
-  },
-  view(c, a) {
-    const t = T4(c), m = c.round.m, done = c.round.stage === "bet";
-    const card = (i2, open) => ({ i: i2, name: t.items[i2].name, value: open ? t.items[i2].value : null, img: !!t.items[i2].image });
-    const live = c.round.stage === "open" || done;
-    const k2 = Math.min(m.k, t.items.length - 1);
-    const base = { prompt: t.prompt, variant: t.variant, unit: t.unit, asof: t.asof ?? null, lowLabel: t.lowLabel ?? "weniger", highLabel: t.highLabel ?? "mehr", points: t.points, k: m.k, total: t.items.length - 1, media: a.role === "player" ? void 0 : mediaToken(c.room, c.round), res: m.res, playerCount: c.players.length };
-    if (t.variant === "compare") {
-      base.left = card(k2 - 1, true);
-      base.right = live ? card(k2, done) : null;
-      base.answeredCount = c.players.filter((p) => m.g[p.id]).length;
-      if (done) base.guesses = m.g;
-      if (a.pid) base.mine = m.g[a.pid] ?? null;
-    } else {
-      base.line = m.line.map((i2) => card(i2, true));
-      base.card = live && !done ? card(k2, false) : null;
-      base.newIdx = done ? m.k : null;
-      base.turn = live ? m.order[m.ti] : null;
-      base.slot = m.slot;
-      base.lives = m.lives;
-    }
-    if (a.role === "host" && live) base.solution = `${t.items[k2].name}: ${t.items[k2].value.toLocaleString("de-DE", { useGrouping: t.unit !== "" && !/jahr/i.test(t.unit) })} ${t.unit}`.trim();
-    return base;
-  }
-};
-function hiloImage(t, m, done, name) {
-  const x3 = /^i(\d+)$/.exec(name);
-  return x3 && (done || Number(x3[1]) <= (m?.k ?? 0)) ? t.items[Number(x3[1])]?.image : void 0;
 }
 
 // shared/scenes.ts
@@ -36561,24 +36845,24 @@ function diffZones(scene) {
   }
   return zones;
 }
-var T5 = (id, x3, y2, text, size, fill, o = {}) => ({ id, t: "text", x: x3, y: y2, text, size, fill, ...o });
+var T6 = (id, x3, y2, text, size, fill, o = {}) => ({ id, t: "text", x: x3, y: y2, text, size, fill, ...o });
 function marketTable(id, title, rows, changes) {
   const items = [
     { id: "hdr", t: "rect", x: 0, y: 0, w: 1e3, h: 70, fill: "#12304f" },
-    T5("hdr-t", 30, 46, title, 30, "#ffffff", { weight: 700 }),
-    T5("c1", 40, 112, "SPIELER", 18, "#8aa4c0", { weight: 700 }),
-    T5("c2", 420, 112, "VEREIN", 18, "#8aa4c0", { weight: 700 }),
-    T5("c3", 700, 112, "ALTER", 18, "#8aa4c0", { weight: 700 }),
-    T5("c4", 960, 112, "MARKTWERT", 18, "#8aa4c0", { anchor: "end", weight: 700 })
+    T6("hdr-t", 30, 46, title, 30, "#ffffff", { weight: 700 }),
+    T6("c1", 40, 112, "SPIELER", 18, "#8aa4c0", { weight: 700 }),
+    T6("c2", 420, 112, "VEREIN", 18, "#8aa4c0", { weight: 700 }),
+    T6("c3", 700, 112, "ALTER", 18, "#8aa4c0", { weight: 700 }),
+    T6("c4", 960, 112, "MARKTWERT", 18, "#8aa4c0", { anchor: "end", weight: 700 })
   ];
   rows.forEach((r2, i2) => {
     const y2 = 140 + i2 * 72;
     items.push({ id: `bg${i2}`, t: "rect", x: 20, y: y2, w: 960, h: 64, fill: i2 % 2 ? "#16283d" : "#1b3047", rx: 8 });
     items.push({ id: `dot${i2}`, t: "circle", x: 56, y: y2 + 32, r: 20, fill: ["#2d7fb8", "#c0392b", "#27ae60", "#8e44ad", "#e67e22", "#16a085"][i2 % 6] });
-    items.push(T5(`n${i2}`, 90, y2 + 41, r2[0], 26, "#ffffff", { weight: 600 }));
-    items.push(T5(`v${i2}`, 420, y2 + 41, r2[1], 24, "#c7d6e6"));
-    items.push(T5(`a${i2}`, 700, y2 + 41, r2[2], 24, "#c7d6e6", { mono: true }));
-    items.push(T5(`w${i2}`, 960, y2 + 41, r2[3], 26, "#ffd34d", { anchor: "end", weight: 700 }));
+    items.push(T6(`n${i2}`, 90, y2 + 41, r2[0], 26, "#ffffff", { weight: 600 }));
+    items.push(T6(`v${i2}`, 420, y2 + 41, r2[1], 24, "#c7d6e6"));
+    items.push(T6(`a${i2}`, 700, y2 + 41, r2[2], 24, "#c7d6e6", { mono: true }));
+    items.push(T6(`w${i2}`, 960, y2 + 41, r2[3], 26, "#ffd34d", { anchor: "end", weight: 700 }));
   });
   return { id, title, bg: "#0d1b2b", items, changes };
 }
@@ -36601,7 +36885,7 @@ function emojiGrid(id, title, cols, rows, symbols, changes) {
   const items = [{ id: "panel", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#241a3a" }];
   const cw = 1e3 / cols, ch = 600 / rows;
   for (let r2 = 0; r2 < rows; r2++) for (let c = 0; c < cols; c++) {
-    items.push(T5(`e${r2}_${c}`, cw * c + cw / 2, ch * r2 + ch / 2 + 22, symbols[(r2 * cols + c) % symbols.length], 64, "#ffffff", { anchor: "middle" }));
+    items.push(T6(`e${r2}_${c}`, cw * c + cw / 2, ch * r2 + ch / 2 + 22, symbols[(r2 * cols + c) % symbols.length], 64, "#ffffff", { anchor: "middle" }));
   }
   return { id, title, bg: "#241a3a", items, changes };
 }
@@ -36650,7 +36934,7 @@ reg((() => {
     bg: "#10101a",
     items: [
       { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#10101a" },
-      T5("title", 500, 90, "BUNDESLIGA \xB7 34. SPIELTAG (fiktiv)", 34, "#ffd34d", { anchor: "middle", weight: 700 }),
+      T6("title", 500, 90, "BUNDESLIGA \xB7 34. SPIELTAG (fiktiv)", 34, "#ffd34d", { anchor: "middle", weight: 700 }),
       ...[
         ["FC Nordstern", "3 : 1", "Union Elbe"],
         ["SV Rheinblick", "0 : 0", "Real Costa II"],
@@ -36658,9 +36942,9 @@ reg((() => {
         ["Dynamo S\xFCd", "1 : 4", "Borussia Ost"],
         ["Rot-Weiss Mitte", "5 : 0", "FSV K\xFCste"]
       ].flatMap(([h2, sc, g], i2) => [
-        T5(`h${i2}`, 400, 200 + i2 * 85, h2, 30, "#ffffff", { anchor: "end" }),
-        T5(`s${i2}`, 500, 200 + i2 * 85, sc, 36, "#00e5c7", { anchor: "middle", weight: 800, mono: true }),
-        T5(`g${i2}`, 600, 200 + i2 * 85, g, 30, "#ffffff")
+        T6(`h${i2}`, 400, 200 + i2 * 85, h2, 30, "#ffffff", { anchor: "end" }),
+        T6(`s${i2}`, 500, 200 + i2 * 85, sc, 36, "#00e5c7", { anchor: "middle", weight: 800, mono: true }),
+        T6(`g${i2}`, 600, 200 + i2 * 85, g, 30, "#ffffff")
       ])
     ],
     changes: { s3: { text: "4 : 1" } }
@@ -36678,19 +36962,19 @@ reg((() => {
   ];
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#0b1f3a" },
-    T5("title", 40, 60, "ABFAHRT", 38, "#ffd34d", { weight: 800 }),
-    T5("h1", 40, 110, "ZEIT", 18, "#8aa4c0"),
-    T5("h2", 190, 110, "ZUG", 18, "#8aa4c0"),
-    T5("h3", 400, 110, "ZIEL", 18, "#8aa4c0"),
-    T5("h4", 940, 110, "GLEIS", 18, "#8aa4c0", { anchor: "end" })
+    T6("title", 40, 60, "ABFAHRT", 38, "#ffd34d", { weight: 800 }),
+    T6("h1", 40, 110, "ZEIT", 18, "#8aa4c0"),
+    T6("h2", 190, 110, "ZUG", 18, "#8aa4c0"),
+    T6("h3", 400, 110, "ZIEL", 18, "#8aa4c0"),
+    T6("h4", 940, 110, "GLEIS", 18, "#8aa4c0", { anchor: "end" })
   ];
   rows.forEach((r2, i2) => {
     const y2 = 160 + i2 * 70;
     items.push({ id: `row${i2}`, t: "line", x: 30, y: y2 + 22, x2: 970, y2: y2 + 22, stroke: "#1d3a5f", sw: 2 });
-    items.push(T5(`t${i2}`, 40, y2, r2[0], 32, "#ffffff", { mono: true }));
-    items.push(T5(`z${i2}`, 190, y2, r2[1], 30, "#c7d6e6"));
-    items.push(T5(`d${i2}`, 400, y2, r2[2], 32, "#ffffff", { weight: 600 }));
-    items.push(T5(`g${i2}`, 940, y2, r2[3], 34, "#00e5c7", { anchor: "end", weight: 800, mono: true }));
+    items.push(T6(`t${i2}`, 40, y2, r2[0], 32, "#ffffff", { mono: true }));
+    items.push(T6(`z${i2}`, 190, y2, r2[1], 30, "#c7d6e6"));
+    items.push(T6(`d${i2}`, 400, y2, r2[2], 32, "#ffffff", { weight: 600 }));
+    items.push(T6(`g${i2}`, 940, y2, r2[3], 34, "#00e5c7", { anchor: "end", weight: 800, mono: true }));
   });
   return { id: "timetable1", title: "Abfahrtstafel", bg: "#0b1f3a", items, changes: { g2: { text: "12" } } };
 })());
@@ -36698,17 +36982,17 @@ reg((() => {
   const rows = [["Vollkornbrot", "2,49"], ["Butter", "2,19"], ["Bio-Eier 10er", "3,29"], ["Milch 1 l", "1,15"], ["\xC4pfel 1 kg", "2,99"], ["Schokolade", "1,29"]];
   const items = [
     { id: "paper", t: "rect", x: 250, y: 10, w: 500, h: 580, fill: "#f6f1e4", rx: 6 },
-    T5("title", 500, 70, "SUPERMARKT HEIMAT", 30, "#222222", { anchor: "middle", weight: 800 }),
+    T6("title", 500, 70, "SUPERMARKT HEIMAT", 30, "#222222", { anchor: "middle", weight: 800 }),
     { id: "sep0", t: "line", x: 280, y: 95, x2: 720, y2: 95, stroke: "#999999", sw: 2 }
   ];
   rows.forEach((r2, i2) => {
     const y2 = 150 + i2 * 62;
-    items.push(T5(`n${i2}`, 285, y2, r2[0], 28, "#222222"));
-    items.push(T5(`p${i2}`, 715, y2, r2[1] + " \u20AC", 28, "#222222", { anchor: "end", mono: true }));
+    items.push(T6(`n${i2}`, 285, y2, r2[0], 28, "#222222"));
+    items.push(T6(`p${i2}`, 715, y2, r2[1] + " \u20AC", 28, "#222222", { anchor: "end", mono: true }));
   });
   items.push({ id: "sep1", t: "line", x: 280, y: 500, x2: 720, y2: 500, stroke: "#999999", sw: 2 });
-  items.push(T5("sum", 285, 548, "SUMME", 32, "#222222", { weight: 800 }));
-  items.push(T5("sumv", 715, 548, "13,40 \u20AC", 32, "#222222", { anchor: "end", weight: 800, mono: true }));
+  items.push(T6("sum", 285, 548, "SUMME", 32, "#222222", { weight: 800 }));
+  items.push(T6("sumv", 715, 548, "13,40 \u20AC", 32, "#222222", { anchor: "end", weight: 800, mono: true }));
   return { id: "receipt1", title: "Kassenzettel", bg: "#3a3a44", items, changes: { p1: { text: "2,91 \u20AC" } } };
 })());
 reg((() => {
@@ -36724,25 +37008,25 @@ reg((() => {
   ];
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#120c2b" },
-    T5("title", 40, 56, "\u{1F512} FINAL LOCK \xB7 TABELLE (fiktiv)", 32, "#f5b82e", { weight: 800 }),
-    T5("h0", 40, 104, "TEAM", 18, "#9a8fd0"),
-    T5("h1", 520, 104, "SP", 18, "#9a8fd0", { anchor: "end" }),
-    T5("h2", 590, 104, "S", 18, "#9a8fd0", { anchor: "end" }),
-    T5("h3", 660, 104, "U", 18, "#9a8fd0", { anchor: "end" }),
-    T5("h4", 730, 104, "N", 18, "#9a8fd0", { anchor: "end" }),
-    T5("h5", 840, 104, "TORE", 18, "#9a8fd0", { anchor: "end" }),
-    T5("h6", 960, 104, "PKT", 18, "#9a8fd0", { anchor: "end" })
+    T6("title", 40, 56, "\u{1F512} FINAL LOCK \xB7 TABELLE (fiktiv)", 32, "#f5b82e", { weight: 800 }),
+    T6("h0", 40, 104, "TEAM", 18, "#9a8fd0"),
+    T6("h1", 520, 104, "SP", 18, "#9a8fd0", { anchor: "end" }),
+    T6("h2", 590, 104, "S", 18, "#9a8fd0", { anchor: "end" }),
+    T6("h3", 660, 104, "U", 18, "#9a8fd0", { anchor: "end" }),
+    T6("h4", 730, 104, "N", 18, "#9a8fd0", { anchor: "end" }),
+    T6("h5", 840, 104, "TORE", 18, "#9a8fd0", { anchor: "end" }),
+    T6("h6", 960, 104, "PKT", 18, "#9a8fd0", { anchor: "end" })
   ];
   rows.forEach(([n, w2, d2, l, g], i2) => {
     const y2 = 160 + i2 * 54;
     items.push({ id: `bg${i2}`, t: "rect", x: 20, y: y2 - 34, w: 960, h: 48, fill: i2 % 2 ? "#1a1340" : "#211852", rx: 8 });
-    items.push(T5(`n${i2}`, 40, y2, `${i2 + 1}. ${n}`, 26, "#ffffff", { weight: 600 }));
-    items.push(T5(`sp${i2}`, 520, y2, String(w2 + d2 + l), 26, "#c9c2ee", { anchor: "end", mono: true }));
-    items.push(T5(`w${i2}`, 590, y2, String(w2), 26, "#c9c2ee", { anchor: "end", mono: true }));
-    items.push(T5(`d${i2}`, 660, y2, String(d2), 26, "#c9c2ee", { anchor: "end", mono: true }));
-    items.push(T5(`l${i2}`, 730, y2, String(l), 26, "#c9c2ee", { anchor: "end", mono: true }));
-    items.push(T5(`g${i2}`, 840, y2, g, 26, "#c9c2ee", { anchor: "end", mono: true }));
-    items.push(T5(`p${i2}`, 960, y2, String(3 * w2 + d2), 28, "#14d9c0", { anchor: "end", weight: 800, mono: true }));
+    items.push(T6(`n${i2}`, 40, y2, `${i2 + 1}. ${n}`, 26, "#ffffff", { weight: 600 }));
+    items.push(T6(`sp${i2}`, 520, y2, String(w2 + d2 + l), 26, "#c9c2ee", { anchor: "end", mono: true }));
+    items.push(T6(`w${i2}`, 590, y2, String(w2), 26, "#c9c2ee", { anchor: "end", mono: true }));
+    items.push(T6(`d${i2}`, 660, y2, String(d2), 26, "#c9c2ee", { anchor: "end", mono: true }));
+    items.push(T6(`l${i2}`, 730, y2, String(l), 26, "#c9c2ee", { anchor: "end", mono: true }));
+    items.push(T6(`g${i2}`, 840, y2, g, 26, "#c9c2ee", { anchor: "end", mono: true }));
+    items.push(T6(`p${i2}`, 960, y2, String(3 * w2 + d2), 28, "#14d9c0", { anchor: "end", weight: 800, mono: true }));
   });
   return { id: "table1", title: "Tabelle", bg: "#120c2b", items, changes: { p3: { text: "26" } } };
 })());
@@ -36751,13 +37035,13 @@ reg((() => {
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#2b1d12" },
     { id: "frame", t: "rect", x: 60, y: 30, w: 880, h: 540, fill: "#f3e7cf", rx: 14 },
-    T5("title", 500, 100, "Gasthaus \u201EZum goldenen L\xF6wen\u201C", 36, "#5a3825", { anchor: "middle", weight: 800 }),
+    T6("title", 500, 100, "Gasthaus \u201EZum goldenen L\xF6wen\u201C", 36, "#5a3825", { anchor: "middle", weight: 800 }),
     { id: "sep", t: "line", x: 140, y: 125, x2: 860, y2: 125, stroke: "#a0522d", sw: 3 }
   ];
   rows.forEach((r2, i2) => {
     const y2 = 190 + i2 * 62;
-    items.push(T5(`n${i2}`, 140, y2, r2[0], 30, "#3a2616"));
-    items.push(T5(`p${i2}`, 860, y2, r2[1] + " \u20AC", 30, "#3a2616", { anchor: "end", mono: true, weight: 700 }));
+    items.push(T6(`n${i2}`, 140, y2, r2[0], 30, "#3a2616"));
+    items.push(T6(`p${i2}`, 860, y2, r2[1] + " \u20AC", 30, "#3a2616", { anchor: "end", mono: true, weight: 700 }));
   });
   return { id: "menu1", title: "Speisekarte", bg: "#2b1d12", items, changes: { p4: { text: "19,40 \u20AC" } } };
 })());
@@ -36773,14 +37057,14 @@ reg((() => {
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#0f1b1a" },
     { id: "head", t: "rect", x: 0, y: 0, w: 1e3, h: 64, fill: "#1f3b36" },
-    T5("title", 30, 42, "Samstag-Crew \u{1F37B}", 30, "#e8fff9", { weight: 800 })
+    T6("title", 30, 42, "Samstag-Crew \u{1F37B}", 30, "#e8fff9", { weight: 800 })
   ];
   msgs.forEach(([mine, who, text, time], i2) => {
     const y2 = 84 + i2 * 84, w2 = Math.max(300, text.length * 15.5 + 40), x3 = mine ? 960 - w2 : 40;
     items.push({ id: `b${i2}`, t: "rect", x: x3, y: y2, w: w2, h: 66, fill: mine ? "#0e6b5c" : "#2a3a44", rx: 18 });
-    if (who) items.push(T5(`w${i2}`, x3 + 18, y2 + 22, who, 16, "#7fe3cf", { weight: 700 }));
-    items.push(T5(`m${i2}`, x3 + 18, y2 + (who ? 48 : 38), text, 24, "#ffffff"));
-    items.push(T5(`t${i2}`, x3 + w2 - 14, y2 + 58, time, 14, "#9fb8b2", { anchor: "end" }));
+    if (who) items.push(T6(`w${i2}`, x3 + 18, y2 + 22, who, 16, "#7fe3cf", { weight: 700 }));
+    items.push(T6(`m${i2}`, x3 + 18, y2 + (who ? 48 : 38), text, 24, "#ffffff"));
+    items.push(T6(`t${i2}`, x3 + w2 - 14, y2 + 58, time, 14, "#9fb8b2", { anchor: "end" }));
   });
   return { id: "chat1", title: "Chatverlauf", bg: "#0f1b1a", items, changes: { m2: { text: "Treffpunkt ist um 19:30 am S\xFCdeingang." } } };
 })());
@@ -36789,24 +37073,24 @@ reg((() => {
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#241a3a" },
     { id: "tk", t: "rect", x: 50, y: 70, w: 900, h: 460, fill: "#f8f0d8", rx: 26 },
     { id: "band", t: "rect", x: 50, y: 70, w: 900, h: 90, fill: "#c2185b", rx: 26 },
-    T5("title", 90, 130, "FESTHALLE LIVE", 44, "#ffffff", { weight: 800 }),
-    T5("sub", 910, 130, "EINTRITTSKARTE", 22, "#ffd1e3", { anchor: "end", weight: 700 }),
-    T5("l1", 90, 215, "DATUM", 16, "#8a7a5a"),
-    T5("v1", 90, 255, "Sa, 14.11.", 36, "#2a2016", { weight: 800 }),
-    T5("l2", 360, 215, "EINLASS", 16, "#8a7a5a"),
-    T5("v2", 360, 255, "18:30 Uhr", 36, "#2a2016", { weight: 800 }),
-    T5("l3", 660, 215, "BEGINN", 16, "#8a7a5a"),
-    T5("v3", 660, 255, "20:00 Uhr", 36, "#2a2016", { weight: 800 }),
-    T5("l4", 90, 335, "BLOCK", 16, "#8a7a5a"),
-    T5("v4", 90, 375, "C", 44, "#2a2016", { weight: 800 }),
-    T5("l5", 260, 335, "REIHE", 16, "#8a7a5a"),
-    T5("v5", 260, 375, "12", 44, "#2a2016", { weight: 800, mono: true }),
-    T5("l6", 430, 335, "PLATZ", 16, "#8a7a5a"),
-    T5("v6", 430, 375, "27", 44, "#2a2016", { weight: 800, mono: true }),
-    T5("l7", 660, 335, "PREIS", 16, "#8a7a5a"),
-    T5("v7", 660, 375, "49,00 \u20AC", 44, "#2a2016", { weight: 800, mono: true }),
+    T6("title", 90, 130, "FESTHALLE LIVE", 44, "#ffffff", { weight: 800 }),
+    T6("sub", 910, 130, "EINTRITTSKARTE", 22, "#ffd1e3", { anchor: "end", weight: 700 }),
+    T6("l1", 90, 215, "DATUM", 16, "#8a7a5a"),
+    T6("v1", 90, 255, "Sa, 14.11.", 36, "#2a2016", { weight: 800 }),
+    T6("l2", 360, 215, "EINLASS", 16, "#8a7a5a"),
+    T6("v2", 360, 255, "18:30 Uhr", 36, "#2a2016", { weight: 800 }),
+    T6("l3", 660, 215, "BEGINN", 16, "#8a7a5a"),
+    T6("v3", 660, 255, "20:00 Uhr", 36, "#2a2016", { weight: 800 }),
+    T6("l4", 90, 335, "BLOCK", 16, "#8a7a5a"),
+    T6("v4", 90, 375, "C", 44, "#2a2016", { weight: 800 }),
+    T6("l5", 260, 335, "REIHE", 16, "#8a7a5a"),
+    T6("v5", 260, 375, "12", 44, "#2a2016", { weight: 800, mono: true }),
+    T6("l6", 430, 335, "PLATZ", 16, "#8a7a5a"),
+    T6("v6", 430, 375, "27", 44, "#2a2016", { weight: 800, mono: true }),
+    T6("l7", 660, 335, "PREIS", 16, "#8a7a5a"),
+    T6("v7", 660, 375, "49,00 \u20AC", 44, "#2a2016", { weight: 800, mono: true }),
     { id: "perf", t: "line", x: 90, y: 440, x2: 910, y2: 440, stroke: "#b9a982", sw: 3 },
-    T5("foot", 90, 490, "Nr. 004 817 392 \xB7 Kein Umtausch \xB7 Nicht \xFCbertragbar", 20, "#6e6040")
+    T6("foot", 90, 490, "Nr. 004 817 392 \xB7 Kein Umtausch \xB7 Nicht \xFCbertragbar", 20, "#6e6040")
   ];
   return { id: "ticket1", title: "Eintrittskarte", bg: "#241a3a", items, changes: { v5: { text: "21" } } };
 })());
@@ -36815,17 +37099,17 @@ reg((() => {
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#0f1e14" },
     { id: "hdr", t: "rect", x: 0, y: 0, w: 1e3, h: 90, fill: "#14532d" },
-    T5("hdr-t", 40, 58, "TRANSFERMARKT \xB7 MEINE LIGA (fiktiv)", 30, "#ffffff", { weight: 800 }),
-    T5("h0", 40, 140, "SPIELER", 18, "#86efac"),
-    T5("h1", 560, 140, "AKTION", 18, "#86efac"),
-    T5("h2", 960, 140, "PREIS", 18, "#86efac", { anchor: "end" })
+    T6("hdr-t", 40, 58, "TRANSFERMARKT \xB7 MEINE LIGA (fiktiv)", 30, "#ffffff", { weight: 800 }),
+    T6("h0", 40, 140, "SPIELER", 18, "#86efac"),
+    T6("h1", 560, 140, "AKTION", 18, "#86efac"),
+    T6("h2", 960, 140, "PREIS", 18, "#86efac", { anchor: "end" })
   ];
   rows.forEach(([n, a, p], i2) => {
     const y2 = 210 + i2 * 90;
     items.push({ id: `bg${i2}`, t: "rect", x: 20, y: y2 - 44, w: 960, h: 72, fill: i2 % 2 ? "#132a1b" : "#18331f", rx: 10 });
-    items.push(T5(`n${i2}`, 40, y2, n, 34, "#ffffff", { weight: 700 }));
-    items.push(T5(`a${i2}`, 560, y2, a, 30, a === "Kauf" ? "#4ade80" : "#fca5a5"));
-    items.push(T5(i2 === 0 ? "reus-price" : `p${i2}`, 960, y2, p, 34, "#fde68a", { anchor: "end", mono: true, weight: 800 }));
+    items.push(T6(`n${i2}`, 40, y2, n, 34, "#ffffff", { weight: 700 }));
+    items.push(T6(`a${i2}`, 560, y2, a, 30, a === "Kauf" ? "#4ade80" : "#fca5a5"));
+    items.push(T6(i2 === 0 ? "reus-price" : `p${i2}`, 960, y2, p, 34, "#fde68a", { anchor: "end", mono: true, weight: 800 }));
   });
   return { id: "transfer1", title: "Transfer\xFCbersicht", bg: "#0f1e14", items, changes: { "reus-price": { text: "65,0 Mio. \u20AC" } } };
 })());
@@ -36834,13 +37118,13 @@ reg((() => {
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#1c2a3a" },
     { id: "board", t: "rect", x: 120, y: 30, w: 760, h: 540, fill: "#f8fafc", rx: 16 },
-    T5("title", 500, 110, "STADIONKIOSK \xB7 NORD", 40, "#0f172a", { anchor: "middle", weight: 800 }),
+    T6("title", 500, 110, "STADIONKIOSK \xB7 NORD", 40, "#0f172a", { anchor: "middle", weight: 800 }),
     { id: "sep", t: "line", x: 170, y: 140, x2: 830, y2: 140, stroke: "#94a3b8", sw: 3 }
   ];
   rows.forEach(([id, n, p], i2) => {
     const y2 = 235 + i2 * 85;
-    items.push(T5(id === "beer" ? "beer-name" : `n-${id}`, 180, y2, n, 40, "#0f172a", { weight: 700 }));
-    items.push(T5(`p-${id}`, 820, y2, p, 40, "#0f172a", { anchor: "end", mono: true, weight: 800 }));
+    items.push(T6(id === "beer" ? "beer-name" : `n-${id}`, 180, y2, n, 40, "#0f172a", { weight: 700 }));
+    items.push(T6(`p-${id}`, 820, y2, p, 40, "#0f172a", { anchor: "end", mono: true, weight: 800 }));
   });
   return { id: "kiosk1", title: "Stadionkiosk", bg: "#1c2a3a", items, changes: { "beer-name": { text: "Bier 0,4 l" } } };
 })());
@@ -36857,21 +37141,21 @@ reg((() => {
   const against = [8, 9, 11, 13, 14, 21];
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#111827" },
-    T5("title", 40, 60, "LIGATABELLE \xB7 10. SPIELTAG (fiktiv)", 30, "#fbbf24", { weight: 800 }),
-    T5("h0", 40, 112, "TEAM", 18, "#94a3b8"),
-    T5("h1", 520, 112, "SP", 18, "#94a3b8", { anchor: "end" }),
-    T5("h2", 600, 112, "TORE", 18, "#94a3b8", { anchor: "end" }),
-    T5("h3", 760, 112, "DIFF", 18, "#94a3b8", { anchor: "end" }),
-    T5("h4", 940, 112, "PKT", 18, "#94a3b8", { anchor: "end" })
+    T6("title", 40, 60, "LIGATABELLE \xB7 10. SPIELTAG (fiktiv)", 30, "#fbbf24", { weight: 800 }),
+    T6("h0", 40, 112, "TEAM", 18, "#94a3b8"),
+    T6("h1", 520, 112, "SP", 18, "#94a3b8", { anchor: "end" }),
+    T6("h2", 600, 112, "TORE", 18, "#94a3b8", { anchor: "end" }),
+    T6("h3", 760, 112, "DIFF", 18, "#94a3b8", { anchor: "end" }),
+    T6("h4", 940, 112, "PKT", 18, "#94a3b8", { anchor: "end" })
   ];
   rows.forEach(([n, sp, w2, d2, , gf], i2) => {
     const y2 = 172 + i2 * 74, diff = gf - against[i2];
     items.push({ id: `bg${i2}`, t: "rect", x: 20, y: y2 - 42, w: 960, h: 62, fill: i2 % 2 ? "#1f2937" : "#273449", rx: 8 });
-    items.push(T5(`n${i2}`, 40, y2, `${i2 + 1}. ${n}`, 28, "#ffffff", { weight: 600 }));
-    items.push(T5(`sp${i2}`, 520, y2, String(sp), 28, "#cbd5e1", { anchor: "end", mono: true }));
-    items.push(T5(`g${i2}`, 640, y2, `${gf}:${against[i2]}`, 28, "#cbd5e1", { anchor: "end", mono: true }));
-    items.push(T5(i2 === 0 ? "diff-first" : `df${i2}`, 760, y2, (diff > 0 ? "+" : diff < 0 ? "\u2212" : "") + Math.abs(diff), 28, "#38bdf8", { anchor: "end", mono: true, weight: 800 }));
-    items.push(T5(`p${i2}`, 940, y2, String(3 * w2 + d2), 30, "#fbbf24", { anchor: "end", weight: 800, mono: true }));
+    items.push(T6(`n${i2}`, 40, y2, `${i2 + 1}. ${n}`, 28, "#ffffff", { weight: 600 }));
+    items.push(T6(`sp${i2}`, 520, y2, String(sp), 28, "#cbd5e1", { anchor: "end", mono: true }));
+    items.push(T6(`g${i2}`, 640, y2, `${gf}:${against[i2]}`, 28, "#cbd5e1", { anchor: "end", mono: true }));
+    items.push(T6(i2 === 0 ? "diff-first" : `df${i2}`, 760, y2, (diff > 0 ? "+" : diff < 0 ? "\u2212" : "") + Math.abs(diff), 28, "#38bdf8", { anchor: "end", mono: true, weight: 800 }));
+    items.push(T6(`p${i2}`, 940, y2, String(3 * w2 + d2), 30, "#fbbf24", { anchor: "end", weight: 800, mono: true }));
   });
   return { id: "table2", title: "Tabelle mit Tordifferenz", bg: "#111827", items, changes: { "diff-first": { text: "\u221214" } } };
 })());
@@ -36880,22 +37164,22 @@ reg((() => {
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#3a3a44" },
     { id: "paper", t: "rect", x: 230, y: 10, w: 540, h: 580, fill: "#f6f1e4", rx: 6 },
-    T5("title", 500, 70, "BIERGARTEN AM ECK", 30, "#222222", { anchor: "middle", weight: 800 }),
+    T6("title", 500, 70, "BIERGARTEN AM ECK", 30, "#222222", { anchor: "middle", weight: 800 }),
     { id: "sep0", t: "line", x: 260, y: 95, x2: 740, y2: 95, stroke: "#999999", sw: 2 }
   ];
   rows.forEach(([n, p], i2) => {
     const y2 = 170 + i2 * 70;
-    items.push(T5(`n${i2}`, 265, y2, n, 30, "#222222"));
-    items.push(T5(`p${i2}`, 735, y2, p, 30, "#222222", { anchor: "end", mono: true }));
+    items.push(T6(`n${i2}`, 265, y2, n, 30, "#222222"));
+    items.push(T6(`p${i2}`, 735, y2, p, 30, "#222222", { anchor: "end", mono: true }));
   });
   items.push({ id: "sep1", t: "line", x: 260, y: 470, x2: 740, y2: 470, stroke: "#999999", sw: 2 });
-  items.push(T5("sum", 265, 535, "SUMME", 34, "#222222", { weight: 800 }));
-  items.push(T5("sum-value", 735, 535, "52,50 \u20AC", 34, "#222222", { anchor: "end", weight: 800, mono: true }));
+  items.push(T6("sum", 265, 535, "SUMME", 34, "#222222", { weight: 800 }));
+  items.push(T6("sum-value", 735, 535, "52,50 \u20AC", 34, "#222222", { anchor: "end", weight: 800, mono: true }));
   return { id: "receipt2", title: "Kassenbon", bg: "#3a3a44", items, changes: { "sum-value": { text: "525,00 \u20AC" } } };
 })());
 
 // server/modes.ts
-var err5 = (e) => ({ ok: false, err: e });
+var err6 = (e) => ({ ok: false, err: e });
 var OK3 = { ok: true };
 var sameJson = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
 var nm2 = (c, pid) => c.players.find((p) => p.id === pid)?.name ?? "?";
@@ -36911,12 +37195,12 @@ var geo = {
     c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err5("closed");
+    if (c.round.stage !== "open") return err6("closed");
     const lat = Number(payload?.lat), lon = Number(payload?.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return err5("invalid");
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return err6("invalid");
     const cur = c.round.pm[pid];
     const val = { lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5 };
-    if (cur) return sameJson(cur, val) ? { ok: true, dup: true } : err5("already_submitted");
+    if (cur) return sameJson(cur, val) ? { ok: true, dup: true } : err6("already_submitted");
     c.round.pm[pid] = val;
     return OK3;
   },
@@ -36976,27 +37260,27 @@ var rank = {
   submit(c, pid, payload) {
     const t = c.task;
     if (c.round.m.sort) {
-      if (c.round.stage !== "open") return err5("closed");
+      if (c.round.stage !== "open") return err6("closed");
       const ord = payload?.order;
-      if (!Array.isArray(ord) || ord.length !== t.items.length) return err5("invalid");
+      if (!Array.isArray(ord) || ord.length !== t.items.length) return err6("invalid");
       const nums = ord.map(Number);
-      if (nums.some((x3) => !Number.isInteger(x3) || x3 < 0 || x3 >= t.items.length) || new Set(nums).size !== t.items.length) return err5("invalid");
+      if (nums.some((x3) => !Number.isInteger(x3) || x3 < 0 || x3 >= t.items.length) || new Set(nums).size !== t.items.length) return err6("invalid");
       const cur = c.round.pm[pid];
-      if (cur) return sameJson(cur.slots, nums) ? { ok: true, dup: true } : err5("already_submitted");
+      if (cur) return sameJson(cur.slots, nums) ? { ok: true, dup: true } : err6("already_submitted");
       c.round.pm[pid] = { slots: nums };
       return OK3;
     }
     const step = Number(payload?.step), slot = Number(payload?.slot);
-    if (!Number.isInteger(step) || !Number.isInteger(slot) || slot < 0 || slot >= t.items.length) return err5("invalid");
+    if (!Number.isInteger(step) || !Number.isInteger(slot) || slot < 0 || slot >= t.items.length) return err6("invalid");
     const pm = c.round.pm[pid] ??= { slots: new Array(t.items.length).fill(-1) };
     const item = t.order[step];
     if (step < c.round.m.step || c.round.stage !== "open") {
       if (step <= c.round.m.step && pm.slots[slot] === item) return { ok: true, dup: true };
-      return err5("closed");
+      return err6("closed");
     }
-    if (step !== c.round.m.step) return err5("wrong_step");
-    if (pm.slots.includes(item)) return pm.slots[slot] === item ? { ok: true, dup: true } : err5("already_submitted");
-    if (pm.slots[slot] !== -1) return err5("slot_taken");
+    if (step !== c.round.m.step) return err6("wrong_step");
+    if (pm.slots.includes(item)) return pm.slots[slot] === item ? { ok: true, dup: true } : err6("already_submitted");
+    if (pm.slots[slot] !== -1) return err6("slot_taken");
     pm.slots[slot] = item;
     return OK3;
   },
@@ -37075,25 +37359,25 @@ var estimate = {
     const pm = c.round.pm[pid] ??= {};
     if (c.round.stage === "open") {
       const v2 = parseNumber(payload?.value);
-      if (v2 === null || Math.abs(v2) > 1e15) return err5("invalid");
-      if (pm.guess !== void 0) return pm.guess === v2 ? { ok: true, dup: true } : err5("already_submitted");
+      if (v2 === null || Math.abs(v2) > 1e15) return err6("invalid");
+      if (pm.guess !== void 0) return pm.guess === v2 ? { ok: true, dup: true } : err6("already_submitted");
       pm.guess = v2;
       return OK3;
     }
     if (c.round.stage === "bet") {
       const amount = Number(payload?.amount);
       const target = String(payload?.target ?? "");
-      if (!Number.isInteger(amount) || amount < 0) return err5("invalid_bet");
+      if (!Number.isInteger(amount) || amount < 0) return err6("invalid_bet");
       if (amount > 0) {
-        if (amount > maxBetOf(balanceOf(c, pid))) return err5("not_enough_points");
-        if (c.round.pm[target]?.guess === void 0) return err5("invalid_target");
+        if (amount > maxBetOf(balanceOf(c, pid))) return err6("not_enough_points");
+        if (c.round.pm[target]?.guess === void 0) return err6("invalid_target");
       }
       const val = { amount, target: amount > 0 ? target : null };
-      if (pm.bet) return sameJson(pm.bet, val) ? { ok: true, dup: true } : err5("already_submitted");
+      if (pm.bet) return sameJson(pm.bet, val) ? { ok: true, dup: true } : err6("already_submitted");
       pm.bet = val;
       return OK3;
     }
-    return err5("closed");
+    return err6("closed");
   },
   answered(c, pid) {
     const pm = c.round.pm[pid];
@@ -37116,7 +37400,7 @@ var estimate = {
       if (!b2 || b2.amount <= 0) continue;
       const have = balanceOf(c, p.id) + (res[p.id]?.points ?? 0) + (res[p.id]?.best ? bonus : 0);
       const won = winners.includes(b2.target);
-      const delta = won ? b2.amount : -Math.min(b2.amount, have);
+      const delta = won ? b2.amount : -Math.min(b2.amount, Math.max(0, have));
       entries.push({ pid: p.id, delta, label: `${won ? "Einsatz gewonnen" : "Einsatz verloren"} (${b2.amount} auf ${nm2(c, b2.target)})` });
       bets.push({ pid: p.id, target: b2.target, amount: b2.amount, won, delta });
     }
@@ -37176,12 +37460,12 @@ var glitch = {
     else c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err5("closed");
+    if (c.round.stage !== "open") return err6("closed");
     const x3 = Number(payload?.x), y2 = Number(payload?.y);
-    if (!Number.isFinite(x3) || !Number.isFinite(y2) || x3 < 0 || x3 > 1e3 || y2 < 0 || y2 > 600) return err5("invalid");
+    if (!Number.isFinite(x3) || !Number.isFinite(y2) || x3 < 0 || x3 > 1e3 || y2 < 0 || y2 > 600) return err6("invalid");
     const val = { x: Math.round(x3), y: Math.round(y2) };
     const cur = c.round.pm[pid];
-    if (cur) return sameJson(cur, val) ? { ok: true, dup: true } : err5("already_submitted");
+    if (cur) return sameJson(cur, val) ? { ok: true, dup: true } : err6("already_submitted");
     c.round.pm[pid] = val;
     return OK3;
   },
@@ -37238,13 +37522,13 @@ var code = {
   },
   submit(c, pid, payload) {
     const t = c.task;
-    if (c.round.stage !== "open") return err5("closed");
+    if (c.round.stage !== "open") return err6("closed");
     const answer = String(payload?.answer ?? "").trim().slice(0, 80);
-    if (!answer) return err5("invalid");
+    if (!answer) return err6("invalid");
     const pm = c.round.pm[pid] ??= { hints: 0, attempts: 0, solved: false, wrong: [] };
     if (pm.solved) return { ok: true, dup: true };
     if (pm.wrong.includes(answer)) return { ok: true, dup: true, info: { correct: false, left: MAX_ATTEMPTS2 - pm.attempts } };
-    if (pm.attempts >= MAX_ATTEMPTS2) return err5("no_attempts_left");
+    if (pm.attempts >= MAX_ATTEMPTS2) return err6("no_attempts_left");
     if (codeMatches(answer, t.answers)) {
       pm.solved = true;
       pm.answer = answer;
@@ -37256,10 +37540,10 @@ var code = {
   },
   hint(c, pid) {
     const t = c.task;
-    if (c.round.stage !== "open") return err5("closed");
+    if (c.round.stage !== "open") return err6("closed");
     const pm = c.round.pm[pid] ??= { hints: 0, attempts: 0, solved: false, wrong: [] };
-    if (pm.solved) return err5("already_solved");
-    if (pm.hints >= Math.min(3, t.hints.length)) return err5("no_more_hints");
+    if (pm.solved) return err6("already_solved");
+    if (pm.hints >= Math.min(3, t.hints.length)) return err6("no_more_hints");
     pm.hints++;
     return { ok: true, info: { hints: pm.hints } };
   },
@@ -37307,11 +37591,11 @@ var unique = {
     else c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err5("closed");
+    if (c.round.stage !== "open") return err6("closed");
     const answer = String(payload?.answer ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
-    if (!answer) return err5("invalid");
+    if (!answer) return err6("invalid");
     const cur = c.round.pm[pid];
-    if (cur) return cur.answer === answer ? { ok: true, dup: true } : err5("already_submitted");
+    if (cur) return cur.answer === answer ? { ok: true, dup: true } : err6("already_submitted");
     c.round.pm[pid] = { answer };
     return OK3;
   },
@@ -37358,12 +37642,12 @@ var match = {
     c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err5("closed");
+    if (c.round.stage !== "open") return err6("closed");
     const pairs = payload?.pairs;
-    if (!validMatching(pairs)) return err5("invalid");
+    if (!validMatching(pairs)) return err6("invalid");
     const fin = payload?.final === true;
     const pm = c.round.pm[pid] ??= { pairs: blankPairs(), final: false };
-    if (pm.final) return fin && sameJson(pm.pairs, pairs) ? { ok: true, dup: true } : err5("already_submitted");
+    if (pm.final) return fin && sameJson(pm.pairs, pairs) ? { ok: true, dup: true } : err6("already_submitted");
     if (!fin && sameJson(pm.pairs, pairs)) return { ok: true, dup: true };
     pm.pairs = pairs.slice();
     if (fin) pm.final = true;
@@ -37382,17 +37666,17 @@ var match = {
     });
     return {
       entries: rows.filter((r2) => r2.submitted).map((r2) => ({ pid: r2.pid, delta: r2.points, label: `${r2.correct} von ${MATCH_PAIRS} Paaren richtig` })),
-      reveal: { pairs: t.pairs, order: t.order, right: t.order.map((i2) => t.pairs[i2].right), explain: t.explain, rows, pointsPerPair: MATCH_PAIR_POINTS }
+      reveal: { media: t.pairs.some((p) => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : void 0, pairs: t.pairs.map((p) => ({ left: p.left, right: p.right, ...p.leftImg ? { li: true } : {}, ...p.rightImg ? { ri: true } : {} })), order: t.order, right: t.order.map((i2) => t.pairs[i2].right), explain: t.explain, rows, pointsPerPair: MATCH_PAIR_POINTS }
     };
   },
   view(c, a) {
     const t = c.task;
-    const base = { prompt: t.prompt, left: t.pairs.map((p) => p.left), right: t.order.map((i2) => t.pairs[i2].right), n: MATCH_PAIRS, pointsPerPair: MATCH_PAIR_POINTS };
+    const base = { prompt: t.prompt, media: t.pairs.some((p) => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : void 0, leftImg: t.pairs.map((p) => !!p.leftImg), rightImg: t.order.map((i2) => !!t.pairs[i2].rightImg), left: t.pairs.map((p) => p.left), right: t.order.map((i2) => t.pairs[i2].right), n: MATCH_PAIRS, pointsPerPair: MATCH_PAIR_POINTS };
     if (a.role === "player" && a.pid) {
       const pm = c.round.pm[a.pid];
       base.mine = { pairs: pm?.pairs ?? blankPairs(), final: !!pm?.final };
     }
-    if (a.role === "host") base.solution = t.pairs.map((p) => `${p.left} = ${p.right}`);
+    if (a.role === "host") base.solution = t.pairs.map((p) => `${p.left || "Bild"} = ${p.right || "Bild"}`);
     return base;
   }
 };
@@ -37451,13 +37735,13 @@ var link = {
     c.setStage(needs ? "review" : "locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err5("closed");
+    if (c.round.stage !== "open") return err6("closed");
     const lvl = linkLevel(c);
-    if (lvl === null) return err5("closed");
+    if (lvl === null) return err6("closed");
     const answer = String(payload?.answer ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
-    if (!normText(answer)) return err5("invalid");
+    if (!normText(answer)) return err6("invalid");
     const cur = c.round.pm[pid];
-    if (cur) return cur.answer === answer ? { ok: true, dup: true } : err5("already_submitted");
+    if (cur) return cur.answer === answer ? { ok: true, dup: true } : err6("already_submitted");
     c.round.pm[pid] = { answer, level: lvl, at: c.now };
     return OK3;
   },
@@ -37497,7 +37781,8 @@ var link = {
   }
 };
 var HOST_CANDIDATE = "host:candidate";
-var validTarget = (c, tg) => c.players.some((x3) => x3.id === tg) || tg === HOST_CANDIDATE && !!c.task.candidate;
+var candOf = (c) => c.task.candidate || c.rules?.hostName || void 0;
+var validTarget = (c, tg) => c.players.some((x3) => x3.id === tg) || tg === HOST_CANDIDATE && !!candOf(c);
 var voteVotes = (c) => {
   const counts = {};
   for (const p of c.players) {
@@ -37515,11 +37800,11 @@ var vote = {
     c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err5("closed");
+    if (c.round.stage !== "open") return err6("closed");
     const target = String(payload?.target ?? "");
-    if (!validTarget(c, target)) return err5("invalid_target");
+    if (!validTarget(c, target)) return err6("invalid_target");
     const cur = c.round.pm[pid];
-    if (cur) return cur.target === target ? { ok: true, dup: true } : err5("already_submitted");
+    if (cur) return cur.target === target ? { ok: true, dup: true } : err6("already_submitted");
     c.round.pm[pid] = { target };
     return OK3;
   },
@@ -37537,9 +37822,9 @@ var vote = {
       const ok = !!tg && winners.includes(tg);
       return { pid: p.id, target: tg, correct: ok, points: ok ? t.points : 0 };
     });
-    const cand = t.candidate ? [{ pid: HOST_CANDIDATE, name: t.candidate, host: true }] : [];
+    const cn = candOf(c), cand = cn ? [{ pid: HOST_CANDIDATE, name: cn, host: true }] : [];
     return {
-      entries: rows.filter((r2) => r2.target).map((r2) => ({ pid: r2.pid, delta: r2.points, label: r2.correct ? `Konsens: ${r2.target === HOST_CANDIDATE ? t.candidate : nm2(c, r2.target)}` : "kein Konsens" })),
+      entries: rows.filter((r2) => r2.target).map((r2) => ({ pid: r2.pid, delta: r2.points, label: r2.correct ? `Konsens: ${r2.target === HOST_CANDIDATE ? cn : nm2(c, r2.target)}` : "kein Konsens" })),
       reveal: {
         prompt: t.prompt,
         explain: t.explain,
@@ -37547,7 +37832,7 @@ var vote = {
         winners,
         max: max2,
         noConsensus: winners.length === 0,
-        candidate: t.candidate ?? null,
+        candidate: cn ?? null,
         counts: [...c.players.map((p) => ({ pid: p.id, votes: (counts[p.id] ?? []).length, voters: counts[p.id] ?? [] })), ...cand.map((x3) => ({ pid: x3.pid, name: x3.name, host: true, votes: (counts[x3.pid] ?? []).length, voters: counts[x3.pid] ?? [] }))].sort((a, b2) => b2.votes - a.votes),
         rows
       }
@@ -37555,12 +37840,103 @@ var vote = {
   },
   view(c, a) {
     const t = c.task;
-    const base = { prompt: t.prompt, points: t.points, answeredCount: c.players.filter((p) => !!c.round.pm[p.id]?.target).length, playerCount: c.players.length, candidate: t.candidate ? { id: HOST_CANDIDATE, name: t.candidate } : null };
+    const base = { prompt: t.prompt, points: t.points, answeredCount: c.players.filter((p) => !!c.round.pm[p.id]?.target).length, playerCount: c.players.length, candidate: candOf(c) ? { id: HOST_CANDIDATE, name: candOf(c) } : null };
     if (a.role === "player" && a.pid) base.mine = c.round.pm[a.pid]?.target ?? null;
     return base;
   }
 };
-var MODES2 = { geo, rank, estimate, glitch, codebreak: code, unique, match, link: buzzable(link), vote, ...NEW_MODES, twist: buzzable(NEW_MODES.twist), ...NEW_MODES2, pixel: buzzable(NEW_MODES2.pixel), sound: buzzable(NEW_MODES2.sound), hilo };
+var MODES2 = { geo, rank, estimate, glitch, codebreak: code, unique, match, link: buzzable(link), vote, ...NEW_MODES, twist: buzzable(NEW_MODES.twist), ...NEW_MODES2, pixel: buzzable(NEW_MODES2.pixel), sound: buzzable(NEW_MODES2.sound), hilo, lineup };
+
+// server/bots.ts
+var BOT_NAMES = ["Anna (Test)", "Ben (Test)", "Cem (Test)", "Dana (Test)", "Emil (Test)", "Fine (Test)", "Gino (Test)", "Hanna (Test)"];
+var any = (a) => a[Math.floor(Math.random() * a.length)];
+var near = (v2, f) => Math.round((v2 + (Math.random() - 0.5) * 2 * f * Math.max(1, Math.abs(v2))) * 100) / 100;
+function botAction(v2, t, pid) {
+  if (v2.room.phase === "wall") return v2.isPicker ? ((o) => o.length ? { k: "pick", tileId: any(o).id } : null)(v2.wall.tiles.filter((x3) => x3.status === "open" && !x3.blocked)) : null;
+  const r2 = v2.round;
+  if (!r2 || !t || v2.room.showPaused || r2.pausedLeft !== null && !r2.buzzer?.active) return null;
+  const d2 = r2.data ?? {}, good = Math.random() < 0.6, say = (payload) => ({ k: "submit", payload });
+  if (r2.buzzer?.on) return r2.buzzer.state === "ready" && r2.buzzer.open ? say({ buzz: true, at: v2.now, u: 5, gen: r2.buzzer.gen }) : null;
+  if (!["open", "bet"].includes(r2.stage)) return null;
+  switch (t.mode) {
+    case "geo":
+      return say({ lat: Math.max(-80, Math.min(80, t.answer.lat + (Math.random() - 0.5) * (good ? 4 : 40))), lon: Math.max(-175, Math.min(175, t.answer.lon + (Math.random() - 0.5) * (good ? 4 : 60))) });
+    case "rank": {
+      if (d2.variant === "sort") return say({ order: good ? [0, 1, 2, 3, 4] : d2.pool.map((x3) => x3.idx) });
+      const free = [0, 1, 2, 3, 4].filter((s) => !d2.mine?.[s]);
+      return say({ step: d2.step, slot: any(free) });
+    }
+    case "estimate":
+      return r2.stage === "open" ? say({ value: Math.max(0, near(t.answer, good ? 0.15 : 0.8)) }) : ((g) => d2.maxBet > 0 && g.length ? say({ amount: Math.floor(d2.maxBet / 2), target: any(g) }) : say({ amount: 0, target: null }))((d2.guesses ?? []).map((x3) => x3.pid));
+    case "glitch":
+      return say({ x: Math.round(100 + Math.random() * 800), y: Math.round(60 + Math.random() * 480) });
+    case "unique":
+      return say({ answer: good ? any(t.valid).name : "Phantasiewort" });
+    case "match": {
+      const p = [0, 1, 2, 3, 4, 5].map((i2) => t.order.indexOf(i2));
+      if (!good) [p[0], p[1]] = [p[1], p[0]];
+      return say({ pairs: p, final: true });
+    }
+    case "link":
+    case "twist":
+    case "pixel":
+    case "sound":
+      return say({ answer: good ? t.answer : "Keine Ahnung" });
+    case "vote":
+      return say({ target: any(v2.players).id });
+    case "corridor":
+      return say({ low: Math.round(t.answer * (good ? 0.8 : 1.3)), high: Math.round(t.answer * 1.6) });
+    case "duel":
+      return r2.stage === "open" ? d2.duelists.includes(pid) ? null : say({ winner: any(d2.duelists) }) : d2.duelists.includes(pid) ? say({ answer: good ? t.questions[d2.q]?.correct ?? 0 : any([0, 1, 2, 3]) }) : null;
+    case "arena":
+      return r2.stage === "open" ? say({ answer: good ? t.questions[d2.q]?.correct ?? 0 : any([0, 1, 2, 3]) }) : null;
+    case "timeline": {
+      const c = t.anchors.filter((a) => a.year < t.answerYear).length;
+      return say({ slot: good ? c : any([0, 1, 2, 3, 4]) });
+    }
+    case "panic":
+      return d2.defuser === pid ? say({ code: good ? t.code : String(100 + Math.floor(Math.random() * 900)) }) : null;
+    case "impostor":
+      return r2.stage === "open" ? say({ clue: any(["Praktisch", "Kennt jeder", "Eher klein", "Oft benutzt", "Laut", "Alt"]) }) : say({ vote: any(v2.players.filter((p) => p.id !== pid)).id });
+    case "bluff":
+      return r2.stage === "open" ? say({ lie: any(["Eine Zitrone", "Der B\xFCrgermeister", "Zw\xF6lf Ziegen", "Ein Regenschirm", "Kalter Kaffee", "Die Schwiegermutter"]) + (Math.random() < 0.5 ? " aus Bayern" : "") }) : ((o) => o.length ? say({ option: any(o).id }) : null)((d2.options ?? []).filter((o) => !o.own && !o.mine));
+    case "hilo": {
+      if (r2.stage !== "open") return null;
+      const val = t.items[d2.k]?.value;
+      if (t.variant === "compare") return say({ guess: val >= t.items[d2.k - 1].value === good ? "hi" : "lo", k: d2.k });
+      return d2.turn === pid ? say({ slot: good ? validSlots(d2.line.map((x3) => x3.value), val)[0] : any([0, d2.line.length]), k: d2.k }) : null;
+    }
+    case "lineup": {
+      if (r2.stage !== "open" || d2.turn !== pid || d2.slot !== null) return null;
+      if (d2.pick === null) return say({ card: any(d2.pool).i, k: d2.k });
+      const free = t.items.map((_2, i2) => i2).filter((i2) => !d2.at?.[i2]), ok = d2.place === "exact" ? rankPlaces(t, d2.pick).filter((i2) => free.includes(i2)) : validSlots(d2.line.map((x3) => x3.value), t.items[d2.pick].value);
+      return say({ card: d2.pick, slot: good ? any(ok) : d2.place === "exact" ? any(free) : any([0, d2.line.length]), k: d2.k });
+    }
+    default:
+      return null;
+  }
+}
+var due = /* @__PURE__ */ new WeakMap();
+function botTick(eng, room, now) {
+  if (!room.test || room.showPaused || room.phase !== "round" && room.phase !== "wall") return false;
+  const m = due.get(room) ?? /* @__PURE__ */ new Map();
+  due.set(room, m);
+  let changed = false;
+  for (const p of eng.active(room)) {
+    if (!p.bot) continue;
+    const r2 = room.round, z2 = r2?.m ?? {}, key = [room.phase, room.planIdx, r2?.taskIndex, r2?.attempt, r2?.stage, z2.bz?.gen, z2.bz?.active, z2.k, z2.pick, z2.q, z2.step, z2.attempts].join("|"), w2 = m.get(p.id);
+    if (!w2 || w2.key !== key) {
+      m.set(p.id, { key, at: now + 1500 + Math.random() * 4500 });
+      continue;
+    }
+    if (now < w2.at) continue;
+    w2.at = now + 5e3;
+    if (room.phase === "round" && !z2.bz && eng.curTask(room)?.mode !== "panic" && eng.hasAnswered(room, p.id, now)) continue;
+    const a = botAction(eng.buildView(room, { role: "player", pid: p.id }, now), eng.curTask(room), p.id);
+    if (a && eng.act(room, { role: "player", pid: p.id }, "", a, now).ok) changed = true;
+  }
+  return changed;
+}
 
 // server/engine.ts
 var ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -37592,7 +37968,8 @@ var UNDO_LABEL = {
   "h.end": "Show beendet",
   "h.startShow": "Show gestartet",
   "h.scoreboard": "Zwischenstand gezeigt",
-  "h.skipPractice": "Proberunde \xFCbersprungen"
+  "h.skipPractice": "Proberunde \xFCbersprungen",
+  "h.turn": "Zug ge\xE4ndert"
 };
 var UNDO_MAX = 25;
 var SNAP_SKIP = /* @__PURE__ */ new Set(["players", "processed", "processedOrder", "log", "seq", "code", "hostKeyHash", "hostPin", "hostPinHash", "sound", "music", "reduced", "teams", "auto", "soundTest", "nextPlayerNo", "showPaused", "frozen"]);
@@ -37602,6 +37979,8 @@ var Engine = class _Engine {
   }
   src;
   undo = /* @__PURE__ */ new WeakMap();
+  /** Wird nach jeder Auflösung gerufen (nicht bei Testshows): Grundlage der Fragenhistorie. */
+  onPlayed;
   /** Fester Inhaltsstand des Raums (Paketversion) – ändert sich nach Raumerstellung nie. */
   bk(room) {
     return typeof this.src === "function" ? this.src(room.bookId ?? "legacy") : this.src;
@@ -37650,7 +38029,10 @@ var Engine = class _Engine {
       log: [],
       processed: {},
       processedOrder: [],
-      seed: hashSeed(code2 + now)
+      seed: hashSeed(code2 + now),
+      neg: true,
+      ...opts.group ? { group: opts.group } : {},
+      ...opts.bots ? { test: true } : {}
     };
     if (flow === "show") {
       const format = opts.format ?? "fixed";
@@ -37671,6 +38053,10 @@ var Engine = class _Engine {
     if (opts.auto) room.auto = { on: true };
     if (opts.noPractice) room.noPractice = true;
     if (opts.teams) this.setTeams(room, opts.teams);
+    for (let i2 = 0; i2 < Math.min(MAX_PLAYERS, opts.bots ?? 0); i2++) {
+      const r2 = this.join(room, BOT_NAMES[i2], { face: i2 * 3 % 8, skin: i2 % 6, hair: (i2 * 2 + 1) % 9, hairColor: i2 * 3 % 8, hat: i2 % 3 ? 0 : (i2 + 1) % 6, shirt: i2 % 5, shirtColor: i2 * 3 % 10, acc: 0, bg: i2 }, now);
+      if (r2.ok) r2.player.bot = true;
+    }
     this.log(room, now, `Raum ${code2} erstellt`);
     return { room, hostKey };
   }
@@ -37890,7 +38276,7 @@ var Engine = class _Engine {
   recompute(room) {
     const bal = {};
     for (const e of room.scoreLog) {
-      e.applied = applyClamped(bal[e.pid] ?? 0, e.requested);
+      e.applied = room.neg ? e.requested : applyClamped(bal[e.pid] ?? 0, e.requested);
       bal[e.pid] = (bal[e.pid] ?? 0) + e.applied;
     }
     for (const p of room.players) p.score = bal[p.id] ?? 0;
@@ -37904,8 +38290,12 @@ var Engine = class _Engine {
   // ---------------------------------------------------------------- Tick (Timer)
   /** Serverseitige Fristen. Gibt true zurück, wenn sich etwas geändert hat. */
   tick(room, now) {
-    const a = this.stageTick(room, now), b2 = this.autoTick(room, now);
-    return a || b2;
+    const a = this.stageTick(room, now), b2 = this.autoTick(room, now), c = room.test ? botTick(this, room, now) : false;
+    return a || b2 || c;
+  }
+  hasAnswered(room, pid, now) {
+    const c = this.ctx(room, now);
+    return !!c && MODES2[c.task.mode].answered(c, pid);
   }
   /** Automatik: Wartezeit bis zum nächsten Schritt; null = hier entscheidet immer der Showmaster. */
   autoDelay(room) {
@@ -38275,7 +38665,9 @@ var Engine = class _Engine {
       for (const e of res.entries) this.addEntry(room, key, e.pid, e.delta, e.label, now);
       this.recompute(room);
     }
+    if (c.task.image && c.task.mode !== "link") r2.result.reveal.solimg = mediaToken(room, r2);
     c.setStage("reveal", null);
+    if (!room.test) this.onPlayed?.(room, this.curTile(room), r2.taskIndex, now);
     this.log(room, now, `Aufl\xF6sung: ${this.curTile(room).title} \xB7 Aufgabe ${r2.taskIndex + 1}`);
     return { ok: true };
   }
@@ -38474,6 +38866,8 @@ var Engine = class _Engine {
         this.afterSubmit(room, c);
         return ok;
       }
+      case "h.turn":
+        return ["skip", "ok", "no"].includes(a.op) && lineupHost(c, a.op) ? ok : bad("wrong_phase");
       case "h.reveal":
         return this.doReveal(room, c, now);
       case "h.judge": {
@@ -38487,7 +38881,7 @@ var Engine = class _Engine {
         if (r2.stage !== "intro" || !BUZZER_MODES2.includes(c.task.mode)) return bad("wrong_phase");
         const o = normalizeBuzzer(a.opts);
         if (!o) return bad("invalid");
-        r2.m = { ...r2.m ?? {}, buzzerSet: o };
+        r2.m = { ...r2.m ?? {}, buzzerSet: o, buzzerNow: true };
         return ok;
       }
       case "h.mark": {
@@ -38540,9 +38934,9 @@ var Engine = class _Engine {
       case "h.restartTask": {
         this.dropEntries(room, this.scoreKey(room));
         this.recompute(room);
-        const keep = r2.m?.buzzerSet;
+        const keep = r2.m?.buzzerSet, fix = r2.m?.buzzerNow;
         room.round = this.freshRound(r2.tileId, r2.taskIndex, now, r2.attempt + 1);
-        if (keep) room.round.m = { buzzerSet: keep };
+        if (keep) room.round.m = { buzzerSet: keep, ...fix ? { buzzerNow: true } : {} };
         this.log(room, now, `Aufgabe ${r2.taskIndex + 1} wurde neu gestartet`);
         return ok;
       }
@@ -38582,9 +38976,9 @@ var Engine = class _Engine {
   // ---------------------------------------------------------------- Sichten
   buildView(room, aud, now) {
     const active = this.active(room);
-    const sorted = this.sortedPlayers(room);
+    const sorted2 = this.sortedPlayers(room);
     const rankOf = /* @__PURE__ */ new Map();
-    sorted.forEach((s, i2) => rankOf.set(s.p.id, i2 > 0 && s.score === sorted[i2 - 1].score ? rankOf.get(sorted[i2 - 1].p.id) : i2 + 1));
+    sorted2.forEach((s, i2) => rankOf.set(s.p.id, i2 > 0 && s.score === sorted2[i2 - 1].score ? rankOf.get(sorted2[i2 - 1].p.id) : i2 + 1));
     const ceremonyHide = room.phase === "ceremony" && room.ceremonyStep < this.ceremonySteps(room) - 1;
     const hide = (room.hideScores || ceremonyHide) && aud.role !== "host";
     const c = this.ctx(room, now);
@@ -38599,7 +38993,8 @@ var Engine = class _Engine {
       ...p.teamId && room.teams ? { teamId: p.teamId } : {},
       score: hide ? null : p.score,
       rank: hide ? null : rankOf.get(p.id) ?? null,
-      connected: this.liveSet.has(room.code + ":" + p.id),
+      connected: !!p.bot || this.liveSet.has(room.code + ":" + p.id),
+      ...p.bot ? { bot: true } : {},
       answered: answeredFor(p.id),
       seatReleased: p.released,
       joinedOrder: p.joinedOrder
@@ -38627,7 +39022,8 @@ var Engine = class _Engine {
         ...room.flow === "show" ? { agenda: this.agenda(room, aud) } : {},
         format: room.format ?? "fixed",
         auto: { on: !!room.auto?.on, at: room.auto?.on ? room.auto.at ?? null : null },
-        ...room.teams ? { teams: this.teamViews(room, hide) } : {}
+        ...room.teams ? { teams: this.teamViews(room, hide) } : {},
+        ...room.test ? { test: true } : {}
       },
       players,
       wall: null,
@@ -38662,10 +39058,10 @@ var Engine = class _Engine {
       view.scoreboard = {
         title: room.scoreboard.title,
         reason: room.scoreboard.reason,
-        standings: sorted.map((s) => ({ id: s.p.id, score: s.score, prev: room.scoreboard.prev[s.p.id] ?? 0 })),
+        standings: sorted2.map((s) => ({ id: s.p.id, score: s.score, prev: room.scoreboard.prev[s.p.id] ?? 0 })),
         ...room.teams ? { teams: (() => {
           const pv = new Map(this.teamStand(room, (id) => room.scoreboard.prev[id] ?? 0).map((t) => [t.id, t.score]));
-          return this.teamStand(room, (id) => sorted.find((s) => s.p.id === id).score).map((t) => ({ ...t, prev: pv.get(t.id) ?? 0 }));
+          return this.teamStand(room, (id) => sorted2.find((s) => s.p.id === id).score).map((t) => ({ ...t, prev: pv.get(t.id) ?? 0 }));
         })() } : {}
       };
     }
@@ -38699,11 +39095,15 @@ var Engine = class _Engine {
         tilesLeft: Object.entries(room.tileStatus).filter(([, s]) => s === "open").map(([id]) => id),
         planNext: this.planNextLabel(room),
         undo: this.undo.get(room)?.at(-1)?.label ?? null,
-        ...room.pickRule ? { pickRule: room.pickRule } : {}
+        ...room.pickRule ? { pickRule: room.pickRule } : {},
+        tvs: this.tvCount.get(room.code) ?? 0,
+        ...room.group ? { group: room.group.name } : {}
       };
     }
     return view;
   }
+  /** Zahl verbundener Fernseher je Raum – von der Verbindungsschicht gepflegt */
+  tvCount = /* @__PURE__ */ new Map();
   liveSet = /* @__PURE__ */ new Set();
   // "ROOM:pid" – von der Verbindungsschicht gepflegt
   /** Programm der festen Show (für TV und Showmaster). */
@@ -38785,15 +39185,15 @@ var Engine = class _Engine {
       }
     }
   }
-  /** Name des Finales: KICKBASE-KONSENS (Gruppenabstimmung) oder FINAL LOCK – nie beides. */
+  /** Name des Finales: bei der Gruppenabstimmung der Rundentitel (z. B. „Grafrather-Konsens“), sonst FINAL LOCK. */
   finalName(room) {
     const f = this.bk(room).tiles.find((t) => t.kind === "final");
-    return f?.tasks.some((t) => t.mode === "vote") ? "KICKBASE-KONSENS" : "FINAL LOCK";
+    return f?.tasks.some((t) => t.mode === "vote") ? f.title || "Konsens" : "FINAL LOCK";
   }
-  /** Einheitliche Bezeichnung der Zwischenstände (Paketregel boardTitle; bei „Zwischenstand nach jeder Runde“ standardmäßig Marktwert-Update). */
+  /** Einheitliche Bezeichnung der Zwischenstände (Paketregel boardTitle, sonst „Zwischenstand“). */
   boardName(room) {
     const r2 = this.bk(room).rules;
-    return r2?.boardTitle || (r2?.boardEveryRound ? "Marktwert-Update" : "Zwischenstand");
+    return r2?.boardTitle || "Zwischenstand";
   }
   planNextLabel(room) {
     const nxt = room.plan[room.planIdx + 1];
@@ -38850,14 +39250,17 @@ var Engine = class _Engine {
     const t = c.task;
     const done = c.round.stage === "reveal" || c.round.stage === "locked";
     let uri;
-    if (t.mode === "pixel") {
+    if (name === "solution") uri = c.round.stage === "reveal" ? t.image : void 0;
+    else if (t.mode === "match") {
+      const m = /^([LR])([0-5])$/.exec(name), i2 = m ? Number(m[2]) : -1;
+      if (m && c.round.stage !== "intro") uri = m[1] === "L" ? t.pairs[i2]?.leftImg : t.pairs[t.order[i2]]?.rightImg;
+    } else if (t.mode === "lineup") uri = lineupImage(t, name);
+    else if (t.mode === "pixel") {
       const m = /^l([0-4])$/.exec(name);
       if (m && (done || Number(m[1]) <= (c.round.m?.level ?? 0))) uri = t.levels[Number(m[1])];
     } else if (t.mode === "sound") {
       if (name === "a1" && c.round.stage !== "intro") uri = t.audio;
       else if (name === "a2" && c.round.stage !== "intro" && ((c.round.m?.phase ?? 0) >= 1 || done)) uri = t.audio2 ?? t.audio;
-    } else if (t.mode === "link") {
-      if (name === "solution" && c.round.stage === "reveal") uri = t.image;
     } else if (t.mode === "hilo") uri = hiloImage(t, c.round.m, done, name);
     const mm = uri ? /^data:([a-z0-9.+\/-]+);base64,(.+)$/i.exec(uri) : null;
     return mm ? { mime: mm[1], data: Buffer.from(mm[2], "base64") } : null;
@@ -38878,7 +39281,7 @@ var FORMULAS = {
   codebreak: "Ohne Hinweis 100 %, mit 1/2/3 Hinweisen 75/50/25 %. Falsch = 0. Geschwindigkeit z\xE4hlt nicht.",
   match: "50 Punkte je richtig verbundenem Paar, h\xF6chstens 300. Keine Minuspunkte, kein Zeitbonus \u2013 nur die Richtigkeit z\xE4hlt. Die Zuordnung z\xE4hlt, wie sie bei Ablauf der Zeit (oder bei der endg\xFCltigen Abgabe) steht.",
   link: "Eine endg\xFCltige Antwort. Richtig nach Hinweis 1/2/3/4 = 300/225/150/75 Punkte, falsch oder keine Antwort = 0. Die Hinweisstufe bestimmt der Server beim Eingang der Antwort.",
-  vote: "KICKBASE-KONSENS: Jeder w\xE4hlt geheim einen Mitspieler. Die Wahl(en) mit den meisten Stimmen erhalten Punkte \u2013 bei Gleichstand alle h\xE4ufigsten Wahlen. Man darf auch sich selbst w\xE4hlen.",
+  vote: "KONSENS: Jeder w\xE4hlt geheim einen Mitspieler. Die Wahl(en) mit den meisten Stimmen erhalten Punkte \u2013 bei Gleichstand alle h\xE4ufigsten Wahlen. Man darf auch sich selbst w\xE4hlen.",
   pixel: "Erkannt auf Stufe 1/2/3/4/5 = 300/240/180/120/60 Punkte, falsch = 0. Ein Versuch; die Stufe bestimmt der Server beim Eingang der Antwort.",
   duel: "Duellsieger 250, Verlierer 0, Unentschieden je 75. Richtige Siegerprognose der Zuschauer 100 (bei Unentschieden kein Verlust). Nur das Wissen z\xE4hlt, nicht die Schnelligkeit.",
   arena: "Je \xFCberlebter Frage 50 Punkte, alle drei \xFCberlebt: zus\xE4tzlich 150 (max. 300). Wer falsch oder gar nicht antwortet, scheidet aus. Keine Minuspunkte.",
@@ -38888,6 +39291,7 @@ var FORMULAS = {
   impostor: "Hochstapler nicht enttarnt 300; enttarnt, aber Wort erraten 150; jeder, der den Hochstapler richtig verd\xE4chtigt, 100.",
   bluff: "Richtige Antwort erkannt = Punkte (z. B. 200); f\xFCr jeden Mitspieler, der auf deine erfundene Antwort hereinf\xE4llt, gibt es T\xE4uschungspunkte (z. B. 100). Gleiche L\xFCgen werden zusammengefasst. Die eigene L\xFCge ist nicht w\xE4hlbar. Keine Minuspunkte.",
   hilo: "Je richtiger Karte die eingestellten Punkte (Standard 100). Vergleich: alle tippen gleichzeitig, bei gleichem Wert sind beide Tipps richtig. Einordnen: reihum, zwei Fehler und man ist raus; bei gleichem Wert gilt jede angrenzende Stelle.",
+  lineup: "Je richtig gelegter Karte die eingestellten Punkte (Standard 100). Falsch oder Zeit um kostet ein Leben, keine Punkte. Wer am Ende noch Leben und mindestens eine richtige Karte hat, bekommt den Bonus (Standard 100).",
   corridor: "Nur Treffer z\xE4hlen (L\xF6sung liegt im Korridor): Punkte = Maximalpunkte \xD7 (1 \u2212 Breite \xF7 (2 \xD7 |L\xF6sung|)), mindestens 10 %. Schmal = viel, sehr breit = wenig, daneben = 0. Keine Minuspunkte.",
   twist: "Richtiges Original = Punkte; Schnelligkeit z\xE4hlt: sofort 100 %, kurz vor Ablauf 50 %. Falsch = 0, ein Versuch. Tippfehler werden bei l\xE4ngeren Begriffen toleriert.",
   unique: "Nur eine g\xFCltige, einmalige Antwort bringt Punkte. Mehrfach genannte g\xFCltige Antworten und ung\xFCltige Antworten = 0. Bei \u201Evollst\xE4ndiger Antwortliste\u201C wird Unbekanntes automatisch ung\xFCltig, sonst pr\xFCft der Showmaster."
@@ -39078,8 +39482,8 @@ function buildPreview(rawTask, scenes, meta = {}, NAMES = SAMPLE_NAMES) {
     case "arena": {
       snap("Herausforderung 1");
       for (let q2 = 0; q2 < 3; q2++) {
-        const alive = eng.buildView(room, { role: "host" }, now).round?.data.alive ?? [];
-        alive.forEach((id, k2) => P3(ids2.indexOf(id), { k: "submit", payload: { answer: k2 === 0 && q2 === 2 ? (t.questions[q2].correct + 1) % 4 : t.questions[q2].correct } }));
+        const alive2 = eng.buildView(room, { role: "host" }, now).round?.data.alive ?? [];
+        alive2.forEach((id, k2) => P3(ids2.indexOf(id), { k: "submit", payload: { answer: k2 === 0 && q2 === 2 ? (t.questions[q2].correct + 1) % 4 : t.questions[q2].correct } }));
         if (q2 === 0) snap("Auswertung Frage 1");
         if (room.round.stage === "bet") H3({ k: "h.lock" });
       }
@@ -39171,6 +39575,22 @@ function buildPreview(rawTask, scenes, meta = {}, NAMES = SAMPLE_NAMES) {
         if (i2 === 0) snap("Aufgedeckt");
         if (i2 === 1) snap("N\xE4chste Karte");
         H3({ k: "h.lock" });
+      }
+      break;
+    }
+    case "lineup": {
+      snap("Karte aussuchen");
+      for (let i2 = 0; i2 < t.items.length * 2 && room.round.stage === "open"; i2++) {
+        const v2 = eng.buildView(room, { role: "host" }, now).round.data, w2 = ids2.indexOf(v2.turn), card = v2.pool[0].i;
+        P3(w2, { k: "submit", payload: { card } });
+        if (i2 === 0) snap("Karte gew\xE4hlt");
+        const good = v2.place === "exact" ? rankPlaces(t, card).find((p) => !v2.at[p]) : validSlots(v2.line.map((x3) => x3.value), t.items[card].value)[0], max2 = v2.place === "exact" ? -1 : v2.line.length;
+        const bad = v2.place === "exact" ? t.items.map((_2, x3) => x3).find((x3) => !v2.at[x3] && !rankPlaces(t, card).includes(x3)) ?? good : good === 0 ? max2 : 0;
+        P3(w2, { k: "submit", payload: { card, slot: i2 === 2 ? bad : good } });
+        if (i2 === 0) snap("Richtig gelegt");
+        if (i2 === 2) snap("Daneben");
+        H3({ k: "h.lock" });
+        if (i2 === 3) snap("Die Reihe w\xE4chst");
       }
       break;
     }
@@ -39327,7 +39747,7 @@ async function handleAdmin(app, req, res, parts, url, readBody) {
           if (b2) return json(200, C2.getQuestion(b2));
           return json(200, C2.listQuestions({ q: q2.get("q") ?? void 0, mode: q2.get("mode") ?? void 0, topic: q2.get("topic") ?? void 0, archived: q2.has("archived") ? q2.get("archived") === "1" : void 0 }));
         }
-        const body = await readBody(4 * 1024 * 1024);
+        const body = await readBody(24 * 1024 * 1024);
         if (method === "POST" && !b2) return json(201, C2.createQuestion(body));
         if (method === "POST" && c === "duplicate") return json(201, C2.duplicateQuestion(b2));
         if (method === "PUT" && b2) return json(200, q2.get("sync") === "1" ? C2.withSync(C2.packsWithQuestion(b2), () => C2.updateQuestion(b2, body)) : C2.updateQuestion(b2, body));
@@ -39358,7 +39778,7 @@ async function handleAdmin(app, req, res, parts, url, readBody) {
         }
         const body = await readBody(256 * 1024);
         if (method === "POST" && !b2) return json(201, C2.createPack(body));
-        if (method === "POST" && c === "duplicate") return json(201, C2.duplicatePack(b2));
+        if (method === "POST" && c === "duplicate") return json(201, C2.duplicatePack(b2, { name: body.name, template: body.template === true, ...typeof body.group === "string" ? { group: body.group } : {} }));
         if (method === "POST" && c === "publish") return json(200, C2.publish(b2, body.note ?? ""));
         if (method === "POST" && c === "sync") return json(200, C2.sync(b2));
         if (method === "POST" && c === "status") return json(200, C2.setPackStatus(b2, body.status === "archived" ? "archived" : body.status === "draft" ? "draft" : "published"));
@@ -39370,9 +39790,20 @@ async function handleAdmin(app, req, res, parts, url, readBody) {
         }
         break;
       }
+      case "groups": {
+        if (method === "GET") return json(200, C2.listGroups());
+        const body = await readBody(16 * 1024);
+        if (method === "POST" && !b2) return json(201, C2.saveGroup(null, body));
+        if (method === "PUT" && b2) return json(200, C2.saveGroup(b2, body));
+        if (method === "DELETE" && b2) {
+          C2.deleteGroup(b2);
+          return json(200, { ok: true });
+        }
+        break;
+      }
       case "preview": {
         if (method !== "POST") break;
-        const body = await readBody(4 * 1024 * 1024);
+        const body = await readBody(24 * 1024 * 1024);
         return json(200, buildPreview(body.task, C2.sceneMap(), body.meta ?? {}));
       }
       case "standard": {
@@ -39549,6 +39980,8 @@ var Store = class {
       CREATE TABLE IF NOT EXISTS categories (id TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS packs (id TEXT PRIMARY KEY, data TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', current_version INTEGER, created INTEGER NOT NULL, updated INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS pack_versions (id TEXT PRIMARY KEY, pack_id TEXT NOT NULL, version INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', book TEXT NOT NULL, created INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, members TEXT NOT NULL DEFAULT '[]', created INTEGER NOT NULL, updated INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS plays (id TEXT PRIMARY KEY, question TEXT, sig TEXT NOT NULL, mode TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', group_id TEXT, group_name TEXT, players TEXT NOT NULL DEFAULT '[]', pack TEXT NOT NULL DEFAULT '', practice INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL);
     `);
     this.upsert = this.db.prepare("INSERT INTO rooms (code, json, seq, updated) VALUES (?, ?, ?, ?) ON CONFLICT(code) DO UPDATE SET json = excluded.json, seq = excluded.seq, updated = excluded.updated");
     this.ev = this.db.prepare("INSERT INTO events (room, at, actor, req, action, result) VALUES (?, ?, ?, ?, ?, ?)");
@@ -41704,6 +42137,14 @@ var HILO_POOL = [
   hilo2("hl-marken", "Marken", "place", "Welche Marke gab es zuerst?", "", [["LEGO", 1932], ["Netflix", 1997], ["Nintendo", 1889], ["adidas", 1949], ["Google", 1998], ["Haribo", 1920], ["Apple", 1976], ["IKEA", 1943], ["Coca-Cola", 1886], ["McDonald\u2019s", 1940]], "Nintendo stellte ab 1889 Spielkarten her, fast hundert Jahre vor Super Mario.", { asof: "McDonald\u2019s: erstes Restaurant 1940", lowLabel: "am \xE4ltesten", highLabel: "am j\xFCngsten" }),
   hilo2("hl-filme", "Film", "place", "Wann kam der Film in die Kinos?", "", [["Titanic", 1997], ["Der wei\xDFe Hai", 1975], ["Avatar", 2009], ["Zur\xFCck in die Zukunft", 1985], ["Barbie", 2023], ["Der K\xF6nig der L\xF6wen", 1994], ["E.T.", 1982], ["Matrix", 1999], ["Psycho", 1960], ["Die Eisk\xF6nigin", 2013]], "Zwischen Titanic und Avatar liegen zw\xF6lf Jahre. Beide sind von James Cameron.", { asof: "Jahr der Erstver\xF6ffentlichung, Zeichentrick-Original beim K\xF6nig der L\xF6wen", lowLabel: "am \xE4ltesten", highLabel: "am neuesten" })
 ];
+var lineup2 = (id, topic, prompt, cards, x3 = {}) => ({ id, topic, task: { mode: "lineup", variant: "line", place: "exact", prompt, unit: "", items: cards.map(([name, value]) => ({ name, value })), start: Math.floor(cards.length / 2), lives: 2, seconds: 45, points: 100, bonus: 100, explain: "", ...x3 } });
+var LINEUP_POOL = [
+  lineup2("lu-filme", "Filme", "Wann kamen diese Filme heraus?", [["Der wei\xDFe Hai", 1975], ["Krieg der Sterne", 1977], ["E.T.", 1982], ["Zur\xFCck in die Zukunft", 1985], ["Dirty Dancing", 1987], ["Kevin \u2013 Allein zu Haus", 1990], ["Jurassic Park", 1993], ["Titanic", 1997], ["Matrix", 1999], ["Avatar", 2009], ["Inception", 2010], ["Barbie", 2023]], { asof: "Jahr der ersten Ver\xF6ffentlichung", lowLabel: "fr\xFCher", highLabel: "sp\xE4ter" }),
+  lineup2("lu-geschichte", "Geschichte", "Wann ist das passiert?", [["Kolumbus erreicht Amerika", 1492], ["Beginn der Franz\xF6sischen Revolution", 1789], ["Untergang der Titanic", 1912], ["Beginn des Ersten Weltkriegs", 1914], ["Gr\xFCndung der Bundesrepublik", 1949], ["Wunder von Bern", 1954], ["Erste Mondlandung", 1969], ["Ungl\xFCck von Tschernobyl", 1986], ["Fall der Berliner Mauer", 1989], ["Euro als Bargeld", 2002], ["Start von Facebook", 2004], ["Erstes iPhone", 2007]], { lowLabel: "fr\xFCher", highLabel: "sp\xE4ter" }),
+  lineup2("lu-wm", "Fu\xDFball", "Wann war die Fu\xDFball-WM der M\xE4nner in diesem Land?", [["Uruguay", 1930], ["Schweiz", 1954], ["Schweden", 1958], ["Chile", 1962], ["England", 1966], ["Argentinien", 1978], ["Spanien", 1982], ["USA", 1994], ["S\xFCdafrika", 2010], ["Russland", 2018], ["Katar", 2022]], { lowLabel: "fr\xFCher", highLabel: "sp\xE4ter" }),
+  lineup2("lu-planeten", "Weltall", "Der wievielte Planet von der Sonne aus?", [["Merkur", 1], ["Venus", 2], ["Erde", 3], ["Mars", 4], ["Jupiter", 5], ["Saturn", 6], ["Uranus", 7], ["Neptun", 8]], { variant: "rank", start: 2 }),
+  lineup2("lu-laender", "Deutschland", "Die Bundesl\xE4nder nach Fl\xE4che, das gr\xF6\xDFte auf Platz 1", ["Bayern", "Niedersachsen", "Baden-W\xFCrttemberg", "Nordrhein-Westfalen", "Brandenburg", "Mecklenburg-Vorpommern", "Hessen", "Sachsen-Anhalt", "Rheinland-Pfalz", "Sachsen", "Th\xFCringen", "Schleswig-Holstein", "Saarland", "Berlin", "Hamburg", "Bremen"].map((n, i2) => [n, i2 + 1]), { variant: "rank", place: "between", start: 6 })
+];
 var VOTE_POOL = ["Wer von uns w\xFCrde bei einer Zombie-Apokalypse am l\xE4ngsten durchhalten?", "Wer von uns braucht im Restaurant am l\xE4ngsten zum Bestellen?", "Wer von uns w\xFCrde als Erster ins Dschungelcamp gehen?", "Wer von uns verl\xE4uft sich trotz Navi?", "Wer von uns singt am lautesten mit, ohne den Text zu kennen?", "Wer von uns hat die meisten ungelesenen Nachrichten?"].map((prompt, i2) => ({ id: "wvu-" + (i2 + 1), topic: "Gruppenfrage", task: { mode: "vote", prompt, seconds: 45, points: 100, explain: "" } }));
 var OUT = /^(s5-kk-|b42-kk-|b4[23]-rank-t05$|b42-unique-p20$|v2-einzigartig-2$)/;
 function libraryOf(all, standard2, same) {
@@ -41712,7 +42153,7 @@ function libraryOf(all, standard2, same) {
     ids2.add(q2.id);
     sig.add(same(q2.task));
   }
-  return [...all, ...HILO_POOL, ...VOTE_POOL].filter((q2) => {
+  return [...all, ...HILO_POOL, ...LINEUP_POOL, ...VOTE_POOL].filter((q2) => {
     const s = same(q2.task);
     if (OUT.test(q2.id) || ids2.has(q2.id) || sig.has(s) || q2.task.mode === "codebreak" || q2.task.practice && q2.task.mode !== "hilo") return false;
     ids2.add(q2.id);
@@ -41745,7 +42186,7 @@ var STANDARD_SHOWS = [
   standard(SEED_SHOW_B44K, "Kickbase-Abend bei MJ \u2013 Hauptversion", "Der komplette Abend: Best-of mit je einer Probe pro Spielmodus, Marktwert-Update nach jeder Runde und dem Finale KICKBASE-KONSENS. Start mit 0 Punkten."),
   standard(SEED_SHOW_AFTER, "Kickbase-Abend bei MJ \u2013 Zweite Version", "Der zweite Abend \u201ENachspielzeit\u201C mit frischen Fragen, die in der Hauptversion nicht vorkommen, und Marktwert-Update nach jeder Runde.")
 ];
-var LIBRARY = { rev: 1, pool: libraryOf([...POOL_ALL.values()], STANDARD_SHOWS, signature) };
+var LIBRARY = { rev: 2, pool: libraryOf([...POOL_ALL.values()], STANDARD_SHOWS, signature), since: Object.fromEntries(LINEUP_POOL.map((q2) => [q2.id, 2])) };
 
 // server/vercel.ts
 var ConflictError = class extends Error {

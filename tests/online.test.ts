@@ -1,6 +1,6 @@
 // Online-Admin (Vercel-Adapter): echte HTTP-Anfragen gegen handleVercel() mit dateibasiertem Blob-Ersatz.
 // Das ist eine Simulation des Blob-Speichers (nicht der echte Vercel-Dienst), aber derselbe Code wie in der Function.
-import { HILO_POOL, VOTE_POOL } from '../content/library';
+import { HILO_POOL, LINEUP_POOL, VOTE_POOL } from '../content/library';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
@@ -40,7 +40,7 @@ test('Online: ohne Blob-Speicher oder ohne ADMIN_PASSWORD wird NICHT still "flü
 });
 
 /** 167 geprüfte Fragen aus den Abenden plus der Vorrat, soweit er nicht dieselben Fragen enthält. */
-const SEEDED = 167 + HILO_POOL.length + VOTE_POOL.length;
+const SEEDED = 167 + HILO_POOL.length + LINEUP_POOL.length + VOTE_POOL.length;
 test('Online: Login, Secure-Cookie, Erstinitialisierung (alle mitgelieferten Fragen), Schreiben, Persistenz über "Kaltstart" (neue Instanz)', async () => {
   const blob = newBlob(); const opts = { adminPassword: PW };
   const a = await boot(new OnlineAdmin(blob, opts));

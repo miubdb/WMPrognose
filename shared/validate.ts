@@ -1,9 +1,9 @@
 // Validierung und Normalisierung von Aufgaben/Kategorien (Server UND Admin-Oberfläche verwenden dieselben Regeln).
-import type { TaskDef, Mode, GeoTask, RankTask, EstimateTask, GlitchTask, CodeTask, UniqueTask, MatchTask, LinkTask, VoteTask, BluffTask, CorridorTask, TwistTask, PixelTask, DuelTask, ArenaTask, SoundTask, TimelineTask, PanicTask, ImpostorTask, HiloTask, BuzzerOpts } from './types';
+import type { TaskDef, Mode, GeoTask, RankTask, EstimateTask, GlitchTask, CodeTask, UniqueTask, MatchTask, LinkTask, VoteTask, BluffTask, CorridorTask, TwistTask, PixelTask, DuelTask, ArenaTask, SoundTask, TimelineTask, PanicTask, ImpostorTask, HiloTask, LineupTask, BuzzerOpts } from './types';
 import { LINK_POINTS, MATCH_PAIRS, MATCH_PAIR_POINTS } from './scoring';
 
 /** Alle Modi, die gespeicherte Inhalte enthalten dürfen (inkl. Altmodus). */
-export const MODES: Mode[] = ['geo', 'rank', 'estimate', 'glitch', 'unique', 'match', 'link', 'vote', 'codebreak', 'bluff', 'corridor', 'twist', 'pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor', 'hilo'];
+export const MODES: Mode[] = ['geo', 'rank', 'estimate', 'glitch', 'unique', 'match', 'link', 'vote', 'codebreak', 'bluff', 'corridor', 'twist', 'pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor', 'hilo', 'lineup'];
 /** Modi, die mit Buzzer gespielt werden können. */
 export const BUZZER_MODES: Mode[] = ['link', 'pixel', 'sound', 'twist'];
 export const DEFAULT_BUZZER: BuzzerOpts = { on: true, wrong: 'open', minus: 0, answerSeconds: 10 };
@@ -15,11 +15,14 @@ export function normalizeBuzzer(b: any): BuzzerOpts | undefined {
 /** Die sieben aktiven Modi (Auswahl im Editor, neue Pakete). */
 /** Nur im Finale einsetzbarer Zusatzmodus (zählt nicht zu den sieben Modi, die jede Show enthält). */
 export const FINAL_ONLY_MODES: Mode[] = ['vote'];
-export const ACTIVE_MODES: Mode[] = ['geo', 'rank', 'estimate', 'glitch', 'unique', 'match', 'link', 'bluff', 'corridor', 'twist', 'pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor', 'hilo'];
+export const ACTIVE_MODES: Mode[] = ['geo', 'rank', 'estimate', 'glitch', 'unique', 'match', 'link', 'bluff', 'corridor', 'twist', 'pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor', 'hilo', 'lineup'];
+/** Spiele, zu denen ein eigenes Lösungsbild passt */
+export const IMAGE_MODES: Mode[] = ['link', 'geo', 'rank', 'estimate', 'unique', 'bluff', 'corridor', 'twist', 'sound', 'timeline'];
+export const LINEUP_MAX = 40;
 /** Die sieben Spielmodi der Best-of-Show (für die Vollständigkeitsprüfung des Showablaufs). */
 export const CORE_MODES: Mode[] = ['geo', 'rank', 'estimate', 'glitch', 'unique', 'match', 'link'];
 export const isLegacyMode = (m: string) => m === 'codebreak';
-export const MODE_LABEL: Record<Mode, string> = { pixel: 'PIXELPANIK', duel: 'DUELL DER DEPPEN', arena: 'DIE ARENA', sound: 'TONSPUR', timeline: 'ZEITSPRUNG', panic: 'PANIK', impostor: 'HOCHSTAPLER', bluff: 'LÜGEN HABEN KURZE BEINE', corridor: 'SCHÄTZKORRIDOR', twist: 'VERDREHTE WELT', geo: 'WO ZUR HÖLLE?', rank: 'SORTIER’S! (BLIND RANK)', estimate: 'SETZ AUF MICH', glitch: 'GLITCH', unique: 'EINZIGARTIG', match: 'MATCHMAKER', link: 'DIE VERBINDUNG', vote: 'KICKBASE-KONSENS', codebreak: 'CODEBREAK (veraltet)', hilo: 'HIGHER OR LOWER' };
+export const MODE_LABEL: Record<Mode, string> = { pixel: 'PIXELPANIK', duel: 'DUELL DER DEPPEN', arena: 'DIE ARENA', sound: 'TONSPUR', timeline: 'ZEITSPRUNG', panic: 'PANIK', impostor: 'HOCHSTAPLER', bluff: 'LÜGEN HABEN KURZE BEINE', corridor: 'SCHÄTZKORRIDOR', twist: 'VERDREHTE WELT', geo: 'WO ZUR HÖLLE?', rank: 'SORTIER’S! (BLIND RANK)', estimate: 'SETZ AUF MICH', glitch: 'GLITCH', unique: 'EINZIGARTIG', match: 'MATCHMAKER', link: 'DIE VERBINDUNG', vote: 'KONSENS', codebreak: 'CODEBREAK (veraltet)', hilo: 'HIGHER OR LOWER', lineup: 'AUS DER REIHE' };
 
 export function taskMax(t: TaskDef): number {
   if (t.practice) return 0;                          // Proberunden zählen nie zu den Punkten
@@ -34,6 +37,7 @@ export function taskMax(t: TaskDef): number {
     case 'panic': return t.points + 50;
     case 'impostor': return t.points + 100;
     case 'hilo': return t.points * (t.variant === 'compare' ? Math.max(1, t.items.length - 1) : Math.max(1, Math.ceil((t.items.length - 1) / 3)));
+    case 'lineup': return t.points * Math.max(1, Math.ceil((t.items.length - 1) / 3)) + t.bonus;
     default: return t.points;
   }
 }
@@ -46,9 +50,12 @@ const strList = (v: unknown, max: number, len = 80) => (Array.isArray(v) ? v.map
 export function normalizeTask(raw: any): TaskDef {
   const t = normalizeTaskCore(raw);
   if (raw?.practice === true) (t as any).practice = true;
+  if (BUZZER_MODES.includes(t.mode) && (raw.answerBy === 'buzzer' || raw.answerBy === 'input')) t.answerBy = raw.answerBy;
+  if (IMAGE_MODES.includes(t.mode) && isImg(raw.image, 700_000)) t.image = raw.image;
   if (typeof raw?.review === 'string' && raw.review.trim()) (t as any).review = raw.review.trim().slice(0, 400);
   return t;
 }
+const isImg = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max && /^data:image\/(png|jpeg|webp);base64,/.test(v);
 function normalizeTaskCore(raw: any): TaskDef {
   const r = raw ?? {};
   switch (r.mode as Mode) {
@@ -65,11 +72,11 @@ function normalizeTaskCore(raw: any): TaskDef {
     case 'unique': return { mode: 'unique', prompt: str(r.prompt, 300), placeholder: str(r.placeholder, 40), seconds: num(r.seconds), pointsUnique: num(r.pointsUnique), ...(r.closed === true ? { closed: true } : {}), pointsShared: num(r.pointsShared), explain: str(r.explain, 500),
       valid: (Array.isArray(r.valid) ? r.valid : []).slice(0, 60).map((v: any) => ({ name: str(v?.name, 60), variants: strList(v?.variants, 12, 60) })) } as UniqueTask;
     case 'match': {
-      const pairs = (Array.isArray(r.pairs) ? r.pairs : []).slice(0, MATCH_PAIRS).map((p: any) => ({ left: str(p?.left, 50), right: str(p?.right, 50) }));
+      const pairs = (Array.isArray(r.pairs) ? r.pairs : []).slice(0, MATCH_PAIRS).map((p: any) => ({ left: str(p?.left, 50), right: str(p?.right, 50), ...(isImg(p?.leftImg, 400_000) ? { leftImg: p.leftImg } : {}), ...(isImg(p?.rightImg, 400_000) ? { rightImg: p.rightImg } : {}) }));
       return { mode: 'match', prompt: str(r.prompt, 200), pairs, order: Array.isArray(r.order) ? r.order.map((x: unknown) => num(x)) : [], seconds: num(r.seconds, 60), points: MATCH_PAIRS * MATCH_PAIR_POINTS, explain: str(r.explain, 500) } as MatchTask;
     }
     case 'vote': return { mode: 'vote', prompt: str(r.prompt, 200), seconds: num(r.seconds), points: num(r.points), explain: str(r.explain, 300), ...(str(r.candidate, 40) ? { candidate: str(r.candidate, 40) } : {}) } as VoteTask;
-    case 'pixel': return { mode: 'pixel', prompt: str(r.prompt, 200), answer: str(r.answer, 80), accept: strList(r.accept, 12, 80), levels: (Array.isArray(r.levels) ? r.levels : []).slice(0, 5).map((x: unknown) => (typeof x === 'string' && x.startsWith('data:image/') ? x.slice(0, 600_000) : '')), levelSeconds: num(r.levelSeconds, 6), points: 300, explain: str(r.explain, 500) } as PixelTask;
+    case 'pixel': return { mode: 'pixel', prompt: str(r.prompt, 200), answer: str(r.answer, 80), accept: strList(r.accept, 12, 80), levels: (Array.isArray(r.levels) ? r.levels : []).slice(0, 5).map((x: unknown) => (typeof x === 'string' && x.startsWith('data:image/') ? x.slice(0, 600_000) : '')), ...([1, 2, 3].includes(r.strength) ? { strength: r.strength } : {}), levelSeconds: num(r.levelSeconds, 6), points: 300, explain: str(r.explain, 500) } as PixelTask;
     case 'duel': return { mode: 'duel', prompt: str(r.prompt, 120), questions: mcList(r.questions), seconds: num(r.seconds, 20), points: 250, explain: str(r.explain, 500) } as DuelTask;
     case 'arena': return { mode: 'arena', prompt: str(r.prompt, 120), questions: mcList(r.questions), seconds: num(r.seconds, 20), points: 300, explain: str(r.explain, 500) } as ArenaTask;
     case 'sound': return { mode: 'sound', prompt: str(r.prompt, 200), answer: str(r.answer, 80), accept: strList(r.accept, 12, 80), audio: typeof r.audio === 'string' && r.audio.startsWith('data:audio/') ? r.audio.slice(0, 2_000_000) : '', ...(typeof r.audio2 === 'string' && r.audio2.startsWith('data:audio/') ? { audio2: r.audio2.slice(0, 2_000_000) } : {}), hint: str(r.hint, 160), playSeconds: num(r.playSeconds, 15), points: 300, explain: str(r.explain, 500) } as SoundTask;
@@ -80,10 +87,12 @@ function normalizeTaskCore(raw: any): TaskDef {
     case 'corridor': return { mode: 'corridor', prompt: str(r.prompt, 240), unit: str(r.unit, 30), answer: num(r.answer), seconds: num(r.seconds, 45), points: num(r.points, 300), explain: str(r.explain, 500) } as CorridorTask;
     case 'hilo': return { mode: 'hilo', prompt: str(r.prompt, 160), variant: r.variant === 'place' ? 'place' : 'compare', unit: str(r.unit, 24), ...(str(r.asof, 60) ? { asof: str(r.asof, 60) } : {}), ...(str(r.lowLabel, 24) ? { lowLabel: str(r.lowLabel, 24) } : {}), ...(str(r.highLabel, 24) ? { highLabel: str(r.highLabel, 24) } : {}),
       items: (Array.isArray(r.items) ? r.items : []).slice(0, 14).map((x: any) => ({ name: str(x?.name, 48), value: num(x?.value), ...(typeof x?.image === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(x.image) ? { image: x.image.slice(0, 400_000) } : {}) })), seconds: num(r.seconds, 20), points: num(r.points, 100), explain: str(r.explain, 500) } as HiloTask;
+    case 'lineup': { const items = (Array.isArray(r.items) ? r.items : []).slice(0, LINEUP_MAX).map((x: any) => ({ name: str(x?.name, 48), value: num(x?.value), ...(str(x?.note, 30) ? { note: str(x.note, 30) } : {}), ...(isImg(x?.image, 400_000) ? { image: x.image } : {}) }));
+      return { mode: 'lineup', prompt: str(r.prompt, 160), variant: r.variant === 'rank' ? 'rank' : 'line', place: r.place === 'between' ? 'between' : 'exact', unit: str(r.unit, 24), ...(str(r.asof, 60) ? { asof: str(r.asof, 60) } : {}), ...(str(r.lowLabel, 24) ? { lowLabel: str(r.lowLabel, 24) } : {}), ...(str(r.highLabel, 24) ? { highLabel: str(r.highLabel, 24) } : {}),
+        items, start: Math.max(0, Math.min(Math.max(0, items.length - 1), Math.trunc(num(r.start, 0)))), lives: Math.max(1, Math.min(5, Math.trunc(num(r.lives, 2)))), seconds: num(r.seconds, 45), points: num(r.points, 100), bonus: Math.max(0, Math.min(1000, Math.trunc(num(r.bonus, 100)))), explain: str(r.explain, 500) } as LineupTask; }
     case 'twist': return { mode: 'twist', prompt: str(r.prompt, 200), twisted: str(r.twisted, 200), answer: str(r.answer, 80), accept: strList(r.accept, 12, 80), seconds: num(r.seconds, 40), points: num(r.points, 300), explain: str(r.explain, 500) } as TwistTask;
     case 'link': return { mode: 'link', prompt: str(r.prompt, 200), clues: (Array.isArray(r.clues) ? r.clues : []).slice(0, 4).map((c: unknown) => str(c, 220)), answer: str(r.answer, 80), accept: strList(r.accept, 12, 80),
-      clueSeconds: num(r.clueSeconds, 20), points: LINK_POINTS[0], explain: str(r.explain, 500),
-      ...(typeof r.image === 'string' && r.image.length <= 700_000 && /^data:image\/(png|jpeg|webp);base64,/.test(r.image) ? { image: r.image } : {}) } as LinkTask;
+      clueSeconds: num(r.clueSeconds, 20), points: LINK_POINTS[0], explain: str(r.explain, 500) } as LinkTask;
     default: return r;
   }
 }
@@ -128,10 +137,10 @@ export function validateTask(t: TaskDef, sceneExists: (id: string) => boolean = 
       if (!inRange(t.seconds, 20, 300)) e.push('Zeitlimit 20–300 Sekunden');
       break;
     case 'match': {
-      const filled = t.pairs.length === MATCH_PAIRS && t.pairs.every(p => p.left && p.right);
-      if (!filled) e.push('Genau sechs vollständige Paare eintragen (links und rechts)');
+      const filled = t.pairs.length === MATCH_PAIRS && t.pairs.every(p => (p.left || p.leftImg) && (p.right || p.rightImg));
+      if (!filled) e.push('Genau sechs vollständige Paare eintragen (links und rechts je Text oder Bild)');
       else {
-        const L = t.pairs.map(p => p.left.toLowerCase()), R = t.pairs.map(p => p.right.toLowerCase());
+        const L = t.pairs.map(p => p.left.toLowerCase() || p.leftImg), R = t.pairs.map(p => p.right.toLowerCase() || p.rightImg);
         if (new Set(L).size !== MATCH_PAIRS) e.push('Die linken Begriffe müssen sich unterscheiden');
         if (new Set(R).size !== MATCH_PAIRS) e.push('Die rechten Begriffe müssen sich unterscheiden (sonst gäbe es mehrere richtige Zuordnungen)');
       }
@@ -192,9 +201,18 @@ export function validateTask(t: TaskDef, sceneExists: (id: string) => boolean = 
       if (t.items.length < (t.variant === 'place' ? 4 : 2)) e.push(t.variant === 'place' ? 'Mindestens vier Karten eintragen' : 'Mindestens zwei Karten eintragen');
       if (t.items.some(i => !i.name)) e.push('Jede Karte braucht einen Namen');
       if (t.items.some(i => !Number.isFinite(i.value))) e.push('Jede Karte braucht einen Zahlenwert');
-      if (new Set(t.items.map(i => i.name.toLowerCase())).size !== t.items.length) e.push('Jede Karte darf nur einmal vorkommen');
+      if (new Set(t.items.filter(i => i.name).map(i => i.name.toLowerCase())).size !== t.items.filter(i => i.name).length) e.push('Jede Karte darf nur einmal vorkommen');
       if (!inRange(t.seconds, 5, 90)) e.push('Zeit je Karte 5–90 Sekunden');
       break;
+    case 'lineup': {
+      if (t.items.length < 4) e.push('Mindestens vier Karten eintragen');
+      if (t.items.some(i => !i.name)) e.push('Jede Karte braucht einen Namen');
+      if (t.items.some(i => !Number.isFinite(i.value))) e.push(t.variant === 'rank' ? 'Jede Karte braucht einen Rang' : 'Jede Karte braucht einen Zahlenwert');
+      else if (t.variant === 'rank') { const v = t.items.map(i => i.value).sort((a, b) => a - b); if (v.some((x, i) => x !== i + 1 && !(i > 0 && x === v[i - 1]))) e.push(`Die Ränge müssen lückenlos von 1 bis ${v.length} gehen (geteilte Plätze: 1, 2, 2, 4)`); }
+      if (new Set(t.items.filter(i => i.name).map(i => i.name.toLowerCase())).size !== t.items.filter(i => i.name).length) e.push('Jede Karte darf nur einmal vorkommen');
+      if (!inRange(t.seconds, 10, 180)) e.push('Zeit je Zug 10–180 Sekunden');
+      break;
+    }
     case 'twist':
       if (!t.twisted) e.push('Der verdrehte Text fehlt');
       if (!t.answer) e.push('Originalantwort fehlt');
@@ -218,13 +236,13 @@ export function validateTask(t: TaskDef, sceneExists: (id: string) => boolean = 
 
 export const CATEGORY_KINDS = ['tile', 'surprise', 'final'] as const;
 export type CategoryKind = typeof CATEGORY_KINDS[number];
-export interface CategoryData { title: string; topic: string; icon: string; color: string; kind: CategoryKind; football: boolean; blurb: string; taskIds: string[]; disabled?: boolean; buzzer?: BuzzerOpts }
+export interface CategoryData { title: string; topic: string; icon: string; color: string; kind: CategoryKind; football: boolean; blurb: string; taskIds: string[]; disabled?: boolean; buzzer?: BuzzerOpts; /** Welche Fragen in DIESER Runde Probe sind. Fehlt die Liste, gilt die Angabe an der Frage selbst. */ probes?: string[] }
 export const BUDGET: Record<CategoryKind, number> = { tile: 1800, surprise: 3000, final: 2000 };
 
 export function normalizeCategory(raw: any): CategoryData {
   const r = raw ?? {}; const bz = normalizeBuzzer(r.buzzer);
   return { ...(bz ? { buzzer: bz } : {}), title: str(r.title, 40), topic: str(r.topic, 80), icon: str(r.icon, 8) || '❓', color: /^#[0-9a-fA-F]{6}$/.test(r.color ?? '') ? r.color : '#8b5cf6',
-    kind: CATEGORY_KINDS.includes(r.kind) ? r.kind : 'tile', football: !!r.football, blurb: str(r.blurb, 300), taskIds: Array.isArray(r.taskIds) ? r.taskIds.map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 12) : [], disabled: !!r.disabled };
+    kind: CATEGORY_KINDS.includes(r.kind) ? r.kind : 'tile', football: !!r.football, blurb: str(r.blurb, 300), taskIds: Array.isArray(r.taskIds) ? r.taskIds.map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 12) : [], disabled: !!r.disabled, ...(Array.isArray(r.probes) ? { probes: r.probes.map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 12) } : {}) };
 }
 export function validateCategory(c: CategoryData): string[] {
   const e: string[] = [];

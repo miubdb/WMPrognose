@@ -26,8 +26,9 @@ export function bookHash(book: Book): string {
 }
 const J = <T>(s: string) => JSON.parse(s) as T;
 
-export interface PackData { name: string; description: string; categoryIds: string[]; surprise: string; final: string; rules: FullRules; /** fester Showablauf (optional) */ show?: ShowStep[] }
-export type FullRules = Required<Omit<PackRules, 'format' | 'teams'>> & Pick<PackRules, 'format' | 'teams'>;
+export interface PackData { name: string; description: string; categoryIds: string[]; surprise: string; final: string; rules: FullRules; /** fester Showablauf (optional) */ show?: ShowStep[]; /** Spielgruppe, für die der Abend gedacht ist */ group?: string; /** Vorlage: taucht nur beim Erstellen auf, nicht beim Starten */ template?: boolean }
+export interface Play { group: string | null; name: string | null; at: number; who: string[]; practice?: boolean }
+export type FullRules = Required<Omit<PackRules, 'format' | 'teams' | 'hostName'>> & Pick<PackRules, 'format' | 'teams' | 'hostName'>;
 export const DEFAULT_RULES: FullRules = { startCredit: 200, maxFootball: 2, maxPerMode: 2, rankVariant: 'task', showTitle: 'JANIQUIZITION', winnerTitle: 'JANIQUIZITION-Champion', tasksPerMode: 4, estimateBets: [], estimateBonus: 0, tagline: '', winnerLine: '', boardTitle: '', uniquePoints: 0, boardEveryRound: false };
 
 export function normalizePack(raw: any): PackData {
@@ -36,9 +37,9 @@ export function normalizePack(raw: any): PackData {
   const n = (v: unknown, d: number, lo: number, hi: number) => { const x = Math.trunc(Number(v)); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
   return {
     name: s(r.name, 60), description: s(r.description, 300), categoryIds: Array.isArray(r.categoryIds) ? [...new Set<string>(r.categoryIds.map((x: unknown) => s(x, 80)).filter(Boolean))].slice(0, 20) : [],
-    surprise: s(r.surprise, 80), final: s(r.final, 80),
+    surprise: s(r.surprise, 80), final: s(r.final, 80), ...(s(r.group, 40) ? { group: s(r.group, 40) } : {}), ...(r.template === true ? { template: true } : {}),
     ...(Array.isArray(r.show) && r.show.length ? { show: r.show.slice(0, 40).map((x: any): ShowStep | null => (x?.k === 'board' ? { k: 'board' } : (x?.k === 'round' || x?.k === 'surprise' || x?.k === 'final') && s(x.cat, 80) ? { k: x.k, cat: s(x.cat, 80) } : null)).filter((x: ShowStep | null): x is ShowStep => !!x) } : {}),
-    rules: { startCredit: n(r.rules?.startCredit, DEFAULT_RULES.startCredit, 0, 1000), maxFootball: n(r.rules?.maxFootball, DEFAULT_RULES.maxFootball, 0, 20), maxPerMode: n(r.rules?.maxPerMode, DEFAULT_RULES.maxPerMode, 1, 10), rankVariant: ['task', 'sequence', 'sort'].includes(r.rules?.rankVariant) ? r.rules.rankVariant : DEFAULT_RULES.rankVariant, showTitle: s(r.rules?.showTitle, 40) || DEFAULT_RULES.showTitle, winnerTitle: s(r.rules?.winnerTitle, 40) || DEFAULT_RULES.winnerTitle, tasksPerMode: n(r.rules?.tasksPerMode, DEFAULT_RULES.tasksPerMode, 3, 12), ...(['wall', 'random'].includes(r.rules?.format) ? { format: r.rules.format } : {}), ...(n(r.rules?.teams, 0, 0, 4) > 1 ? { teams: n(r.rules.teams, 0, 0, 4) } : {}),
+    rules: { startCredit: n(r.rules?.startCredit, DEFAULT_RULES.startCredit, 0, 1000), maxFootball: n(r.rules?.maxFootball, DEFAULT_RULES.maxFootball, 0, 20), maxPerMode: n(r.rules?.maxPerMode, DEFAULT_RULES.maxPerMode, 1, 10), rankVariant: ['task', 'sequence', 'sort'].includes(r.rules?.rankVariant) ? r.rules.rankVariant : DEFAULT_RULES.rankVariant, showTitle: s(r.rules?.showTitle, 40) || DEFAULT_RULES.showTitle, winnerTitle: s(r.rules?.winnerTitle, 40) || DEFAULT_RULES.winnerTitle, tasksPerMode: n(r.rules?.tasksPerMode, DEFAULT_RULES.tasksPerMode, 3, 12), ...(['wall', 'random'].includes(r.rules?.format) ? { format: r.rules.format } : {}), ...(n(r.rules?.teams, 0, 0, 4) > 1 ? { teams: n(r.rules.teams, 0, 0, 4) } : {}), ...(s(r.rules?.hostName, 40) ? { hostName: s(r.rules.hostName, 40) } : {}),
       estimateBets: Array.isArray(r.rules?.estimateBets) ? [...new Set<number>(r.rules.estimateBets.map((x: unknown) => Math.trunc(Number(x))).filter((x: number) => Number.isFinite(x) && x >= 0 && x <= 1000))].sort((a: number, b: number) => a - b).slice(0, 5) : [],
       estimateBonus: n(r.rules?.estimateBonus, 0, 0, 500), tagline: s(r.rules?.tagline, 80), winnerLine: s(r.rules?.winnerLine, 80), boardTitle: s(r.rules?.boardTitle, 30), uniquePoints: n(r.rules?.uniquePoints, 0, 0, 1000), boardEveryRound: r.rules?.boardEveryRound === true },
   };
@@ -59,7 +60,7 @@ export const AUTO_NOTE = 'automatisch übernommen';
 
 export class ContentService {
   private cache = new Map<string, Book>();
-  constructor(private store: Store, private seed: { tiles: TileDef[]; scenes: Record<string, Scene>; pack?: { id: string; name: string; description: string }; show?: SeedShow; /** weitere mitgelieferte Showpakete (z. B. „Reus 65 Mio“) */ extraShows?: SeedShow[]; /** Fragen ohne eigenen Abend; eine höhere Fassungsnummer bietet sie bestehenden Installationen an */ library?: { rev: number; pool: SeedShow['pool'] }; /** Neuinstallation mit genau zwei Standardpaketen: wird beim ersten Start als dauerhafte Kuratierung gespeichert */ standard?: { main: string; second: string } }, private now: () => number = Date.now) {
+  constructor(private store: Store, private seed: { tiles: TileDef[]; scenes: Record<string, Scene>; pack?: { id: string; name: string; description: string }; show?: SeedShow; /** weitere mitgelieferte Showpakete (z. B. „Reus 65 Mio“) */ extraShows?: SeedShow[]; /** Fragen ohne eigenen Abend; eine höhere Fassungsnummer bietet sie bestehenden Installationen an */ library?: { rev: number; pool: SeedShow['pool']; /** später ergänzte Fragen: Fassung, in der sie dazukamen */ since?: Record<string, number> }; /** Neuinstallation mit genau zwei Standardpaketen: wird beim ersten Start als dauerhafte Kuratierung gespeichert */ standard?: { main: string; second: string } }, private now: () => number = Date.now) {
     if (!this.setting('seeded')) { this.installSeed(); this.setSetting('seeded', '1'); this.wasSeeded = true; if (this.seed.standard && !this.setting('curated')) this.setSetting('curated', JSON.stringify({ ...this.seed.standard, at: this.now() })); }
   }
   private get db() { return this.store.db; }
@@ -131,8 +132,8 @@ export class ContentService {
       }
       const lib = this.seed.library;
       if (lib && Number(this.setting('library') ?? 0) < lib.rev) {   // inhaltsgleiche Fragen (auch eigene) nicht doppelt anlegen
-        const have = new Set(this.listQuestions().map((q: any) => signature(q.task)));
-        for (const q of lib.pool) if (!have.has(signature(q.task))) report.created.questions += run('INSERT OR IGNORE INTO questions(id,mode,topic,data,archived,created,updated) VALUES(?,?,?,?,0,?,?)', q.id, q.task.mode, q.topic, JSON.stringify(q.task), t, t);
+        const have = new Set(this.listQuestions().map((q: any) => signature(q.task))), had = Number(this.setting('library') ?? 0);   // nur wirklich neue: Gelöschtes kommt nicht zurück
+        for (const q of lib.pool) if ((lib.since?.[q.id] ?? 1) > had && !have.has(signature(q.task))) report.created.questions += run('INSERT OR IGNORE INTO questions(id,mode,topic,data,archived,created,updated) VALUES(?,?,?,?,0,?,?)', q.id, q.task.mode, q.topic, JSON.stringify(q.task), t, t);
         this.setSetting('library', String(lib.rev)); report.alreadyInstalled = false;
       }
       if (report.showCreated) report.alreadyInstalled = false;
@@ -182,13 +183,41 @@ export class ContentService {
       problems: validateTask(task, id => !!scenes[id]) };
   }
   listQuestions(f: { q?: string; mode?: string; topic?: string; archived?: boolean } = {}) {
-    const usage = this.questionUsage();
+    const usage = this.questionUsage(), hist = this.playIndex();
     const needle = (f.q ?? '').toLowerCase();
-    return (this.db.prepare('SELECT * FROM questions ORDER BY updated DESC').all() as any[]).map(r => ({ ...this.qRow(r), usedIn: usage[r.id] ?? [] }))
+    return (this.db.prepare('SELECT * FROM questions ORDER BY updated DESC').all() as any[]).map(r => { const q = this.qRow(r); return { ...q, usedIn: usage[r.id] ?? [], plays: hist(q.id, q.task) }; })
       .filter(q => (f.archived === undefined ? true : q.archived === f.archived) && (!f.mode || q.mode === f.mode) && (!f.topic || q.topic === f.topic)
         && (!needle || (q.task.prompt + ' ' + q.topic + ' ' + q.id + ' ' + q.task.explain).toLowerCase().includes(needle)));
   }
   getQuestion(id: string) { const r = this.db.prepare('SELECT * FROM questions WHERE id=?').get(id) as any; if (!r) throw new ApiError(404, 'Frage nicht gefunden'); return { ...this.qRow(r), usedIn: this.questionUsage()[id] ?? [] }; }
+  // ------------------------------------------------------------- Spielgruppen und Fragenhistorie
+  listGroups() { return (this.db.prepare('SELECT * FROM groups ORDER BY name COLLATE NOCASE').all() as any[]).map(g => ({ id: g.id as string, name: g.name as string, members: J<string[]>(g.members), played: (this.db.prepare('SELECT COUNT(*) n, MAX(at) last FROM plays WHERE group_id=?').get(g.id) as any) as { n: number; last: number | null } })); }
+  saveGroup(id: string | null, raw: any) {
+    const name = String(raw?.name ?? '').trim().slice(0, 40), members = [...new Set((Array.isArray(raw?.members) ? raw.members : []).map((x: unknown) => String(x ?? '').trim().slice(0, 14)).filter(Boolean))].slice(0, 30), t = this.now();
+    if (!name) throw new ApiError(422, 'Name fehlt');
+    if (this.listGroups().some(g => g.id !== id && g.name.toLowerCase() === name.toLowerCase())) throw new ApiError(409, 'Eine Gruppe mit diesem Namen gibt es schon');
+    if (id && !this.db.prepare('SELECT 1 FROM groups WHERE id=?').get(id)) throw new ApiError(404, 'Gruppe nicht gefunden');
+    const gid = id ?? nid('g_');
+    this.db.prepare('INSERT INTO groups(id,name,members,created,updated) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, members=excluded.members, updated=excluded.updated').run(gid, name, JSON.stringify(members), t, t);
+    if (id) this.db.prepare('UPDATE plays SET group_name=? WHERE group_id=?').run(name, id);
+    return this.listGroups().find(g => g.id === gid)!;
+  }
+  /** Löscht nur die Gruppe; was gespielt wurde, bleibt mit Namen und Datum in der Historie. */
+  deleteGroup(id: string) { this.db.prepare('DELETE FROM groups WHERE id=?').run(id); }
+  /** Hält fest, dass eine Frage wirklich gespielt und aufgelöst wurde. Neustart derselben Frage im selben Raum zählt nur einmal. */
+  recordPlay(p: { room: string; tile: TileDef; taskIndex: number; pack: string; group?: { id: string; name: string }; players: string[]; at: number }) {
+    const task = p.tile.tasks[p.taskIndex]; if (!task) return;
+    const sig = signature(task), own = this.listCategoriesRaw().find(c => c.id === p.tile.id)?.data.taskIds ?? [], rows = this.db.prepare('SELECT id,data FROM questions WHERE mode=?').all(task.mode) as any[];
+    const same = rows.filter(r => signature(J<TaskDef>(r.data)) === sig).map(r => r.id as string), q = own.find(id => same.includes(id)) ?? same[0] ?? null;
+    this.db.prepare('INSERT OR REPLACE INTO plays(id,question,sig,mode,text,group_id,group_name,players,pack,practice,at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(`${p.room}#${p.tile.id}#${p.taskIndex}`, q, sig, task.mode, String((task as any).prompt ?? '').slice(0, 200), p.group?.id ?? null, p.group?.name ?? null, JSON.stringify(p.players), p.pack, task.practice ? 1 : 0, p.at);
+  }
+  /** Zuordnung über die Fragen-ID und über den Inhalt: Kopien derselben Frage gelten ebenfalls als gespielt. */
+  private playIndex(): (id: string, t: TaskDef) => Play[] {
+    const by = new Map<string, { id: string; p: Play }[]>(), put = (k: string, v: { id: string; p: Play }) => by.set(k, [...(by.get(k) ?? []), v]);
+    for (const r of this.db.prepare('SELECT * FROM plays ORDER BY at DESC').all() as any[]) { const v = { id: r.id, p: { group: r.group_id, name: r.group_name, at: r.at, who: J<string[]>(r.players), ...(r.practice ? { practice: true } : {}) } }; if (r.question) put('q:' + r.question, v); put('s:' + r.sig, v); }
+    if (!by.size) return () => [];
+    return (id, t) => { const l = new Map([...(by.get('q:' + id) ?? []), ...(by.get('s:' + signature(t)) ?? [])].map(x => [x.id, x.p])); return [...l.values()].sort((a, b) => b.at - a.at); };
+  }
   private questionUsage(): Record<string, { id: string; title: string }[]> {
     const out: Record<string, { id: string; title: string }[]> = {};
     for (const c of this.listCategoriesRaw()) for (const q of c.data.taskIds) (out[q] ??= []).push({ id: c.id, title: c.data.title });
@@ -270,6 +299,7 @@ export class ContentService {
   duplicateCategory(id: string, copyQuestions = false) {
     const c = this.getCategory(id);
     const taskIds = copyQuestions ? c.taskIds.map(q => this.duplicateQuestion(q).id) : c.taskIds.slice();
+    if (copyQuestions && c.probes) c.probes = c.probes.flatMap(p => taskIds[c.taskIds.indexOf(p)] ?? []);
     return this.createCategory({ ...c, title: (c.title + ' (Kopie)').slice(0, 40), taskIds, disabled: true });
   }
   deleteCategory(id: string) {
@@ -298,7 +328,7 @@ export class ContentService {
     this.db.prepare('UPDATE packs SET data=?, updated=? WHERE id=?').run(JSON.stringify(d), this.now(), id);
     return this.getPack(id);
   }
-  duplicatePack(id: string) { const p = this.getPack(id); return this.createPack({ ...p, name: (p.name + ' (Kopie)').slice(0, 60) }); }
+  duplicatePack(id: string, o: { name?: string; template?: boolean; group?: string } = {}) { const p = this.getPack(id); if (p.rules?.boardTitle === 'Marktwert-Update') p.rules = { ...p.rules, boardTitle: '' }; return this.createPack({ ...p, name: (String(o.name ?? '').trim() || p.name + ' (Kopie)').slice(0, 60), template: o.template === true, ...(o.group !== undefined ? { group: o.group } : {}) }); }
   setPackStatus(id: string, status: 'archived' | 'draft' | 'published') {
     const p = this.getPack(id);
     if (status === 'published' && p.currentVersion === null) throw new ApiError(409, 'Paket wurde noch nie veröffentlicht');
@@ -332,7 +362,8 @@ export class ContentService {
         const q = qs.get(id); if (!q) continue;
         if (q.archived) errors.push(`${label}: Frage „${q.task.prompt.slice(0, 40)}“ ist archiviert`);
         for (const p of q.problems) errors.push(`${label} · „${q.task.prompt.slice(0, 40)}“: ${p}`);
-        tasks.push(q.task);
+        if (!c.probes || c.kind === 'final') { tasks.push(q.task); continue; }
+        const { practice: _p, ...rest } = q.task as any; tasks.push(c.probes.includes(id) ? { ...rest, practice: true } : rest);      // Probe ist hier eine Sache der Runde, die Frage selbst bleibt unverändert
       }
       // Kompakte (4) bzw. längere (5) Show: je regulärem Spielmodus nur die ersten N gewerteten Aufgaben (Proberunden bleiben immer erhalten)
       if ((kind === 'tile' || kind === 'surprise') && pack.show?.length) {
@@ -446,7 +477,7 @@ export class ContentService {
   /** Veröffentlichte, für neue Räume wählbare Pakete (öffentlich, ohne Lösungen). */
   listPublished() {
     const cur = this.curation(); const rank = (id: string) => (id === ContentService.MAIN_PACK ? 0 : id === cur?.second ? 1 : 2);   // Hauptversion zuerst, dann Zweite Version, dann eigene Pakete
-    return this.listPacks().filter(p => p.status === 'published' && p.currentVersion !== null).sort((a, b) => rank(a.id) - rank(b.id) || String(a.data.name).localeCompare(String(b.data.name), 'de')).map(p => ({ id: p.id, name: p.data.name, description: p.data.description, version: p.currentVersion!, ref: `${p.id}@${p.currentVersion}`, ...(p.data.rules.format ? { format: p.data.rules.format } : {}), ...(p.data.rules.teams ? { teams: p.data.rules.teams } : {}), ...this.flowsOf(`${p.id}@${p.currentVersion}`) }));
+    return this.listPacks().filter(p => p.status === 'published' && p.currentVersion !== null && !p.data.template).sort((a, b) => rank(a.id) - rank(b.id) || String(a.data.name).localeCompare(String(b.data.name), 'de')).map(p => ({ id: p.id, name: p.data.name, description: p.data.description, version: p.currentVersion!, ref: `${p.id}@${p.currentVersion}`, ...(p.data.rules.format ? { format: p.data.rules.format } : {}), ...(p.data.rules.teams ? { teams: p.data.rules.teams } : {}), ...(p.data.group ? { group: p.data.group } : {}), ...this.flowsOf(`${p.id}@${p.currentVersion}`) }));
   }
   /**
    * Paketbereinigung: nur show-5 (Haupt), show-4z (Finale KICKBASE-KONSENS) und show-3 (Backup) bleiben aktiv.
@@ -577,16 +608,17 @@ export class ContentService {
       out.scenes = this.listScenes().map(s => ({ id: s.id, title: s.title, builtin: !!s.builtin, template: s.template ?? null, data: { id: s.id, title: s.title, bg: s.bg, items: s.items, changes: s.changes } })).filter(s => !s.builtin || qs.some(q => (q.task as any).scene === s.id));
     } else {
       let catIds: Set<string> | null = null;
-      const packRow = (p: any, withVersions: boolean) => ({ id: p.id, name: p.name, description: p.description, categoryIds: p.categoryIds, surprise: p.surprise, final: p.final, rules: p.rules, ...(p.show ? { show: p.show } : {}), status: p.status, currentVersion: p.currentVersion,
+      const packRow = (p: any, withVersions: boolean) => ({ id: p.id, name: p.name, description: p.description, categoryIds: p.categoryIds, surprise: p.surprise, final: p.final, rules: p.rules, ...(p.show ? { show: p.show } : {}), ...(p.group ? { group: p.group } : {}), ...(p.template ? { template: true } : {}), status: p.status, currentVersion: p.currentVersion,
         ...(p.currentVersion ? (() => { const b = this.resolveBook(`${p.id}@${p.currentVersion}`); return { book: b, bookHash: bookHash(b) }; })() : {}),
         ...(withVersions ? { versions: this.versions(p.id).map(v => ({ ...v, book: this.resolveBook(v.ref), bookHash: bookHash(this.resolveBook(v.ref)) })) } : {}) });
       if (typeof scope === 'object') { const p = this.getPack(scope.pack); catIds = new Set([...p.categoryIds, p.surprise, p.final, ...(p.show ?? []).flatMap(x => (x.k === 'board' ? [] : [x.cat]))].filter(Boolean)); out.packs = [packRow(p, false)]; }
       else out.packs = this.listPacksView().map(p => packRow(p, true));
       const cats = this.listCategories().filter(c => !catIds || catIds.has(c.id));
-      out.categories = cats.map(c => ({ id: c.id, title: c.title, topic: c.topic, icon: c.icon, color: c.color, kind: c.kind, football: c.football, blurb: c.blurb, taskIds: c.taskIds, disabled: !!c.disabled }));
+      out.categories = cats.map(c => ({ id: c.id, title: c.title, topic: c.topic, icon: c.icon, color: c.color, kind: c.kind, football: c.football, blurb: c.blurb, taskIds: c.taskIds, disabled: !!c.disabled, ...(c.buzzer ? { buzzer: c.buzzer } : {}), ...(c.probes ? { probes: c.probes } : {}) }));
       const qids = new Set(cats.flatMap(c => c.taskIds));
-      const qs = this.listQuestions().filter(q => qids.has(q.id));
-      out.questions = qs.map(q => ({ id: q.id, topic: q.topic, archived: q.archived, task: q.task }));
+      const qs = this.listQuestions().filter(q => !catIds || qids.has(q.id));        // Gesamtsicherung: auch Fragen, die in keinem Abend stecken
+      out.questions = qs.map(q => ({ id: q.id, topic: q.topic, archived: q.archived, created: q.created, task: q.task }));
+      if (!catIds) { out.groups = this.db.prepare('SELECT * FROM groups').all(); out.plays = this.db.prepare('SELECT * FROM plays').all(); }
       out.scenes = wantScenes(qs);
     }
     out.counts = { questions: out.questions.length, categories: out.categories?.length ?? 0, scenes: out.scenes.length, packs: out.packs?.length ?? 0 };
@@ -651,7 +683,7 @@ export class ContentService {
         if (!id) continue;
         const t = this.now();
         this.db.prepare('INSERT INTO questions(id,mode,topic,data,archived,created,updated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET mode=excluded.mode, topic=excluded.topic, data=excluded.data, updated=excluded.updated')
-          .run(id, task.mode, topic, JSON.stringify(task), q.archived ? 1 : 0, t, t);
+          .run(id, task.mode, topic, JSON.stringify(task), q.archived ? 1 : 0, Number(q.created) > 0 && Number(q.created) < t ? Math.trunc(Number(q.created)) : t, t);
       }
       // ---- Kategorien (Verknüpfungen auf Fragen werden umgeschrieben)
       for (const c of Array.isArray(data.categories) ? data.categories : []) {
@@ -659,7 +691,7 @@ export class ContentService {
         const taskIds = (c.taskIds ?? []).map((x: string) => maps.q.get(x) ?? x);
         const missing = taskIds.filter((x: string) => !get('questions', x));
         if (missing.length) res.warnings.push(`Kategorie „${c.title}“: ${missing.length} Frage(n) fehlen und wurden nicht verknüpft`);
-        const cat = normalizeCategory({ ...c, taskIds: taskIds.filter((x: string) => !missing.includes(x)) });
+        const cat = normalizeCategory({ ...c, taskIds: taskIds.filter((x: string) => !missing.includes(x)), ...(Array.isArray(c.probes) ? { probes: c.probes.map((x: string) => maps.q.get(x) ?? x) } : {}) });
         const id = place('c', 'categories', 'c_', c.id, canonical(cat), res.categories);
         if (!id) continue;
         const t = this.now();
@@ -695,6 +727,10 @@ export class ContentService {
         }
         res.packResults.push(result);
       }
+      // ---- Spielgruppen und Historie: nur ergänzen, nie überschreiben
+      const S = (v: unknown, m = 200) => String(v ?? '').slice(0, m);
+      for (const g of Array.isArray(data.groups) ? data.groups : []) if (g?.id && g.name) this.db.prepare('INSERT OR IGNORE INTO groups(id,name,members,created,updated) VALUES(?,?,?,?,?)').run(S(g.id, 40), S(g.name, 40), S(g.members ?? '[]', 2000), Number(g.created) || t0, Number(g.updated) || t0);
+      for (const p of Array.isArray(data.plays) ? data.plays : []) if (p?.id && p.sig) this.db.prepare('INSERT OR IGNORE INTO plays(id,question,sig,mode,text,group_id,group_name,players,pack,practice,at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(S(p.id), p.question ? maps.q.get(p.question) ?? S(p.question, 80) : null, S(p.sig, 4000), S(p.mode, 20), S(p.text), p.group_id ? S(p.group_id, 40) : null, p.group_name ? S(p.group_name, 40) : null, S(p.players ?? '[]', 2000), S(p.pack, 80), p.practice ? 1 : 0, Number(p.at) || t0);
       res.idMap = { scenes: Object.fromEntries(maps.s), questions: Object.fromEntries(maps.q), categories: Object.fromEntries(maps.c), packs: Object.fromEntries(maps.p) };
     };
     if (data.checksum) {

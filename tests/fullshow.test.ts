@@ -306,7 +306,7 @@ test('Einsatz nur aus vorhandenen Punkten: 0 Punkte = kein positiver Einsatz, Ve
   host({ k: 'h.startShow' }); host({ k: 'h.introDone' });
   assert.ok(room.players.every(p => p.score === 200), 'identisches Startguthaben');
   // Spieler 1 verliert per Host-Korrektur alles
-  host({ k: 'h.adjust', pid: ids[1], delta: -500, note: 'Test' });
+  host({ k: 'h.adjust', pid: ids[1], delta: -200, note: 'Test' });
   assert.equal(room.players[1].score, 0);
   pl(room.players.findIndex(p => p.id === room.pickerId), { k: 'pick', tileId: 'v2-wahnsinnszahlen' });
   host({ k: 'h.begin' });

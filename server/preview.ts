@@ -1,4 +1,6 @@
 // Vorschau: spielt eine einzelne Aufgabe mit der ECHTEN Engine in einem flüchtigen Raum (nie gespeichert, nie mit echten Räumen verbunden).
+import { rankPlaces } from './lineup';
+import { validSlots } from './hilo';
 import type { Avatar, BuzzerOpts, TaskDef, TileDef, View } from '../shared/types';
 import { clueSecs } from '../shared/scoring';
 import { timelineSlot } from '../shared/scoring';
@@ -18,7 +20,7 @@ export const FORMULAS: Record<string, string> = {
   codebreak: 'Ohne Hinweis 100 %, mit 1/2/3 Hinweisen 75/50/25 %. Falsch = 0. Geschwindigkeit zählt nicht.',
   match: '50 Punkte je richtig verbundenem Paar, höchstens 300. Keine Minuspunkte, kein Zeitbonus – nur die Richtigkeit zählt. Die Zuordnung zählt, wie sie bei Ablauf der Zeit (oder bei der endgültigen Abgabe) steht.',
   link: 'Eine endgültige Antwort. Richtig nach Hinweis 1/2/3/4 = 300/225/150/75 Punkte, falsch oder keine Antwort = 0. Die Hinweisstufe bestimmt der Server beim Eingang der Antwort.',
-  vote: 'KICKBASE-KONSENS: Jeder wählt geheim einen Mitspieler. Die Wahl(en) mit den meisten Stimmen erhalten Punkte – bei Gleichstand alle häufigsten Wahlen. Man darf auch sich selbst wählen.',
+  vote: 'KONSENS: Jeder wählt geheim einen Mitspieler. Die Wahl(en) mit den meisten Stimmen erhalten Punkte – bei Gleichstand alle häufigsten Wahlen. Man darf auch sich selbst wählen.',
   pixel: 'Erkannt auf Stufe 1/2/3/4/5 = 300/240/180/120/60 Punkte, falsch = 0. Ein Versuch; die Stufe bestimmt der Server beim Eingang der Antwort.',
   duel: 'Duellsieger 250, Verlierer 0, Unentschieden je 75. Richtige Siegerprognose der Zuschauer 100 (bei Unentschieden kein Verlust). Nur das Wissen zählt, nicht die Schnelligkeit.',
   arena: 'Je überlebter Frage 50 Punkte, alle drei überlebt: zusätzlich 150 (max. 300). Wer falsch oder gar nicht antwortet, scheidet aus. Keine Minuspunkte.',
@@ -28,6 +30,7 @@ export const FORMULAS: Record<string, string> = {
   impostor: 'Hochstapler nicht enttarnt 300; enttarnt, aber Wort erraten 150; jeder, der den Hochstapler richtig verdächtigt, 100.',
   bluff: 'Richtige Antwort erkannt = Punkte (z. B. 200); für jeden Mitspieler, der auf deine erfundene Antwort hereinfällt, gibt es Täuschungspunkte (z. B. 100). Gleiche Lügen werden zusammengefasst. Die eigene Lüge ist nicht wählbar. Keine Minuspunkte.',
   hilo: 'Je richtiger Karte die eingestellten Punkte (Standard 100). Vergleich: alle tippen gleichzeitig, bei gleichem Wert sind beide Tipps richtig. Einordnen: reihum, zwei Fehler und man ist raus; bei gleichem Wert gilt jede angrenzende Stelle.',
+  lineup: 'Je richtig gelegter Karte die eingestellten Punkte (Standard 100). Falsch oder Zeit um kostet ein Leben, keine Punkte. Wer am Ende noch Leben und mindestens eine richtige Karte hat, bekommt den Bonus (Standard 100).',
   corridor: 'Nur Treffer zählen (Lösung liegt im Korridor): Punkte = Maximalpunkte × (1 − Breite ÷ (2 × |Lösung|)), mindestens 10 %. Schmal = viel, sehr breit = wenig, daneben = 0. Keine Minuspunkte.',
   twist: 'Richtiges Original = Punkte; Schnelligkeit zählt: sofort 100 %, kurz vor Ablauf 50 %. Falsch = 0, ein Versuch. Tippfehler werden bei längeren Begriffen toleriert.',
   unique: 'Nur eine gültige, einmalige Antwort bringt Punkte. Mehrfach genannte gültige Antworten und ungültige Antworten = 0. Bei „vollständiger Antwortliste“ wird Unbekanntes automatisch ungültig, sonst prüft der Showmaster.',
@@ -169,6 +172,16 @@ export function buildPreview(rawTask: unknown, scenes: Record<string, Scene>, me
         else { const w = ids.indexOf(v.turn), val = t.items[v.k].value; const good = v.line.findIndex((x: any) => x.value >= val); const s = good < 0 ? v.line.length : good; P(w, { k: 'submit', payload: { slot: w === 2 ? (s === 0 ? v.line.length : 0) : s } }); }
         if (i === 0) snap('Aufgedeckt'); if (i === 1) snap('Nächste Karte');
         H({ k: 'h.lock' });
+      }
+      break;
+    }
+    case 'lineup': {
+      snap('Karte aussuchen');
+      for (let i = 0; i < t.items.length * 2 && room.round!.stage === 'open'; i++) {
+        const v = eng.buildView(room, { role: 'host' }, now).round!.data, w = ids.indexOf(v.turn), card = v.pool[0].i; P(w, { k: 'submit', payload: { card } }); if (i === 0) snap('Karte gewählt');
+        const good = v.place === 'exact' ? rankPlaces(t, card).find(p => !v.at[p])! : validSlots(v.line.map((x: any) => x.value), t.items[card].value)[0], max = v.place === 'exact' ? -1 : v.line.length;
+        const bad = v.place === 'exact' ? t.items.map((_, x) => x).find(x => !v.at[x] && !rankPlaces(t, card).includes(x)) ?? good : good === 0 ? max : 0;
+        P(w, { k: 'submit', payload: { card, slot: i === 2 ? bad : good } }); if (i === 0) snap('Richtig gelegt'); if (i === 2) snap('Daneben'); H({ k: 'h.lock' }); if (i === 3) snap('Die Reihe wächst');
       }
       break;
     }

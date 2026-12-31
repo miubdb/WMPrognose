@@ -51,8 +51,8 @@ function useSounds(view: View | null, enabled: boolean) {
     if (rid === p.rid) {
       if (buzz && buzz !== p.buzz) play('lock');
       if (tried > (p.tried ?? 0)) play('wrong');
-      if (r?.mode === 'hilo' && res && !p.res) play(r.data.res.ok === false ? 'wrong' : 'correct');
-      if (st && st !== p.stage) { if ((st === 'open' || st === 'bet') && r?.mode !== 'hilo') play('start'); if (st === 'locked' || st === 'review') play('lock'); if (st === 'reveal') play(Object.values(r?.results ?? {}).some(x => x > 0) ? 'correct' : 'wrong'); }
+      if ((r?.mode === 'hilo' || r?.mode === 'lineup') && res && !p.res) play(r.data.res.ok === false ? 'wrong' : 'correct');
+      if (st && st !== p.stage) { if ((st === 'open' || st === 'bet') && r?.mode !== 'hilo' && r?.mode !== 'lineup') play('start'); if (st === 'locked' || st === 'review') play('lock'); if (st === 'reveal') play(Object.values(r?.results ?? {}).some(x => x > 0) ? 'correct' : 'wrong'); }
     }
     if (ph === 'scoreboard' && p.phase !== 'scoreboard') play('points');
     if (ph === 'ceremony' && view.ceremony && p.step !== view.ceremony.step) play(view.ceremony.step >= view.ceremony.steps - 1 ? 'win' : 'points');
@@ -108,6 +108,8 @@ function Explain({ round }: { round: RoundView }) {
   const fin = round.kind === 'final' && round.mode !== 'vote' && round.taskIndex === 0;
   return <div className="st expl"><div className="ei"><Icon n={fin ? 'cup' : round.mode} size="100%" /></div><Fit base={48} max={1.25} className="left"><h1 className="show">{fin ? 'Das Finale' : gameName(round)}</h1><ul>{(fin ? [`${round.scoredCount} Aufgaben, und es geht um richtig viele Punkte.`, 'Der Punktestand bleibt bis zum Schluss geheim.', `Los geht es mit: ${gameName(round)}`] : rulesOf(round)).map(r => <li key={r}>{r}</li>)}</ul>{round.practice ? <span className="probe">Erst eine Proberunde ohne Punkte</span> : <p className="gold">Bis zu {round.points} Punkte{round.scoredCount > 1 && !fin ? ' pro Aufgabe' : ''}</p>}</Fit></div>;
 }
+/** Spiele, in denen reihum gelegt wird und jeder Leben hat. */
+const byTurn = (r: RoundView) => r.mode === 'lineup' || r.mode === 'hilo' && r.data?.variant === 'place';
 const WORTH = new Set(['link', 'twist', 'pixel', 'sound']);
 function podOpts(view: View, round: RoundView): PodOpts {
   const d = round.data ?? {}, rev = round.reveal, marks = marksOf(view, round), b = round.buzzer, mood: Record<string, Mood> = {}, on: string[] = []; let dim = false, out: string[] = [];
@@ -116,18 +118,18 @@ function podOpts(view: View, round: RoundView): PodOpts {
     if (b?.on) { for (const i of b.tried) mood[i] = 'mist'; out = b.tried; if (b.active) { on.push(b.active); dim = true; } }
     if (round.mode === 'duel' && round.stage === 'bet') { on.push(...d.duelists); dim = true; }
     if (round.mode === 'panic') on.push(d.defuser);
-    if (round.mode === 'hilo' && d.variant === 'place') { if (d.turn) on.push(d.turn); out = Object.keys(d.lives ?? {}).filter(i => d.lives[i] <= 0); if (d.res) mood[d.res.pid] = d.res.ok ? 'jubel' : 'mist'; }
+    if (byTurn(round)) { if (d.turn) on.push(d.turn); out = Object.keys(d.lives ?? {}).filter(i => d.lives[i] <= 0); if (d.res) mood[d.res.pid] = d.res.ok ? 'jubel' : 'mist'; }
     if (round.mode === 'hilo' && d.variant === 'compare' && d.res) for (const p of view.players) mood[p.id] = d.res.right.includes(p.id) ? 'jubel' : 'mist';
     if (round.mode === 'arena') { out = view.players.filter(p => d.alive && !d.alive.includes(p.id)).map(p => p.id); for (const i of out) mood[i] = 'mist'; }
   }
-  return { marks, mood, on, dim, out, delta: rev ? round.results : undefined, practice: round.practice, lives: !rev && round.mode === 'hilo' && d.variant === 'place' ? d.lives : undefined, ticks: !rev && !b?.on && ['open', 'bet'].includes(round.stage) && !(round.mode === 'hilo' && (d.variant === 'place' || round.stage === 'bet')) && !(round.mode === 'arena' && round.stage === 'bet') && round.mode !== 'panic', bubbles: true };
+  return { marks, mood, on, dim, out, delta: rev ? round.results : undefined, practice: round.practice, lives: !rev && byTurn(round) ? d.lives : undefined, maxLives: d.maxLives, ticks: !rev && !b?.on && ['open', 'bet'].includes(round.stage) && !byTurn(round) && !(round.mode === 'hilo' && round.stage === 'bet') && !(round.mode === 'arena' && round.stage === 'bet') && round.mode !== 'panic', bubbles: true };
 }
 export function RoundScreen({ view, round, serverNow, still }: { view: View; round: RoundView; serverNow: () => number; still?: boolean }) {
   const [reeled, setReeled] = useState(still || view.room.reduced ? round.tileId : ''), first = round.stage === 'intro' && round.taskIndex === 0 && round.kind !== 'final';
   useEffect(() => { if (round.stage !== 'intro') setReeled(round.tileId); }, [round.stage, round.tileId]);
   if (round.stage === 'intro') return first && reeled !== round.tileId && view.room.format !== 'wall' ? <><Motif /><Reel key={round.tileId} round={round} onDone={() => setReeled(round.tileId)} /><Pods view={view} o={{ mood: {} }} share={0.24} /></> : <><Motif k={round.mode} /><Explain round={round} /><Pods view={view} share={0.24} /></>;
   const inWorth = WORTH.has(round.mode) && round.stage === 'open';
-  return <><Motif k={round.mode} /><Top round={round} right={round.stage !== 'reveal' && !(round.mode === 'hilo' && round.stage === 'bet') && !round.buzzer?.active ? <TopTimer round={round} serverNow={serverNow} /> : undefined} />
+  return <><Motif k={round.mode} /><Top round={round} right={round.stage !== 'reveal' && !((round.mode === 'hilo' || round.mode === 'lineup') && round.stage === 'bet') && !round.buzzer?.active ? <TopTimer round={round} serverNow={serverNow} /> : undefined} />
     <div className={`st m-${round.mode} s-${round.stage} ${inWorth ? 'w' : ''}`} key={round.rid + (round.reveal ? 'r' : '')}><Stage view={view} round={round} serverNow={serverNow} /></div>
     <Pods view={view} o={podOpts(view, round)} share={['geo', 'glitch', 'pixel'].includes(round.mode) ? 0.22 : 0.26} /><Bolt round={round} view={view} /></>;
 }

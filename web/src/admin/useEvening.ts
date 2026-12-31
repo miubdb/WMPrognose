@@ -7,13 +7,14 @@ import { GAMES } from '../../../shared/games';
 import { boardsFor, signature, stock, usualCount } from '../../../shared/plan';
 import { nameOf } from '../tv/meta';
 import { adm, errText, type Res } from './api';
+import { familiar } from './Groups';
 import { summary, useLib, type Cat, type Pack } from './lib';
 import { guard } from './ui';
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict';
 export type Boards = 'each' | 'two' | 'last' | 'own';
-interface CatEdit { taskIds?: string[]; title?: string; buzzer?: BuzzerOpts; kind?: Cat['kind'] }
-const COLOR: Record<string, string> = { geo: '#14d9c0', match: '#8b5cf6', rank: '#ec4899', glitch: '#38bdf8', estimate: '#f5b82e', link: '#3b82f6', unique: '#fb923c', bluff: '#ef4444', corridor: '#14d9c0', twist: '#8b5cf6', pixel: '#8b5cf6', duel: '#ec4899', arena: '#f5b82e', sound: '#14d9c0', timeline: '#38bdf8', panic: '#22c55e', impostor: '#3b82f6', vote: '#22c55e', hilo: '#14d9c0' };
+interface CatEdit { taskIds?: string[]; title?: string; buzzer?: BuzzerOpts; kind?: Cat['kind']; probes?: string[] }
+const COLOR: Record<string, string> = { geo: '#14d9c0', match: '#8b5cf6', rank: '#ec4899', glitch: '#38bdf8', estimate: '#f5b82e', link: '#3b82f6', unique: '#fb923c', bluff: '#ef4444', corridor: '#14d9c0', twist: '#8b5cf6', pixel: '#8b5cf6', duel: '#ec4899', arena: '#f5b82e', sound: '#14d9c0', timeline: '#38bdf8', panic: '#22c55e', impostor: '#3b82f6', vote: '#22c55e', hilo: '#14d9c0', lineup: '#3b82f6' };
 /** Neue Spielrunde in der Bibliothek anlegen. */
 export const createRound = (mode: Mode, kind: Cat['kind'], taskIds: string[]) => { const g = GAMES.find(x => x.mode === mode)!; return adm('POST', '/categories', { title: nameOf(mode).slice(0, 40), topic: MODE_LABEL[mode], icon: g.icon, color: COLOR[mode] ?? '#8b5cf6', kind, football: false, blurb: g.short.slice(0, 200), taskIds }); };
 export const withBoards = (games: ShowStep[], b: Boards): ShowStep[] => { const last = games.findIndex(s => s.k === 'final'), n = last < 0 ? games.length : last, at = new Set(b === 'two' ? boardsFor(n) : b === 'last' && n ? [n] : []); return games.flatMap((s, i) => (at.has(i) ? [{ k: 'board' } as ShowStep, s] : [s])); };
@@ -64,8 +65,9 @@ export function useEvening(id: string) {
   const usedSigs = () => new Set(view.rounds.flatMap(r => r.qs.map(q => signature(q.task))));
   /** Freie Fragen eines Spiels: vollständig, nicht archiviert, inhaltlich noch nicht im Abend. */
   const free = (m: Mode) => { const u = usedSigs(); return (stock(lib.qs).main.get(m) ?? []).filter(q => !u.has(signature(q.task))); };
+  const group = lib.groups.find(g => g.id === p.group), known = (qid: string) => { const q = lib.qById.get(qid); return q ? familiar(q, group) : null; };
   const add = async (m: Mode, kind: 'round' | 'final' = 'round', cat?: Cat): Promise<string | null> => {
-    let c = cat; if (!c) { const pick = !getFill(id) ? [] : free(m).sort(() => Math.random() - 0.5).sort((a, b) => (lib.qById.get(a.id)?.usedIn.length ?? 0) - (lib.qById.get(b.id)?.usedIn.length ?? 0)).slice(0, usualCount(m)); const r = await createRound(m, kind === 'final' ? 'final' : 'tile', pick.map(q => q.id)); if (!r.ok) { setErr(errText(r)); return null; } c = r.data as Cat; await lib.reload(); }
+    let c = cat; if (!c) { const pick = !getFill(id) ? [] : free(m).sort(() => Math.random() - 0.5).sort((a, b) => Number(!!known(a.id)) - Number(!!known(b.id)) || (lib.qById.get(a.id)?.usedIn.length ?? 0) - (lib.qById.get(b.id)?.usedIn.length ?? 0)).slice(0, usualCount(m)); const r = await createRound(m, kind === 'final' ? 'final' : 'tile', pick.map(q => q.id)); if (!r.ok) { setErr(errText(r)); return null; } c = r.data as Cat; await lib.reload(); }
     const g = games(ref.current.p.show ?? []).filter(s => kind !== 'final' || s.k !== 'final'), step: ShowStep = { k: kind === 'final' ? 'final' : c.kind === 'surprise' ? 'surprise' : 'round', cat: c.id }, f = g.findIndex(s => s.k === 'final'); g.splice(f < 0 ? g.length : f, 0, step); setGames(g); return c.id;
   };
   /** Wird die Runde auch in anderen Abenden verwendet, bekommt dieser Abend vor der ersten Änderung eine eigene Kopie. */
@@ -84,7 +86,7 @@ export function useEvening(id: string) {
   const copyMine = async () => { const r = await adm('POST', '/packs', { ...ref.current.p, name: (ref.current.p.name + ' (Kopie)').slice(0, 60) }); if (r.ok) { forget(); n.current = 0; changed.current = false; guard.dirty = false; await lib.reload(); return r.data.id as string; } setErr(errText(r)); return null; };
   const takeTheirs = async () => { forget(); n.current = 0; const d = await lib.reload(), x = d.packs.find(y => y.id === id); if (x) { base.current = x.updated; setP(x); setEdits({}); setStatus('saved'); setErr(''); } };
   const restore = () => { setP((ref.current.p = recover.p)); setEdits((ref.current.edits = recover.edits ?? {})); setRecover(null); touch(); };
-  return { p, setPack, setRules: (r: any) => setPack(o => ({ rules: { ...o.rules, ...r } })), status, err, clearErr: () => setErr(''), flush, sync, peek, serverErrs, view, boards, setBoards: (b: Boards) => setGames(games(ref.current.p.show ?? []), b), free, add, change, move, remove, surprise, problems, copyMine, takeTheirs, recover, restore, dropRecover: () => { forget(); setRecover(null); } };
+  return { p, group, setPack, setRules: (r: any) => setPack(o => ({ rules: { ...o.rules, ...r } })), status, err, clearErr: () => setErr(''), flush, sync, peek, serverErrs, view, boards, setBoards: (b: Boards) => setGames(games(ref.current.p.show ?? []), b), free, add, change, move, remove, surprise, problems, copyMine, takeTheirs, recover, restore, dropRecover: () => { forget(); setRecover(null); } };
 }
 export type Evening = ReturnType<typeof useEvening>;
 /** Eigene Verteilung der Zwischenstände: jeder bleibt hinter derselben Zahl von Spielen, das Finale bleibt am Ende. */

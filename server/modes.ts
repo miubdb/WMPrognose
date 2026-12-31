@@ -10,6 +10,7 @@ import { NEW_MODES } from './newmodes';
 import { mediaToken, NEW_MODES2 } from './newmodes2';
 import { buzzable } from './buzzer';
 import { hilo } from './hilo';
+import { lineup } from './lineup';
 import { SCENES, diffZones, variantItems, type Scene } from '../shared/scenes';
 import { parseNumber } from '../shared/util';
 
@@ -268,7 +269,7 @@ const estimate: ModeImpl = {
       if (!b || b.amount <= 0) continue;
       const have = balanceOf(c, p.id) + (res[p.id]?.points ?? 0) + (res[p.id]?.best ? bonus : 0);
       const won = winners.includes(b.target);
-      const delta = won ? b.amount : -Math.min(b.amount, have);
+      const delta = won ? b.amount : -Math.min(b.amount, Math.max(0, have));
       entries.push({ pid: p.id, delta, label: `${won ? 'Einsatz gewonnen' : 'Einsatz verloren'} (${b.amount} auf ${nm(c, b.target)})` });
       bets.push({ pid: p.id, target: b.target, amount: b.amount, won, delta });
     }
@@ -516,15 +517,15 @@ const match: ModeImpl = {
     });
     return {
       entries: rows.filter(r => r.submitted).map(r => ({ pid: r.pid, delta: r.points, label: `${r.correct} von ${MATCH_PAIRS} Paaren richtig` })),
-      reveal: { pairs: t.pairs, order: t.order, right: t.order.map(i => t.pairs[i].right), explain: t.explain, rows, pointsPerPair: MATCH_PAIR_POINTS },
+      reveal: { media: t.pairs.some(p => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : undefined, pairs: t.pairs.map(p => ({ left: p.left, right: p.right, ...(p.leftImg ? { li: true } : {}), ...(p.rightImg ? { ri: true } : {}) })), order: t.order, right: t.order.map(i => t.pairs[i].right), explain: t.explain, rows, pointsPerPair: MATCH_PAIR_POINTS },
     };
   },
   view(c, a) {
     const t = c.task as MatchTask;
     // Die rechte Spalte wird nur in gemischter Anzeigereihenfolge ausgeliefert; die Zuordnung (order) bleibt auf dem Server.
-    const base: any = { prompt: t.prompt, left: t.pairs.map(p => p.left), right: t.order.map(i => t.pairs[i].right), n: MATCH_PAIRS, pointsPerPair: MATCH_PAIR_POINTS };
+    const base: any = { prompt: t.prompt, media: t.pairs.some(p => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : undefined, leftImg: t.pairs.map(p => !!p.leftImg), rightImg: t.order.map(i => !!t.pairs[i].rightImg), left: t.pairs.map(p => p.left), right: t.order.map(i => t.pairs[i].right), n: MATCH_PAIRS, pointsPerPair: MATCH_PAIR_POINTS };
     if (a.role === 'player' && a.pid) { const pm = c.round.pm[a.pid]; base.mine = { pairs: pm?.pairs ?? blankPairs(), final: !!pm?.final }; }
-    if (a.role === 'host') base.solution = t.pairs.map(p => `${p.left} = ${p.right}`);
+    if (a.role === 'host') base.solution = t.pairs.map(p => `${p.left || 'Bild'} = ${p.right || 'Bild'}`);
     return base;
   },
 };
@@ -611,10 +612,12 @@ const link: ModeImpl = {
 };
 
 // =====================================================================
-// KICKBASE-KONSENS (nur Finale): geheime Wahl eines Mitspielers, Punkte für die Wahl mit den meisten Stimmen
+// KONSENS (nur Finale): geheime Wahl eines Mitspielers, Punkte für die Wahl mit den meisten Stimmen
 // =====================================================================
 export const HOST_CANDIDATE = 'host:candidate';
-const validTarget = (c: Ctx, tg: string) => c.players.some(x => x.id === tg) || (tg === HOST_CANDIDATE && !!(c.task as VoteTask).candidate);
+/** Showmaster als Antwort: je Frage eingetragen oder für den ganzen Abend. */
+const candOf = (c: Ctx): string | undefined => (c.task as VoteTask).candidate || c.rules?.hostName || undefined;
+const validTarget = (c: Ctx, tg: string) => c.players.some(x => x.id === tg) || (tg === HOST_CANDIDATE && !!candOf(c));
 const voteVotes = (c: Ctx) => {
   const counts: Record<string, string[]> = {};
   for (const p of c.players) { const tg = c.round.pm[p.id]?.target; if (tg && validTarget(c, tg)) (counts[tg] ??= []).push(p.id); }
@@ -642,20 +645,20 @@ const vote: ModeImpl = {
     // Konsens nur ab zwei Stimmen; bei Gleichstand zählen alle Spitzenwahlen (jede hat dann mindestens zwei Stimmen). Einzelstimmen für alle = 0 Punkte.
     const winners = max >= 2 ? Object.entries(counts).filter(([, v]) => v.length === max).map(([k]) => k) : [];
     const rows = c.players.map(p => { const tg = c.round.pm[p.id]?.target ?? null; const ok = !!tg && winners.includes(tg); return { pid: p.id, target: tg, correct: ok, points: ok ? t.points : 0 }; });
-    const cand = t.candidate ? [{ pid: HOST_CANDIDATE, name: t.candidate, host: true }] : [];
+    const cn = candOf(c), cand = cn ? [{ pid: HOST_CANDIDATE, name: cn, host: true }] : [];
     return {
-      entries: rows.filter(r => r.target).map(r => ({ pid: r.pid, delta: r.points, label: r.correct ? `Konsens: ${r.target === HOST_CANDIDATE ? t.candidate : nm(c, r.target!)}` : 'kein Konsens' })),
-      reveal: { prompt: t.prompt, explain: t.explain, points: t.points, winners, max, noConsensus: winners.length === 0, candidate: t.candidate ?? null,
+      entries: rows.filter(r => r.target).map(r => ({ pid: r.pid, delta: r.points, label: r.correct ? `Konsens: ${r.target === HOST_CANDIDATE ? cn : nm(c, r.target!)}` : 'kein Konsens' })),
+      reveal: { prompt: t.prompt, explain: t.explain, points: t.points, winners, max, noConsensus: winners.length === 0, candidate: cn ?? null,
         counts: [...c.players.map(p => ({ pid: p.id, votes: (counts[p.id] ?? []).length, voters: counts[p.id] ?? [] })), ...cand.map(x => ({ pid: x.pid, name: x.name, host: true, votes: (counts[x.pid] ?? []).length, voters: counts[x.pid] ?? [] }))].sort((a, b) => b.votes - a.votes), rows },
     };
   },
   view(c, a) {
     const t = c.task as VoteTask;
-    const base: any = { prompt: t.prompt, points: t.points, answeredCount: c.players.filter(p => !!c.round.pm[p.id]?.target).length, playerCount: c.players.length, candidate: t.candidate ? { id: HOST_CANDIDATE, name: t.candidate } : null };
+    const base: any = { prompt: t.prompt, points: t.points, answeredCount: c.players.filter(p => !!c.round.pm[p.id]?.target).length, playerCount: c.players.length, candidate: candOf(c) ? { id: HOST_CANDIDATE, name: candOf(c) } : null };
     if (a.role === 'player' && a.pid) base.mine = c.round.pm[a.pid]?.target ?? null;
     return base;
   },
 };
 
-export const MODES: Record<TaskDef['mode'], ModeImpl> = { geo, rank, estimate, glitch, codebreak: code, unique, match, link: buzzable(link), vote, ...NEW_MODES, twist: buzzable(NEW_MODES.twist), ...NEW_MODES2, pixel: buzzable(NEW_MODES2.pixel), sound: buzzable(NEW_MODES2.sound), hilo };
+export const MODES: Record<TaskDef['mode'], ModeImpl> = { geo, rank, estimate, glitch, codebreak: code, unique, match, link: buzzable(link), vote, ...NEW_MODES, twist: buzzable(NEW_MODES.twist), ...NEW_MODES2, pixel: buzzable(NEW_MODES2.pixel), sound: buzzable(NEW_MODES2.sound), hilo, lineup };
 export { rankPairs };

@@ -45,7 +45,7 @@ test('Buzzer: falsche Antwort gibt für die anderen wieder frei, Minuspunkte, We
   x.adv(5000); x.buzz(0); x.adv(200); x.host({ k: 'h.judge', ok: false }); const b = x.view(0).round!.buzzer!; assert.equal(b.state, 'out'); assert.equal(x.view(1).round!.buzzer!.state, 'ready');
   assert.equal(x.buzz(0).ok, false); const left = x.room.round!.deadline! - x.g.now; assert.ok(left > 14_000 && left <= 15_100, 'Restzeit bleibt erhalten: ' + left);
   x.adv(20_000); assert.equal(x.view('tv').round!.data.level, 1); x.buzz(1); assert.equal(x.view('tv').round!.buzzer!.worth, 225);   // einziger Verbliebener: sofort entschieden
-  x.host({ k: 'h.judge', ok: false }); assert.equal(x.room.round!.stage, 'reveal'); assert.equal(x.score(0), 450); assert.equal(x.score(1), 0, 'nie unter null');
+  x.host({ k: 'h.judge', ok: false }); assert.equal(x.room.round!.stage, 'reveal'); assert.equal(x.score(0), 450); assert.equal(x.score(1), -50, 'Minuspunkte bleiben stehen');
 });
 test('Buzzer: Reihenfolge „nächster Schnellster“ und „Frage beenden“', () => {
   const x = game(3, [tile('a', [L(), L()], { buzzer: { ...BZ, wrong: 'next' } })]); x.host({ k: 'h.begin' }); x.adv(500); x.buzz(2, 60); x.buzz(0, 20); x.adv(200);

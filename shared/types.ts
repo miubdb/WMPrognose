@@ -1,7 +1,7 @@
 // Gemeinsame Typen für Server, Inhalte und Client.
 
 /** 'codebreak' ist ein Altmodus: wird nicht mehr angeboten, bestehende Inhalte/Pakete bleiben aber les- und spielbar. */
-export type Mode = 'geo' | 'rank' | 'estimate' | 'glitch' | 'codebreak' | 'unique' | 'match' | 'link' | 'vote' | 'bluff' | 'corridor' | 'twist' | 'pixel' | 'duel' | 'arena' | 'sound' | 'timeline' | 'panic' | 'impostor' | 'hilo';
+export type Mode = 'geo' | 'rank' | 'estimate' | 'glitch' | 'codebreak' | 'unique' | 'match' | 'link' | 'vote' | 'bluff' | 'corridor' | 'twist' | 'pixel' | 'duel' | 'arena' | 'sound' | 'timeline' | 'panic' | 'impostor' | 'hilo' | 'lineup';
 export type MapKind = 'world' | 'europe' | 'germany';
 
 // ---------- Avatar ----------
@@ -105,7 +105,7 @@ export interface UniqueTask {
 export interface MatchTask {
   mode: 'match';
   prompt: string;
-  pairs: { left: string; right: string }[];
+  pairs: { left: string; right: string; leftImg?: string; rightImg?: string }[];
   order: number[];
   seconds: number;
   /** abgeleitet: 6 × 50 */
@@ -133,7 +133,7 @@ export interface CorridorTask { mode: 'corridor'; prompt: string; unit: string; 
 /** VERDREHTE WELT: Ein bekannter Titel/Begriff wurde ins Gegenteil verdreht – wie lautet das Original? */
 export interface TwistTask { mode: 'twist'; prompt: string; twisted: string; answer: string; accept: string[]; seconds: number; points: number; explain: string }
 /** PIXELPANIK: Ein Bild wird stufenweise schärfer (Stufen vorab erzeugt, Originalstufe nur auf dem TV). */
-export interface PixelTask { mode: 'pixel'; prompt: string; answer: string; accept: string[]; levels: string[]; levelSeconds: number; points: number; explain: string }
+export interface PixelTask { mode: 'pixel'; prompt: string; answer: string; accept: string[]; levels: string[]; /** Stärke der Verpixelung, mit der die Stufen erzeugt wurden (fehlt = frühere Stufen) */ strength?: 1 | 2 | 3; levelSeconds: number; points: number; explain: string }
 export interface McQuestion { q: string; options: string[]; correct: number }
 /** DUELL DER DEPPEN: Zwei Spieler duellieren sich in drei Multiple-Choice-Fragen, die anderen tippen auf den Sieger. */
 export interface DuelTask { mode: 'duel'; prompt: string; questions: McQuestion[]; seconds: number; points: number; explain: string }
@@ -145,6 +145,9 @@ export interface SoundTask { mode: 'sound'; prompt: string; answer: string; acce
 export interface TimelineTask { mode: 'timeline'; prompt: string; anchors: { year: number; label: string }[]; answerYear: number; answerLabel: string; seconds: number; points: number; explain: string }
 /** HIGHER OR LOWER: Karten mit Zahlenwert; 'compare' = höher oder niedriger, 'place' = in die Reihe einordnen. items[0] liegt zu Beginn offen. */
 export interface HiloTask { mode: 'hilo'; prompt: string; variant: 'compare' | 'place'; unit: string; /** Datenstand, z. B. „Stand 2025“ */ asof?: string; lowLabel?: string; highLabel?: string; items: { name: string; value: number; image?: string }[]; seconds: number; /** Punkte je richtiger Karte */ points: number; explain: string }
+/** AUS DER REIHE: Reihum sucht sich jeder eine Karte aus und ordnet sie ein. 'line' = wachsende Reihe, 'rank' = feste Rangplätze (value = Rang). */
+export interface LineupItem { name: string; value: number; image?: string; /** Zusatz zum Wert, z. B. „71 Tore“ – erscheint erst, wenn die Karte liegt */ note?: string }
+export interface LineupTask { mode: 'lineup'; prompt: string; variant: 'line' | 'rank'; /** nur Rangliste: genau den Rang treffen oder zwischen bekannte Karten legen */ place: 'exact' | 'between'; unit: string; asof?: string; lowLabel?: string; highLabel?: string; items: LineupItem[]; /** Index der Startkarte */ start: number; lives: number; seconds: number; /** Punkte je richtiger Karte */ points: number; /** Zusatzpunkte für alle, die am Ende noch Leben haben */ bonus: number; explain: string }
 /** Buzzer-Regeln einer Spielrunde. wrong: was nach einer falschen Antwort passiert. */
 export interface BuzzerOpts { on: boolean; wrong: 'open' | 'next' | 'end'; minus: number; answerSeconds: number }
 export interface BuzzerView {
@@ -158,10 +161,10 @@ export interface PanicTask { mode: 'panic'; prompt: string; code: string; clues:
 /** HOCHSTAPLER: Alle kennen ein geheimes Wort – bis auf einen. Hinweise geben, den Hochstapler enttarnen. */
 export interface ImpostorTask { mode: 'impostor'; prompt: string; word: string; accept: string[]; seconds: number; voteSeconds: number; points: number; explain: string }
 /** Proberunde: interaktive Beispielaufgabe ohne Wertung (Punkte werden nie vergeben). */
-export interface TaskBase { practice?: boolean; /** Redaktionshinweis: offene Prüfpflicht / Vorbehalt – erscheint als Warnung bei der Paketprüfung */ review?: string }
+export interface TaskBase { practice?: boolean; /** Antwortart nur für diese Frage (fehlt = wie die Runde) */ answerBy?: 'buzzer' | 'input'; /** Bild zur Auflösung (data:-URI), erscheint erst mit der Lösung am Fernseher */ image?: string; /** Redaktionshinweis: offene Prüfpflicht / Vorbehalt – erscheint als Warnung bei der Paketprüfung */ review?: string }
 /** KICKBASE-KONSENS (nur Finale): alle beantworten dieselbe Gruppenfrage, indem sie geheim einen Mitspieler wählen; Punkte für die Wahl(en) mit den meisten Stimmen. */
 export interface VoteTask { mode: 'vote'; prompt: string; seconds: number; points: number; explain: string; /** zusätzlicher wählbarer Kandidat ohne Spielerkonto (z. B. „Michael (Showmaster)“) */ candidate?: string }
-export type TaskDef = (GeoTask | RankTask | EstimateTask | GlitchTask | CodeTask | UniqueTask | MatchTask | LinkTask | VoteTask | BluffTask | CorridorTask | TwistTask | PixelTask | DuelTask | ArenaTask | SoundTask | TimelineTask | PanicTask | ImpostorTask | HiloTask) & TaskBase;
+export type TaskDef = (GeoTask | RankTask | EstimateTask | GlitchTask | CodeTask | UniqueTask | MatchTask | LinkTask | VoteTask | BluffTask | CorridorTask | TwistTask | PixelTask | DuelTask | ArenaTask | SoundTask | TimelineTask | PanicTask | ImpostorTask | HiloTask | LineupTask) & TaskBase;
 
 /** Regeln eines Spielepakets (fairere Verteilung bei freier Kategorienwahl, Startguthaben). */
 export interface PackRules {
@@ -180,6 +183,8 @@ export interface PackRules {
   uniquePoints?: number;
   /** Fester Ablauf: nach jeder Runde automatisch ein Zwischenstand („Marktwert-Update“) */
   boardEveryRound?: boolean;
+  /** KONSENS: Name des Showmasters, wenn er zur Wahl stehen soll (spielt nicht mit, bekommt keine Punkte) */
+  hostName?: string;
   /** Vorauswahl beim Öffnen des Raums: Showformat und Zahl der Teams (fehlt = klassisch, Einzelwertung) */
   format?: 'fixed' | 'wall' | 'random'; teams?: number;
 }
@@ -232,6 +237,8 @@ export interface PlayerPublic {
   connected: boolean;
   answered: boolean;
   seatReleased: boolean;
+  /** virtueller Mitspieler im Testmodus */
+  bot?: boolean;
   joinedOrder: number;
   teamId?: string;
 }
@@ -322,6 +329,8 @@ export interface View {
     /** Automatik: nächster Schritt von selbst (at = Serverzeit, null = wartet auf den Showmaster) */
     auto?: { on: boolean; at: number | null };
     teams?: TeamView[];
+    /** Testshow: zählt nicht zur Fragenhistorie */
+    test?: boolean;
   };
   players: PlayerPublic[];
   wall: null | { tiles: TileView[]; pickerId: string | null; pickNo: number; pickerMayPick: boolean };
@@ -329,7 +338,7 @@ export interface View {
   scoreboard: ScoreboardView | null;
   ceremony: null | { step: number; steps: number; stepTitle: string; standings: { id: string; score: number; delta: number; place: number }[]; teams?: { id: string; score: number; place: number }[] };
   me?: { id: string; recovery: string; score: number | null; rank: number | null };
-  host?: { pin: string; recoveries: Record<string, string>; log: LogLine[]; scoreLog: ScoreEntry[]; tilesLeft: string[]; planNext: string; undo: string | null; pickRule?: PickRule };
+  host?: { pin: string; recoveries: Record<string, string>; log: LogLine[]; scoreLog: ScoreEntry[]; tilesLeft: string[]; planNext: string; undo: string | null; pickRule?: PickRule; /** verbundene Fernseher */ tvs: number; group?: string };
   isPicker?: boolean;
 }
 
@@ -397,6 +406,7 @@ export type Action =
   | { k: 'h.buzz'; op: 'open' | 'lock' | 'give'; pid?: string }
   | { k: 'h.buzzer'; opts: BuzzerOpts }               // Buzzer für die laufende Runde ein-/ausschalten (vor dem Start)
   | { k: 'h.mark'; pid: string; points: number }      // Bewertung dieser Aufgabe korrigieren
+  | { k: 'h.turn'; op: 'skip' | 'ok' | 'no' }         // AUS DER REIHE: Zug überspringen bzw. letzte Entscheidung korrigieren
   | { k: 'h.teams'; n: number }                       // 0 = Einzelwertung, sonst 2–4 Teams (automatisch verteilt)
   | { k: 'h.setTeam'; pid: string; teamId: string }
   | { k: 'h.teamName'; teamId: string; name: string }

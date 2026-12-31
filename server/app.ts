@@ -80,7 +80,7 @@ export class App {
   roomUsage(): Record<string, { rooms: number; finished: number; last: number | null }> {
     const out: Record<string, { rooms: number; finished: number; last: number | null }> = {};
     for (const r of this.rooms.values()) {
-      if (!r.bookId || !r.players.length) continue;                    // leere Räume (nie gespielt) zählen nicht
+      if (!r.bookId || !r.players.length || r.test) continue;                    // leere Räume (nie gespielt) zählen nicht
       const id = r.bookId.split('@')[0]; const u = (out[id] ??= { rooms: 0, finished: 0, last: null });
       u.rooms++; if (r.phase === 'ceremony' || r.phase === 'ended') u.finished++; u.last = Math.max(u.last ?? 0, r.createdAt);
     }
@@ -109,6 +109,7 @@ export class App {
     this.auth = new AdminAuth(this.store, opts.adminPassword, this.clock);
     this.adminCtx = { auth: this.auth, content: this.content, roomCount: () => this.rooms.size, mode: 'local', backup: () => this.backupBuffer(), preInstallBackup: () => this.preInstallBackup(), roomUsage: () => this.roomUsage() };
     this.engine = new Engine((id: string) => this.content.resolveBook(id));
+    this.engine.onPlayed = (room, tile, i, now) => { try { this.content.recordPlay({ room: `${room.code}@${room.createdAt}`, tile, taskIndex: i, pack: room.bookId ?? '', group: room.group, players: this.engine.active(room).map(p => p.name), at: now }); } catch (e) { console.error('Historie nicht gespeichert:', e); } };
     for (const r of this.store.loadAll()) this.rooms.set(r.code, r);
     this.store.deleteOlderThan(this.clock() - 14 * 24 * 3600 * 1000);
     this.http = createHttp((req, res) => { this.handleHttp(req, res).catch(e => { if (e instanceof ApiError) return this.json(res, e.status, { err: e.message }); console.error(e); this.json(res, 500, { err: 'server_error' }); }); });
@@ -151,11 +152,14 @@ export class App {
   broadcast(room: Room) {
     for (const c of this.conns) if (c.room === room) this.sendState(c);
   }
+  /** Der Showmaster sieht sofort, ob ein Fernseher verbunden ist. */
+  private toHosts(room: Room) { for (const c of this.conns) if (c.room === room && c.role === 'host') this.sendState(c); }
   commit(room: Room) { this.persist(room); this.broadcast(room); }
 
   private syncLive() {
-    this.engine.liveSet.clear();
-    for (const c of this.conns) if (c.role === 'player' && c.pid && c.ws.readyState === WebSocket.OPEN) this.engine.liveSet.add(c.room.code + ':' + c.pid);
+    this.engine.liveSet.clear(); this.engine.tvCount.clear();
+    for (const c of this.conns) if (c.role === 'tv' && c.ws.readyState === WebSocket.OPEN) this.engine.tvCount.set(c.room.code, (this.engine.tvCount.get(c.room.code) ?? 0) + 1);
+      else if (c.role === 'player' && c.pid && c.ws.readyState === WebSocket.OPEN) this.engine.liveSet.add(c.room.code + ':' + c.pid);
   }
 
   tick() {
@@ -180,7 +184,7 @@ export class App {
       if (p) p.lastSeen = this.clock();
       this.syncLive();
       if (changed) changed.add(c.room); else { this.engine.bump(c.room); this.commit(c.room); }
-    }
+    } else if (c.role === 'tv') { this.syncLive(); this.toHosts(c.room); }
   }
 
   // ----------------------------------------------------------- WebSocket
@@ -213,7 +217,7 @@ export class App {
         this.conns.add(c);
         this.send(c, { t: 'hello_ok', role: c.role, now: this.clock() });
         if (c.role === 'player') { this.syncLive(); this.engine.bump(room); this.commit(room); } // Host sieht "verbunden"
-        else this.sendState(c);
+        else { this.sendState(c); if (c.role === 'tv') { this.syncLive(); this.toHosts(room); } }
         return;
       }
       if (!conn) return;
@@ -279,6 +283,7 @@ export class App {
     if (parts[1] === 'admin') return handleAdmin(this.adminCtx, req, res, parts, _url, limit => this.body(req, limit));
     if (path === '/api/netinfo') return this.json(res, 200, netInfo((this.http.address() as any)?.port ?? 8080, this.opts.publicHost));
     if (path === '/api/packs' && req.method === 'GET') return this.json(res, 200, this.content.listPublished());
+    if (path === '/api/groups' && req.method === 'GET') return this.json(res, 200, this.content.listGroups().map(g => ({ id: g.id, name: g.name })));      // nur Namen, keine Teilnehmer
     if (parts[1] !== 'rooms') return this.json(res, 404, { err: 'not_found' });
     if (req.method === 'POST' && parts.length === 2) {
       const b = await this.body(req);
@@ -290,7 +295,7 @@ export class App {
       const flow: 'show' | 'classic' = b.flow === 'classic' || b.flow === 'show' ? b.flow : flows.show ? 'show' : 'classic';        // Standard: fester Showablauf, sofern das Paket ihn enthält
       if (!flows[flow]) return this.json(res, 400, { err: 'flow_unsupported', message: flow === 'show' ? 'Dieses Paket hat keinen festen Showablauf.' : 'Dieses Paket unterstützt den klassischen Modus nicht.' });
       const code = Engine.newCode(c => this.rooms.has(c));
-      const { room, hostKey } = this.engine.newRoom(code, now, pick.ref, flow, { format: ['wall', 'random'].includes(b.format) ? b.format : 'fixed', pickRule: ['last', 'winner'].includes(b.pickRule) ? b.pickRule : 'turns', auto: b.auto === true, noPractice: b.noPractice === true, teams: Math.max(0, Math.min(4, Math.trunc(Number(b.teams)) || 0)) });
+      const { room, hostKey } = this.engine.newRoom(code, now, pick.ref, flow, { format: ['wall', 'random'].includes(b.format) ? b.format : 'fixed', pickRule: ['last', 'winner'].includes(b.pickRule) ? b.pickRule : 'turns', auto: b.auto === true, noPractice: b.noPractice === true, teams: Math.max(0, Math.min(4, Math.trunc(Number(b.teams)) || 0)), bots: Math.max(0, Math.min(8, Math.trunc(Number(b.bots)) || 0)), group: ((g?: { id: string; name: string }) => (g ? { id: g.id, name: g.name } : undefined))(this.content.listGroups().find(g => g.id === b.group)) });
       this.rooms.set(code, room);
       this.persist(room);
       return this.json(res, 200, { code, hostKey, hostPin: room.hostPin, pack: pick.name, version: pick.version, flow: room.flow });

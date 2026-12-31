@@ -1,20 +1,21 @@
 // Schnellstart: stellt aus vorhandenen Fragen einen fertigen Spieleabend zusammen. Läuft vollständig lokal und nachvollziehbar (kein KI-Dienst).
 import type { Mode, TaskDef } from './types';
 import { OVERHEAD, taskSeconds } from './timing';
+import { BUZZER_MODES } from './validate';
 
 export interface PlanQuestion { id: string; mode: Mode; topic: string; task: TaskDef; archived?: boolean; problems?: string[] }
-export interface PlanOpts { minutes: number; players: number; topics?: string[]; exclude?: Mode[]; practice?: boolean; seed?: number }
+export interface PlanOpts { minutes: number; players: number; topics?: string[]; exclude?: Mode[]; practice?: boolean; seed?: number; /** kennt die Spielgruppe die Frage schon? Bekannte kommen zuletzt dran */ known?: (q: PlanQuestion) => boolean }
 export interface PlanRound { mode: Mode; ids: string[]; final?: boolean; minutes: number }
 export interface Plan { rounds: PlanRound[]; boards: number[]; minutes: number; notes: string[] }
 
-export const PLAN_MODES: Mode[] = ['geo', 'match', 'rank', 'unique', 'glitch', 'estimate', 'link', 'bluff', 'corridor', 'twist', 'pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor', 'hilo'];
+export const PLAN_MODES: Mode[] = ['geo', 'match', 'rank', 'unique', 'glitch', 'estimate', 'link', 'bluff', 'corridor', 'twist', 'pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor', 'hilo', 'lineup'];
 /** Ab wie vielen Spielern ein Spiel Spaß macht. */
 export const MIN_PLAYERS: Partial<Record<Mode, number>> = { impostor: 3, bluff: 3, unique: 3, vote: 3 };
 /** Fragen je Spiel: [wenige, normal, viele] – Spiele mit langen Aufgaben brauchen weniger. */
-const COUNT: Partial<Record<Mode, [number, number, number]>> = { duel: [1, 2, 2], arena: [1, 2, 2], panic: [1, 2, 2], impostor: [1, 2, 2], hilo: [1, 2, 2], bluff: [2, 3, 4], estimate: [2, 3, 4], rank: [2, 3, 5], match: [2, 3, 4] };
+const COUNT: Partial<Record<Mode, [number, number, number]>> = { duel: [1, 2, 2], arena: [1, 2, 2], panic: [1, 2, 2], impostor: [1, 2, 2], hilo: [1, 2, 2], lineup: [1, 1, 2], bluff: [2, 3, 4], estimate: [2, 3, 4], rank: [2, 3, 5], match: [2, 3, 4] };
 const FINALES: Mode[] = ['estimate', 'link', 'rank', 'geo', 'match'];
 /** Ähnliche Spiele nicht direkt nacheinander. */
-const KIND: Partial<Record<Mode, string>> = { geo: 'bild', glitch: 'bild', pixel: 'raten', sound: 'raten', link: 'raten', twist: 'raten', estimate: 'zahl', corridor: 'zahl', hilo: 'zahl', timeline: 'zahl', rank: 'ordnen', match: 'ordnen', duel: 'quiz', arena: 'quiz', unique: 'reden', bluff: 'reden', impostor: 'reden', panic: 'reden' };
+const KIND: Partial<Record<Mode, string>> = { geo: 'bild', glitch: 'bild', pixel: 'raten', sound: 'raten', link: 'raten', twist: 'raten', estimate: 'zahl', corridor: 'zahl', hilo: 'zahl', lineup: 'ordnen', timeline: 'zahl', rank: 'ordnen', match: 'ordnen', duel: 'quiz', arena: 'quiz', unique: 'reden', bluff: 'reden', impostor: 'reden', panic: 'reden' };
 
 const norm = (s: unknown) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
 /** Inhaltlicher Fingerabdruck: dieselbe Frage kann mehrfach in der Bibliothek liegen (Kopien, leicht geänderte Fassungen). */
@@ -23,11 +24,12 @@ export function signature(t: TaskDef): string {
   switch (t.mode) {
     case 'geo': return 'geo:' + norm(t.answer.label.split(',')[0]);
     case 'rank': return 'rank:' + list(t.items.map(i => i.text));
-    case 'match': return 'match:' + list(t.pairs.map(p => p.left));
+    case 'match': return 'match:' + list(t.pairs.map((p, i) => p.left || p.right || `bild${i}${(p.leftImg ?? '').length}`));
     case 'glitch': return 'glitch:' + t.scene;
     case 'link': case 'pixel': case 'sound': case 'twist': return t.mode + ':' + norm(x.answer);
     case 'impostor': return 'impostor:' + norm(t.word);
     case 'hilo': return 'hilo:' + list(t.items.map(i => i.name));
+    case 'lineup': return 'lineup:' + list(t.items.map(i => i.name));
     case 'duel': case 'arena': return t.mode + ':' + list(t.questions.map(q => q.q));
     default: return t.mode + ':' + norm(x.prompt).replace(/kopie$/, '');
   }
@@ -54,17 +56,18 @@ function rng(seed: number) { let a = seed >>> 0 || 1; return () => { a = (a + 0x
 function mix<T>(a: T[], r: () => number): T[] { const o = a.slice(); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
 
 const taskSecs = (q: { task: TaskDef }) => { const s = taskSeconds(q.task); return s.play + s.reveal + OVERHEAD.begin + OVERHEAD.lock + OVERHEAD.next; };
-export const roundSecs = (qs: { task: TaskDef }[], final = false) => (final ? OVERHEAD.rulesSpecial + qs.length * 50 : OVERHEAD.rules) + qs.reduce((a, q) => a + taskSecs(q), 0);
+/** Buzzerfragen sind meist schneller entschieden, dafür hört und bewertet der Showmaster jede Antwort. */
+export const roundSecs = (qs: { task: TaskDef }[], final = false, buzzer = false) => (final ? OVERHEAD.rulesSpecial + qs.length * 50 : OVERHEAD.rules) + qs.reduce((a, q) => a + taskSecs(q) - ((q.task.answerBy ? q.task.answerBy === 'buzzer' : buzzer) && BUZZER_MODES.includes(q.task.mode) ? taskSeconds(q.task).play * 0.35 - 12 : 0), 0);
 /** Zwischenstand nach jedem zweiten Spiel und immer vor dem Finale. */
 export const boardsFor = (games: number) => Array.from({ length: games }, (_, i) => i + 1).filter(i => i === games || (i % 2 === 0 && games - i > 1));
 
 /** Erwartete Dauer eines Abends in Minuten. */
-export const eveningMinutes = (rounds: { qs: { task: TaskDef }[]; final?: boolean }[], boards: number) => Math.round((OVERHEAD.lobby + OVERHEAD.intro + OVERHEAD.ceremony + boards * OVERHEAD.scoreboard + rounds.reduce((a, r) => a + roundSecs(r.qs, r.final), 0)) / 60);
+export const eveningMinutes = (rounds: { qs: { task: TaskDef }[]; final?: boolean; buzzer?: boolean }[], boards: number) => Math.round((OVERHEAD.lobby + OVERHEAD.intro + OVERHEAD.ceremony + boards * OVERHEAD.scoreboard + rounds.reduce((a, r) => a + roundSecs(r.qs, r.final, r.buzzer), 0)) / 60);
 /** Übliche Fragenzahl beim Hinzufügen eines Spiels. */
 export const usualCount = (m: Mode) => (m === 'vote' ? 5 : (COUNT[m] ?? [2, 4, 5])[1]);
 
 export function planEvening(all: PlanQuestion[], o: PlanOpts, nameOf: (m: Mode) => string = m => m): Plan {
-  const r = rng(o.seed ?? 1), { main, probe } = stock(mix(all, r), o.topics), ex = new Set(o.exclude ?? []), notes: string[] = [];
+  const r = rng(o.seed ?? 1), { main, probe } = stock(o.known ? mix(all, r).sort((a, b) => Number(o.known!(a)) - Number(o.known!(b))) : mix(all, r), o.topics), ex = new Set(o.exclude ?? []), notes: string[] = [];
   const have = (m: Mode) => main.get(m)?.length ?? 0, fits = (m: Mode) => !ex.has(m) && o.players >= (MIN_PLAYERS[m] ?? 0);
   const small = PLAN_MODES.filter(m => !ex.has(m) && o.players < (MIN_PLAYERS[m] ?? 0)); if (small.length) notes.push(`${small.map(nameOf).join(', ')}: erst ab drei Spielern sinnvoll und deshalb nicht dabei.`);
   const need = (m: Mode) => COUNT[m]?.[0] ?? 2, usable = PLAN_MODES.filter(m => fits(m) && have(m) >= need(m));

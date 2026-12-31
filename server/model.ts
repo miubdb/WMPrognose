@@ -16,6 +16,8 @@ export interface PlayerRec {
   /** eigenes Bild (kleine Data-URL); in Ansichten steht nur die Adresse */
   photo?: string;
   photoV?: number;
+  /** virtueller Mitspieler (Testmodus) */
+  bot?: boolean;
 }
 
 /** 'tile:<id>' = feste Show: diese Kachel direkt starten. */
@@ -93,4 +95,10 @@ export interface Room {
   auto?: { on: boolean; key?: string; at?: number | null };
   /** übersprungene Proberunden dieses Abends */
   noPractice?: boolean;
+  /** Punktestände dürfen unter 0 fallen (fehlt bei Räumen früherer Versionen: dort endet der Stand bei 0) */
+  neg?: boolean;
+  /** Testshow mit virtuellen Mitspielern: kommt nie in die Fragenhistorie */
+  test?: boolean;
+  /** Spielgruppe dieses Abends */
+  group?: { id: string; name: string };
 }

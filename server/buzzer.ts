@@ -7,6 +7,7 @@
 import { randomInt } from 'node:crypto';
 import type { BuzzerOpts, BuzzerView, TaskDef } from '../shared/types';
 import { LINK_POINTS, PIXEL_POINTS, SOUND_POINTS, twistPoints } from '../shared/scoring';
+import { DEFAULT_BUZZER } from '../shared/validate';
 import type { Audience, Ctx, ModeImpl, SubmitResult } from './modes';
 
 export const BUZZER_MODES = ['link', 'pixel', 'sound', 'twist'];
@@ -132,7 +133,8 @@ export function buzzable(base: ModeImpl): ModeImpl {
   };
 }
 export function buzzerOpts(c: Ctx): BuzzerOpts | null {
-  return (c.round.m?.buzzerSet as BuzzerOpts | undefined) ?? c.tile?.buzzer ?? null;
+  const o = (c.round.m?.buzzerSet as BuzzerOpts | undefined) ?? c.tile?.buzzer ?? null, by = c.task.answerBy;
+  return !by || c.round.m?.buzzerNow ? o : { ...(o ?? DEFAULT_BUZZER), on: by === 'buzzer' };       // Antwortart je Frage; eine Entscheidung des Showmasters geht vor
 }
 export function buzzView(c: Ctx, a: Audience): BuzzerView | undefined {
   if (!BUZZER_MODES.includes(c.task.mode)) return undefined;

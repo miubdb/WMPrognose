@@ -24,6 +24,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS categories (id TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS packs (id TEXT PRIMARY KEY, data TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', current_version INTEGER, created INTEGER NOT NULL, updated INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS pack_versions (id TEXT PRIMARY KEY, pack_id TEXT NOT NULL, version INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', book TEXT NOT NULL, created INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, members TEXT NOT NULL DEFAULT '[]', created INTEGER NOT NULL, updated INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS plays (id TEXT PRIMARY KEY, question TEXT, sig TEXT NOT NULL, mode TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', group_id TEXT, group_name TEXT, players TEXT NOT NULL DEFAULT '[]', pack TEXT NOT NULL DEFAULT '', practice INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL);
     `);
     this.upsert = this.db.prepare('INSERT INTO rooms (code, json, seq, updated) VALUES (?, ?, ?, ?) ON CONFLICT(code) DO UPDATE SET json = excluded.json, seq = excluded.seq, updated = excluded.updated');
     this.ev = this.db.prepare('INSERT INTO events (room, at, actor, req, action, result) VALUES (?, ?, ?, ?, ?, ?)');

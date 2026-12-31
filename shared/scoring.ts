@@ -311,7 +311,7 @@ export function scoreUnique(groups: UniqueGroup[], pointsUnique: number, pointsS
   return out;
 }
 
-/** Wendet Punkteinträge der Reihe nach an; Gesamtstand wird nie negativ. */
+/** Nur noch für Räume aus früheren Versionen: dort endete der Punktestand bei 0. Neue Räume dürfen ins Minus. */
 export function applyClamped(balance: number, requested: number): number {
   if (requested >= 0) return requested;
   return -Math.min(balance, -requested);

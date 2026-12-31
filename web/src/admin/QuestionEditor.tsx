@@ -14,11 +14,11 @@ import { Dialog, GameIcon, gameLabel, guard, plural, useConfirm } from './ui';
 
 export const GAME_LIST = GAMES.filter(g => g.mode !== 'final-lock').map(g => g.mode as Mode);
 /** Spiel wählen – große Kacheln mit Name und einem Satz. */
-export function GamePicker({ title, onPick, onClose, count, modes = GAME_LIST, before }: { before?: React.ReactNode; title: string; onPick: (m: Mode) => void; onClose: () => void; count?: (m: Mode) => number; modes?: Mode[] }) {
-  return <Dialog title={title} wide onClose={onClose}>{before}<GameGrid modes={modes} onPick={onPick} count={count} /></Dialog>;
+export function GamePicker({ title, onPick, onClose, count, on, modes = GAME_LIST, before }: { on?: (m: Mode) => number; before?: React.ReactNode; title: string; onPick: (m: Mode) => void; onClose: () => void; count?: (m: Mode) => number; modes?: Mode[] }) {
+  return <Dialog title={title} wide onClose={onClose}>{before}<GameGrid modes={modes} onPick={onPick} count={count} on={on} /></Dialog>;
 }
-export function GameGrid({ modes = GAME_LIST, onPick, count, on }: { modes?: Mode[]; onPick: (m: Mode) => void; count?: (m: Mode) => number; on?: (m: Mode) => boolean }) {
-  return <div className="games">{modes.map(m => <button key={m} type="button" aria-pressed={on ? on(m) : undefined} onClick={() => onPick(m)}><GameIcon mode={m} size={44} /><span><b>{gameLabel(m)}</b><small>{META[m].tell}</small>{count && <em>{plural(count(m), 'freie Frage', 'freie Fragen')}</em>}</span></button>)}</div>;
+export function GameGrid({ modes = GAME_LIST, onPick, count, on, compact }: { modes?: Mode[]; onPick: (m: Mode) => void; count?: (m: Mode) => number; /** wie oft das Spiel schon dabei ist */ on?: (m: Mode) => number; compact?: boolean }) {
+  return <div className={`games ${compact ? 'compact' : ''}`}>{modes.map(m => { const n = on?.(m) ?? 0; return <button key={m} type="button" className={n ? 'has' : ''} title={compact ? META[m].tell : undefined} onClick={() => onPick(m)}><GameIcon mode={m} size={compact ? 38 : 44} /><span><b>{gameLabel(m)}</b>{!compact && <small>{META[m].tell}</small>}{count && <em>{plural(count(m), 'freie Frage', 'freie Fragen')}</em>}</span>{n > 0 && <i className="dabei"><Icon n="check" />{n > 1 ? `${n}×` : 'dabei'}</i>}</button>; })}</div>;
 }
 
 export interface EditTarget { id?: string; mode?: Mode; task?: any; topic?: string; updated?: number }

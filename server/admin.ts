@@ -94,7 +94,7 @@ export async function handleAdmin(app: AdminCtx, req: IncomingMessage, res: Serv
           if (b) return json(200, C.getQuestion(b));
           return json(200, C.listQuestions({ q: q.get('q') ?? undefined, mode: q.get('mode') ?? undefined, topic: q.get('topic') ?? undefined, archived: q.has('archived') ? q.get('archived') === '1' : undefined }));
         }
-        const body = await readBody(4 * 1024 * 1024);
+        const body = await readBody(24 * 1024 * 1024);
         if (method === 'POST' && !b) return json(201, C.createQuestion(body));
         if (method === 'POST' && c === 'duplicate') return json(201, C.duplicateQuestion(b));
         if (method === 'PUT' && b) return json(200, q.get('sync') === '1' ? C.withSync(C.packsWithQuestion(b), () => C.updateQuestion(b, body)) : C.updateQuestion(b, body));
@@ -119,7 +119,7 @@ export async function handleAdmin(app: AdminCtx, req: IncomingMessage, res: Serv
         }
         const body = await readBody(256 * 1024);
         if (method === 'POST' && !b) return json(201, C.createPack(body));
-        if (method === 'POST' && c === 'duplicate') return json(201, C.duplicatePack(b));
+        if (method === 'POST' && c === 'duplicate') return json(201, C.duplicatePack(b, { name: body.name, template: body.template === true, ...(typeof body.group === 'string' ? { group: body.group } : {}) }));
         if (method === 'POST' && c === 'publish') return json(200, C.publish(b, body.note ?? ''));
         if (method === 'POST' && c === 'sync') return json(200, C.sync(b));
         if (method === 'POST' && c === 'status') return json(200, C.setPackStatus(b, body.status === 'archived' ? 'archived' : body.status === 'draft' ? 'draft' : 'published'));
@@ -128,9 +128,17 @@ export async function handleAdmin(app: AdminCtx, req: IncomingMessage, res: Serv
         if (method === 'DELETE' && b) { C.deletePack(b); return json(200, { ok: true }); }
         break;
       }
+      case 'groups': {
+        if (method === 'GET') return json(200, C.listGroups());
+        const body = await readBody(16 * 1024);
+        if (method === 'POST' && !b) return json(201, C.saveGroup(null, body));
+        if (method === 'PUT' && b) return json(200, C.saveGroup(b, body));
+        if (method === 'DELETE' && b) { C.deleteGroup(b); return json(200, { ok: true }); }
+        break;
+      }
       case 'preview': {
         if (method !== 'POST') break;
-        const body = await readBody(4 * 1024 * 1024);
+        const body = await readBody(24 * 1024 * 1024);
         return json(200, buildPreview(body.task, C.sceneMap(), body.meta ?? {}));
       }
       case 'standard': {   // mitgeliefertes Standardpaket: Status / sicher installieren (nicht-destruktiv, mit Archivierung des Vorgängers)

@@ -21,12 +21,13 @@ export const META: Record<string, GameMeta> = {
   panic: { name: 'Panik', tint: '#55161a', rules: ['Jeder kennt nur einen Teil der Hinweise.', 'Sprecht euch laut ab.', 'Einer von euch gibt den Code ein.'], tell: 'Sprecht euch ab und knackt gemeinsam den Code.' },
   impostor: { name: 'Hochstapler', tint: '#25304f', rules: ['Alle kennen ein geheimes Wort, nur einer nicht.', 'Jeder gibt einen Hinweis.', 'Enttarnt den Hochstapler!'], tell: 'Einer kennt das Wort nicht. Gib einen Hinweis.' },
   hilo: { name: 'Higher or Lower', tint: '#174040', rules: ['Ist das Nächste höher oder niedriger?', 'Alle tippen gleichzeitig.', '100 Punkte für jede richtige Karte.'], tell: 'Höher oder niedriger?' },
-  vote: { name: 'Kickbase-Konsens', tint: '#4a2a52', rules: ['Wer von euch passt am besten?', 'Wählt geheim, auch euch selbst.', 'Punkte für alle, die mit der Mehrheit tippen.'], tell: 'Wähle geheim eine Person.' },
+  lineup: { name: 'Aus der Reihe', tint: '#1d3560', rules: ['Such dir reihum eine Karte aus.', 'Leg sie an die richtige Stelle.', 'Jeder Fehler kostet ein Leben.'], tell: 'Such dir eine Karte aus und ordne sie ein.' },
+  vote: { name: 'Konsens', tint: '#4a2a52', rules: ['Wer von euch passt am besten?', 'Wählt geheim, auch euch selbst.', 'Punkte für alle, die mit der Mehrheit tippen.'], tell: 'Wähle geheim eine Person.' },
   codebreak: { name: 'Codebreak', tint: '#1f3550', rules: ['Knack das Rätsel.', 'Hinweise helfen, kosten aber Punkte.', 'Du hast drei Versuche.'], tell: 'Knack das Rätsel. Hinweise kosten Punkte.' },
 };
 const PLACE = ['Reihum legt jeder eine Karte an die richtige Stelle.', '100 Punkte, wenn sie passt.', 'Nach zwei Fehlern bist du raus.'];
-type R = Pick<RoundView, 'mode' | 'data' | 'buzzer'>;
-export const gameName = (r: R) => (r.mode === 'rank' && r.data?.variant === 'sequence' ? 'Blind Rank' : META[r.mode]?.name ?? r.mode);
+type R = Pick<RoundView, 'mode' | 'data' | 'buzzer'> & { title?: string };
+export const gameName = (r: R) => (r.mode === 'vote' && r.title && r.title !== 'Vorschau-Kategorie' ? r.title : r.mode === 'rank' && r.data?.variant === 'sequence' ? 'Blind Rank' : META[r.mode]?.name ?? r.mode);
 export const nameOf = (mode: string) => META[mode]?.name ?? mode;
 export function rulesOf(r: R): string[] {
   const m = META[r.mode] ?? META.link;
@@ -40,7 +41,7 @@ export function Motif({ k }: { k?: string }) {
   const g = (() => { switch (k) {
     case 'geo': return <>{a(7).map(i => <ellipse key={i} cx="960" cy="620" rx={140 + i * 170} ry="760" />)}{a(6).map(i => <path key={'h' + i} d={`M0 ${140 + i * 180}q960 ${-90 + i * 36} 1920 0`} />)}</>;
     case 'match': return a(9).map(i => <path key={i} d={`M-20 ${60 + i * 130}C700 ${60 + i * 130} 1200 ${(i * 370) % 1080} 1940 ${(i * 370) % 1080}`} />);
-    case 'rank': return a(8).map(i => <path key={i} d={`M0 ${100 + i * 130}h${1900 - i * 230}`} strokeWidth="26" />);
+    case 'lineup': case 'rank': return a(8).map(i => <path key={i} d={`M0 ${100 + i * 130}h${1900 - i * 230}`} strokeWidth="26" />);
     case 'unique': return a(11).map(i => <path key={i} d={`M${(i * 397) % 1900} ${(i * 251) % 1000}l22 58 62 4-48 40 16 62-52-34-52 34 16-62-48-40 62-4z`} />);
     case 'glitch': return a(18).map(i => <path key={i} d={`M${(i * 313) % 1500} ${30 + i * 60}h${180 + (i * 97) % 500}`} strokeWidth={i % 3 ? 6 : 26} />);
     case 'estimate': case 'duel': return a(9).map(i => <circle key={i} cx={k === 'duel' ? (i % 2 ? 0 : 1920) : 960} cy="540" r={120 + i * 130} />);

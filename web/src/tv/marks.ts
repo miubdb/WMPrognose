@@ -16,7 +16,7 @@ export function marksOf(view: View, round: RoundView): Record<string, Mark> {
     if (round.mode === 'estimate' && round.stage !== 'open') for (const g of d.guesses ?? []) { const n = (d.bets_placed ?? []).filter((b: any) => b.target === g.pid && b.amount > 0).length; set(g.pid, fmt(g.value, d.unit), 'm', n ? `${n} ${n === 1 ? 'Einsatz' : 'Einsätze'}` : undefined); }
     if (round.mode === 'impostor' && round.stage !== 'open') for (const c of d.clues ?? []) set(c.pid, c.clue, 'm');
     if (round.mode === 'hilo' && d.variant === 'compare' && round.stage === 'bet') for (const [pid, g] of Object.entries(d.guesses ?? {})) set(pid, g === 'hi' ? 'höher' : 'niedriger', d.res?.right?.includes(pid) ? 'r' : 'w');
-    if (round.mode === 'hilo' && d.variant === 'place' && d.res) set(d.res.pid, d.res.ok ? 'richtig' : 'falsch', d.res.ok ? 'r' : 'w');
+    if ((round.mode === 'lineup' || round.mode === 'hilo' && d.variant === 'place') && d.res) set(d.res.pid, d.res.ok ? 'richtig' : 'falsch', d.res.ok ? 'r' : 'w');
     return out;
   }
   const rows: any[] = rev.rows ?? [];
@@ -36,6 +36,7 @@ export function marksOf(view: View, round: RoundView): Record<string, Mark> {
     case 'timeline': for (const r of rows) if (r.slot !== null) set(r.pid, slotLabel(rev.anchors, r.slot), r.slot === rev.correct ? 'r' : r.points ? 'm' : 'w'); break;
     case 'impostor': for (const c of rev.clues) set(c.pid, c.clue, c.pid === rev.impostor ? 'w' : 'm', c.pid === rev.impostor ? 'Hochstapler' : undefined); break;
     case 'unique': for (const [pid, r] of Object.entries<any>(rev.results)) set(pid, rev.groups.find((g: any) => g.members.includes(pid))?.label, r.points > 0 ? 'r' : 'w', r.kind === 'shared' ? 'doppelt' : undefined); break;
+    case 'lineup': for (const r of rows) if (r.n) set(r.pid, `${r.ok} von ${r.n}`, r.alive ? 'r' : r.ok ? 'm' : 'w', r.alive ? 'überlebt' : undefined); break;
     case 'hilo': for (const r of rows) if (r.n) set(r.pid, `${r.ok} von ${r.n}`, r.ok === r.n ? 'r' : r.ok ? 'm' : 'w'); break;
   }
   // Showmaster hat die Bewertung geändert: Ton an die gebuchten Punkte angleichen

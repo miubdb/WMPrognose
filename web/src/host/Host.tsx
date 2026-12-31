@@ -68,6 +68,8 @@ function Simple({ c, icon, t, s, main }: { c: Ctx; icon: string; t: string; s?: 
 function Lobby({ c, open }: { c: Ctx; open: (s: Sheet) => void }) {
   const { view, run } = c, nb = useBaseUrl(), url = `${nb.base || location.origin}/play/${view.room.code}`, teams = view.room.teams;
   return <div className="ask"><div className="ask-b">
+    {view.room.test && <p className="h-warn">Testshow mit virtuellen Spielern. Sie zählt nicht zur Fragenhistorie.</p>}
+    <Links c={c} />{view.host?.group && <p className="ask-h">Spielgruppe: <b>{view.host.group}</b></p>}
     {nb.loopback && nb.ready && !nb.base && <p className="h-warn">Der Laptop ist mit keinem Netzwerk verbunden. Ohne WLAN können die Handys nicht mitspielen.</p>}
     {nb.ambiguous && <p className="h-warn">Der Laptop hat mehrere Netzwerke. Falls Handys die Seite nicht öffnen: JANIQUIZITION neu starten und das richtige WLAN auswählen.</p>}
     {!view.players.length && <div className="h-join"><QR text={url} size={150} /><p>Diesen Code scannen alle Mitspieler. Er steht auch groß auf dem Fernseher.</p></div>}
@@ -78,6 +80,12 @@ function Lobby({ c, open }: { c: Ctx; open: (s: Sheet) => void }) {
     {isLaptop() && <button type="button" className="p-btn sec" onClick={() => open({ k: 'link' })}><Icon n="phone" /> Showmaster-Handy verbinden</button>}
     <button type="button" className="p-btn sec" onClick={() => open({ k: 'tv' })}><Icon n="tv" /> Fernseher verbinden</button></div>
     <Foot c={c} main={{ t: 'Show starten', s: view.players.length ? undefined : 'Es ist noch niemand da', off: !view.players.length, a: { k: 'h.startShow' } }} /></div>;
+}
+/** Wer ist verbunden? Fernseher, dieses Gerät und die Handys auf einen Blick. */
+function Links({ c }: { c: Ctx }) {
+  const { view } = c, tv = view.host?.tvs ?? 0, on = view.players.filter(p => p.connected).length, n = view.players.length, off = view.players.filter(p => !p.connected).map(p => p.name);
+  const L = (i: string, t: string, ok: boolean, s: string) => <div className={ok ? 'ok' : 'no'}><Icon n={i} /><b>{t}</b><small>{s}</small></div>;
+  return <><div className="h-links">{L('tv', 'Fernseher', tv > 0, tv ? 'verbunden' : 'fehlt')}{L('gear', 'Showmaster', true, 'verbunden')}{L('phone', 'Spieler', n > 0 && on === n, n ? `${on} von ${n}` : 'noch niemand')}</div>{off.length > 0 && <p className="ask-h">Getrennt: {off.join(', ')}</p>}</>;
 }
 /** Speichert beim Verlassen des Feldes; ein leerer Name bleibt der alte. */
 function TeamName({ t, save }: { t: { id: string; name: string; color: number }; save: (n: string) => unknown }) {
@@ -117,25 +125,35 @@ function WallHost({ c }: { c: Ctx }) {
     <Foot c={c}><div className="h-row"><button type="button" className="h-sm" onClick={() => setChg(!chg)}><Icon n="users" /><span>Anderer wählt</span></button><button type="button" className="h-sm" onClick={() => run({ k: 'h.scoreboard', show: true })}><Icon n="list" /><span>Zwischenstand</span></button></div></Foot></div>;
 }
 
+/** Standbild für die Vorschau in der Vorbereitung. */
+export const HostStill = ({ view }: { view: View }) => <div className="ph hs">{view.round && <Round c={{ view, run: async () => true, busy: false, serverNow: () => view.now }} r={view.round} />}</div>;
 // ---- Runde
 function Round({ c, r }: { c: Ctx; r: RoundView }) {
   const { view, run } = c, d = r.data ?? {}, st = r.stage, b = r.buzzer, last = r.taskIndex + 1 >= r.taskCount, open = (d.groups ?? []).filter((g: any) => g.state === 'unknown').length;
   if (st === 'intro') return <Intro c={c} r={r} />;
   if (st === 'reveal') return <Results key={r.rid} c={c} r={r} last={last} />;
-  const timed = ['view', 'open', 'bet'].includes(st), frozen = r.pausedLeft !== null, hilo = r.mode === 'hilo', multi = ['estimate', 'bluff', 'impostor', 'duel', 'arena', 'hilo'].includes(r.mode) && st === 'open' || ['duel', 'arena', 'hilo'].includes(r.mode) && st === 'bet' || r.mode === 'rank' && d.variant !== 'sort' || st === 'view';
-  const main: Step = st === 'review' || st === 'locked' ? { t: 'Auflösen', s: open ? `Noch ${open} ${open === 1 ? 'Antwort' : 'Antworten'} prüfen` : undefined, off: open > 0, a: { k: 'h.reveal' } } : multi ? { t: st === 'view' ? 'Bild jetzt verändern' : 'Zeit beenden und weiter', a: { k: 'h.lock' } } : ['unique', 'link', 'estimate', 'bluff', 'impostor'].includes(r.mode) && !b?.on ? { t: 'Antworten schließen', a: { k: 'h.lock' } } : { t: 'Auflösen', a: { k: 'h.reveal' } };
+  const timed = ['view', 'open', 'bet'].includes(st), frozen = r.pausedLeft !== null, hilo = r.mode === 'hilo', lineup = r.mode === 'lineup', multi = ['estimate', 'bluff', 'impostor', 'duel', 'arena', 'hilo', 'lineup'].includes(r.mode) && st === 'open' || ['duel', 'arena', 'hilo', 'lineup'].includes(r.mode) && st === 'bet' || r.mode === 'rank' && d.variant !== 'sort' || st === 'view';
+  const main: Step = st === 'review' || st === 'locked' ? { t: 'Auflösen', s: open ? `Noch ${open} ${open === 1 ? 'Antwort' : 'Antworten'} prüfen` : undefined, off: open > 0, a: { k: 'h.reveal' } } : multi ? { t: st === 'view' ? 'Bild jetzt verändern' : lineup && st === 'open' ? 'Zug beenden und werten' : lineup ? 'Nächster ist dran' : 'Zeit beenden und weiter', a: { k: 'h.lock' } } : ['unique', 'link', 'estimate', 'bluff', 'impostor'].includes(r.mode) && !b?.on ? { t: 'Antworten schließen', a: { k: 'h.lock' } } : { t: 'Auflösen', a: { k: 'h.reveal' } };
   const q = d.prompt ?? d.question?.q ?? '', say = d.question?.q ?? (hilo && d.variant === 'compare' && d.right ? `${d.right?.name}: ${d.highLabel} oder ${d.lowLabel}?` : r.mode === 'twist' ? `„${d.twisted}“` : q), sol = Array.isArray(d.solution) ? d.solution.join('\n') : d.solution;
   return <div className="ask"><div className="ask-b"><h2 className="ask-q">{say}</h2>{sol && <Secret k={r.rid + (d.q ?? '') + (d.k ?? '')} text={sol} />}
-    {b?.on ? <Buzz c={c} r={r} /> : st === 'review' || (st === 'locked' && d.groups) ? <Review view={view} round={r} run={run} /> : hilo && st === 'locked' ? <p className="h-cnt">Alle Karten sind gespielt.</p> : <Progress c={c} r={r} />}
+    {b?.on ? <Buzz c={c} r={r} /> : st === 'review' || (st === 'locked' && d.groups) ? <Review view={view} round={r} run={run} /> : lineup ? <Turn c={c} r={r} /> : hilo && st === 'locked' ? <p className="h-cnt">Alle Karten sind gespielt.</p> : <Progress c={c} r={r} />}
     {timed && !b?.active && <div className="h-row"><button type="button" className="h-sm" onClick={() => run({ k: 'h.pause', paused: !frozen })}><Icon n={frozen ? 'play' : 'pause'} /><span>{frozen ? 'Uhr weiter' : 'Uhr anhalten'}</span></button><button type="button" className="h-sm" onClick={() => run({ k: 'h.addTime', seconds: 15 })}><Icon n="plus" /><span>15 Sekunden</span></button></div>}</div>
     <Foot c={c} main={b?.active ? undefined : main} /></div>;
+}
+/** AUS DER REIHE: wer ist dran, wie viele Leben, und die Eingriffe des Showmasters. */
+function Turn({ c, r }: { c: Ctx; r: RoundView }) {
+  const { view, run, busy } = c, d = r.data, res = d.res, nm = (i: number) => (d.line.find((x: any) => x.i === i) ?? d.pool.find((x: any) => x.i === i))?.name ?? '';
+  if (r.stage === 'locked') return <p className="h-cnt">Die Runde ist entschieden.</p>;
+  return <>{r.stage === 'open' ? <p className="h-cnt"><b>{nameOfPid(view.players, d.turn)}</b> {d.pick === null ? 'sucht eine Karte aus' : `ordnet „${nm(d.pick)}“ ein`}</p> : res && <p className="h-cnt"><b>{nameOfPid(view.players, res.pid)}</b>: {res.ok ? 'richtig' : res.slot === null ? 'zu spät' : 'falsch'}{res.card !== null && ` (${nm(res.card)})`}</p>}
+    <div className="h-list">{d.order.map((id: string) => { const p = view.players.find(x => x.id === id), l = d.lives[id] ?? 0; return p && <div key={id} className={id === d.turn ? 'ok' : ''}><Avatar a={p.avatar} size={38} /><span>{p.name}{!p.connected && <small className="bad">getrennt</small>}</span><em>{l ? `${l} ${l === 1 ? 'Leben' : 'Leben'}` : 'raus'}</em></div>; })}</div>
+    <div className="h-row">{r.stage === 'open' ? <button type="button" className="h-sm" disabled={busy} onClick={() => run({ k: 'h.turn', op: 'skip' })}><Icon n="skip" /><span>Zug überspringen, kein Leben weg</span></button> : res && res.card !== null && <button type="button" className="h-sm" disabled={busy} onClick={() => run({ k: 'h.turn', op: res.ok ? 'no' : 'ok' })}><Icon n={res.ok ? 'x' : 'check'} /><span>{res.ok ? 'War doch falsch' : 'War doch richtig'}</span></button>}</div></>;
 }
 function Secret({ k, text }: { k: string; text: string }) { const [on, setOn] = useState(true); useEffect(() => setOn(true), [k]); return <button type="button" className="h-sol" onClick={() => setOn(!on)} aria-label={on ? 'Lösung verdecken' : 'Lösung zeigen'}><small><Icon n="lock" /> Nur für dich</small><b className={text.length > 70 ? 'long' : ''}>{on ? text : 'verdeckt'}</b></button>; }
 
 function Intro({ c, r }: { c: Ctx; r: RoundView }) {
-  const { view, run } = c, can = BUZZER_MODES.includes(r.mode) && r.taskIndex === 0 || BUZZER_MODES.includes(r.mode) && r.practice, o: BuzzerOpts = r.buzzer?.opts ?? { ...DEFAULT_BUZZER, on: false }, set = (x: Partial<BuzzerOpts>) => run({ k: 'h.buzzer', opts: { ...o, ...x } });
+  const { view, run } = c, can = BUZZER_MODES.includes(r.mode), o: BuzzerOpts = r.buzzer?.opts ?? { ...DEFAULT_BUZZER, on: false }, set = (x: Partial<BuzzerOpts>) => run({ k: 'h.buzzer', opts: { ...o, ...x } });
   return <div className="ask"><div className="ask-b"><h2 className="ask-q">{r.taskIndex === 0 ? 'Erklär kurz das Spiel' : 'Bereit für die nächste Frage?'}</h2>{r.taskIndex === 0 && <ul className="h-rules">{rulesOf(r).map((x, i) => <li key={i}>{x}</li>)}</ul>}
-    {can && <div className="h-box"><Check on={o.on} set={v => void set({ on: v })} t="Mit Buzzer spielen" s={o.on ? 'Wer buzzert, antwortet laut. Du wertest.' : 'Aus: Alle tippen ihre Antwort ins Handy.'} />{o.on && <><Seg label="Nach einer falschen Antwort" v={o.wrong} set={v => void set({ wrong: v })} o={[{ id: 'open', t: 'Neu buzzern' }, { id: 'next', t: 'Nächster dran' }, { id: 'end', t: 'Auflösen' }]} /><Seg label="Punktabzug bei falsch" v={o.minus} set={v => void set({ minus: v })} o={[...new Set([0, 50, 100, o.minus])].sort((a, b) => a - b).map(n => ({ id: n, t: n ? `−${n}` : 'Keiner' }))} /></>}</div>}
+    {can && <div className="h-box"><Seg label="So wird geantwortet" v={o.on ? 1 : 0} set={v => void set({ on: v === 1 })} o={[{ id: 0, t: 'Alle tippen' }, { id: 1, t: 'Buzzer' }]} />{o.on && <><Seg label="Nach einer falschen Antwort" v={o.wrong} set={v => void set({ wrong: v })} o={[{ id: 'open', t: 'Neu buzzern' }, { id: 'next', t: 'Nächster dran' }, { id: 'end', t: 'Auflösen' }]} /><Seg label="Punktabzug bei falsch" v={o.minus} set={v => void set({ minus: v })} o={[...new Set([0, 50, 100, o.minus])].sort((a, b) => a - b).map(n => ({ id: n, t: n ? `−${n}` : 'Keiner' }))} /></>}</div>}
     {r.assign && <Assign key={r.rid} c={c} a={r.assign} />}</div>
     <Foot c={c} main={{ t: r.practice ? 'Proberunde starten' : `Frage ${r.scoredIndex} starten`, a: { k: 'h.begin' } }}>{r.practice && <button type="button" className="p-btn sec" disabled={c.busy} onClick={() => run({ k: 'h.skipPractice' })}>Ohne Probe weiter</button>}</Foot></div>;
 }
@@ -157,6 +175,7 @@ function Buzz({ c, r }: { c: Ctx; r: RoundView }) {
   if (r.stage === 'locked') return <p className="h-cnt">Die Zeit ist um.</p>;
   if (a) { const s = b.answerUntil ? Math.max(0, Math.ceil((b.answerUntil - serverNow()) / 1000)) : null;
     return <div className="h-buzz"><div className="h-who"><Avatar a={a.avatar} size={84} /><div><b>{a.name}</b><small>{b.worth} Punkte{s !== null ? s > 0 ? ` · noch ${s} s` : ' · Zeit ist um' : ''}</small></div></div>
+      {a.bot && <p className="ask-h">Virtueller Spieler: Werte einfach nach Belieben.</p>}
       {b.close && <p className="ask-h">{b.close.lot ? `Gleichstand mit ${b.close.order.slice(1).map(x => nameOfPid(view.players, x.pid)).join(', ')}. Das Los hat entschieden.` : `Knapp: ${b.close.order.slice(1).map(x => `${nameOfPid(view.players, x.pid)} ${x.d} ms später`).join(', ')}`}</p>}
       <div className="h-judge"><button type="button" className="no" disabled={busy} onClick={() => run({ k: 'h.judge', ok: false })}><Icon n="x" />Falsch</button><button type="button" className="yes" disabled={busy} onClick={() => run({ k: 'h.judge', ok: true })}><Icon n="check" />Richtig</button></div>
       <div className="h-row"><button type="button" className="h-sm" onClick={() => setGive(!give)}><Icon n="users" /><span>Anderer war’s</span></button><button type="button" className="h-sm" onClick={() => run({ k: 'h.buzz', op: 'open' })}><Icon n="bolt" /><span>Noch einmal buzzern</span></button></div>{give && <Faces ps={view.players} sel={[a.id]} onPick={pid => run({ k: 'h.buzz', op: 'give', pid })} />}</div>; }
@@ -164,10 +183,10 @@ function Buzz({ c, r }: { c: Ctx; r: RoundView }) {
     <div className="h-row"><button type="button" className="h-sm" onClick={() => run({ k: 'h.buzz', op: b.open ? 'lock' : 'open' })}><Icon n={b.open ? 'lock' : 'bolt'} /><span>{b.open ? 'Buzzer sperren' : 'Buzzer freigeben'}</span></button><button type="button" className="h-sm" onClick={() => setGive(!give)}><Icon n="users" /><span>Jemanden drannehmen</span></button></div>{give && <Faces ps={view.players} sel={[]} onPick={pid => run({ k: 'h.buzz', op: 'give', pid })} />}</>;
 }
 function Results({ c, r, last }: { c: Ctx; r: RoundView; last: boolean }) {
-  const { view, run } = c, [ed, setEd] = useState<string | null>(null), cur = (pid: string) => r.results?.[pid] ?? 0, steps = [...new Set([0, 50, 100, 200, r.points, ...Object.values(r.results ?? {})])].filter(x => x >= 0).sort((a, b) => a - b);
+  const { view, run } = c, [ed, setEd] = useState<string | null>(null), cur = (pid: string) => r.results?.[pid] ?? 0, steps = [...new Set([-100, -50, 0, 50, 100, 200, r.points, ...Object.values(r.results ?? {})])].sort((a, b) => a - b);
   return <div className="ask"><div className="ask-b"><h2 className="ask-q">{r.practice ? 'Probe geschafft' : 'Ergebnis'}</h2><p className="ask-h">{r.practice ? 'Diese Punkte zählen nicht.' : 'Stimmt etwas nicht? Tippe auf den Spieler.'}</p>
     <div className="h-list">{view.players.map(p => <div key={p.id} className="wrap"><button type="button" disabled={r.practice} aria-expanded={ed === p.id} onClick={() => setEd(ed === p.id ? null : p.id)}><Avatar a={p.avatar} size={42} /><span>{p.name}</span><b className={cur(p.id) > 0 ? 'pos' : cur(p.id) < 0 ? 'neg' : ''}>{signed(cur(p.id))}</b></button>
-      {ed === p.id && <div className="h-pts">{steps.map(n => <button type="button" key={n} aria-pressed={cur(p.id) === n} onClick={async () => { if (await run({ k: 'h.mark', pid: p.id, points: n })) setEd(null); }}>{n ? `+${n}` : 'Keine'}</button>)}</div>}</div>)}</div></div>
+      {ed === p.id && <div className="h-pts">{steps.map(n => <button type="button" key={n} aria-pressed={cur(p.id) === n} onClick={async () => { if (await run({ k: 'h.mark', pid: p.id, points: n })) setEd(null); }}>{n ? signed(n) : 'Keine'}</button>)}</div>}</div>)}</div></div>
     <Foot c={c} main={{ t: last ? 'Runde abschließen' : r.practice ? 'Jetzt zählt es' : 'Nächste Frage', s: last ? view.host?.planNext : undefined, a: { k: 'h.next' } }} /></div>;
 }
 
@@ -180,7 +199,7 @@ function PlayerSheet({ c, pid, back }: { c: Ctx; pid: string; back: () => void }
   const { view, run, busy } = c, p = view.players.find(x => x.id === pid), [d, setD] = useState(0), [txt, setTxt] = useState(''), teams = view.room.teams; if (!p) return <div className="ask-b"><button className="p-btn sec" onClick={back}>Zurück</button></div>;
   const lobby = view.room.phase === 'lobby', put = (n: number) => { const v = Math.max(-5000, Math.min(5000, n)); setD(v); setTxt(v ? String(v) : ''); };
   return <><div className="ask-b"><div className="h-who"><Avatar a={p.avatar} size={72} /><div><b>{p.name}</b><small>{p.connected ? 'verbunden' : 'getrennt'}</small></div></div>
-    {!lobby && <div className="h-box"><b>Punkte ändern</b><div className="h-prev"><span>{de(p.score ?? 0)}</span><i>→</i><b className={d > 0 ? 'pos' : d < 0 ? 'neg' : ''}>{de(Math.max(0, (p.score ?? 0) + d))}</b></div><div className="h-pts">{[-100, -50, 50, 100].map(n => <button type="button" key={n} onClick={() => put(d + n)}>{signed(n)}</button>)}</div><input className="p-in" inputMode="text" placeholder="Eigene Zahl, z. B. -30" aria-label="Eigene Zahl" value={txt} onChange={e => { const v = e.target.value.replace('−', '-'); setTxt(v); const n = Math.trunc(Number(v)); setD(Number.isFinite(n) ? n : 0); }} /></div>}
+    {!lobby && <div className="h-box"><b>Punkte ändern</b><div className="h-prev"><span>{de(p.score ?? 0)}</span><i>→</i><b className={d > 0 ? 'pos' : d < 0 ? 'neg' : ''}>{de((p.score ?? 0) + d)}</b></div><div className="h-pts">{[-100, -50, 50, 100].map(n => <button type="button" key={n} onClick={() => put(d + n)}>{signed(n)}</button>)}</div><input className="p-in" inputMode="text" placeholder="Eigene Zahl, z. B. -30" aria-label="Eigene Zahl" value={txt} onChange={e => { const v = e.target.value.replace('−', '-'); setTxt(v); const n = Math.trunc(Number(v)); setD(Number.isFinite(n) ? n : 0); }} /></div>}
     {teams && <Seg label="Team" v={p.teamId ?? ''} set={(id: string) => run({ k: 'h.setTeam', pid, teamId: id })} o={teams.map(t => ({ id: t.id, t: t.name }))} />}
     <div className="h-box"><b>Handy wechseln</b><p className="ask-h">Auf dem neuen Handy den QR-Code scannen, „Ich war schon dabei“ wählen und diesen Code eingeben:</p><b className="h-code">{view.host?.recoveries[pid]}</b><Sure t="Altes Handy abmelden" sure="Wirklich abmelden?" onYes={() => run({ k: 'h.release', pid })} /></div>
     {lobby && <Sure t="Aus dem Raum entfernen" sure={`${p.name} wirklich entfernen?`} onYes={async () => { if (await run({ k: 'h.remove', pid })) back(); }} />}</div>
@@ -193,7 +212,7 @@ function Sure({ t, sure, onYes, icon }: { t: string; sure: string; onYes: () => 
 }
 function More({ c, close, open, onLeave }: { c: Ctx; close: () => void; open: (s: Sheet) => void; onLeave: () => void }) {
   const { view, run } = c, R = view.room, r = R.phase === 'round' ? view.round : null, go = async (a: Action) => { if (await run(a)) close(); }, It = ({ i, t, on }: { i: string; t: string; on: () => void }) => <button type="button" className="h-item" onClick={on}><Icon n={i} /><span>{t}</span></button>;
-  return <div className="ask-b">
+  return <div className="ask-b"><Links c={c} />
     {r && <><It i="undo" t="Frage neu starten" on={() => void go({ k: 'h.restartTask' })} />{R.format === 'wall' || R.flow !== 'show' ? r.kind === 'tile' && <It i="wall" t="Zurück zur Spielwand" on={() => void go({ k: 'h.backToWall' })} /> : null}</>}
     <Check on={!!R.auto?.on} set={on => void run({ k: 'h.auto', on })} t="Automatisch weiterschalten" />{R.phase === 'lobby' && <Check on={R.sound} set={on => void run({ k: 'h.sound', on })} t="Ton" />}<Check on={!!R.music?.on} set={on => void run({ k: 'h.music', on })} t="Hintergrundmusik" />
     {R.music?.on && <label className="h-f"><span>Lautstärke der Musik</span><input type="range" min={0} max={100} step={5} value={R.music.vol} onChange={e => void run({ k: 'h.music', vol: Number(e.target.value) })} /></label>}

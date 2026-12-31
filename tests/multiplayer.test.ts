@@ -261,7 +261,7 @@ test('Host gibt Spielerplatz frei: neues Gerät übernimmt per Auswahl', async (
   closeAll(s); n.disconnect();
 });
 
-test('Fehlende Spielerantwort = 0 Punkte; Host-Korrektur (auch negativ, nie unter 0); Neustart der Aufgabe setzt Punkte zurück', async () => {
+test('Fehlende Spielerantwort = 0 Punkte; Host-Korrektur (auch ins Minus); Neustart der Aufgabe setzt Punkte zurück', async () => {
   const e = await env();
   const s = await setupShow(e, 3);
   await pickAndBegin(s, geoTile.id);
@@ -273,8 +273,7 @@ test('Fehlende Spielerantwort = 0 Punkte; Host-Korrektur (auch negativ, nie unte
   await s.host.act({ k: 'h.adjust', pid: s.ids[1], delta: 100, note: 'Verbindungsproblem' });
   await s.host.waitFor(v => v.players.find(p => p.id === s.ids[1])!.score === START + 100);
   await s.host.act({ k: 'h.adjust', pid: s.ids[1], delta: -500, note: 'Test' });
-  await s.host.waitFor(() => score(1) === 0);
-  assert.equal(score(1), 0); // nie negativ (Abzug wird auf den vorhandenen Stand gedeckelt)
+  await s.host.waitFor(() => score(1) === START - 400);
   assert.ok(s.host.view!.host!.scoreLog.some(x => x.manual && x.label.includes('Verbindungsproblem')));
   // Neustart der Aufgabe: Auswertung wird verworfen
   await s.host.act({ k: 'h.restartTask' });
