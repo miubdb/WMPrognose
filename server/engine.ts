@@ -885,7 +885,7 @@ export class Engine {
         const surprise = room.plan.indexOf('surprise');
         if (room.round && this.curTile(room)?.kind === 'final') return 'Akt 4 – ' + this.finalName(room);
         if (room.round && this.curTile(room)?.kind === 'surprise') return 'Akt 2 – Überraschungsrunde';
-        if (idx < surprise || surprise < 0) return step === 'board' ? this.boardName(room) : 'Akt 1 – Kategorienwand';
+        if (idx < surprise || surprise < 0) return step === 'board' ? this.boardName(room) : 'Akt 1 – Spielwand';
         if (idx === surprise) return 'Akt 2 – Überraschungsrunde';
         return 'Akt 3 – Die Jagd';
       }
@@ -898,7 +898,7 @@ export class Engine {
   private planNextLabel(room: Room): string {
     const nxt = room.plan[room.planIdx + 1];
     if (nxt && nxt.startsWith('tile:')) { const t = this.tile(room, nxt.slice(5)); return t ? (t.kind === 'final' ? this.finalName(room) : t.kind === 'surprise' ? 'Überraschungsrunde' : `Runde: ${t.title}`) : 'nächste Runde'; }
-    return nxt === 'wall' ? 'Kategorienwand' : nxt === 'board' ? this.boardName(room) : nxt === 'surprise' ? 'Überraschungsrunde' : nxt === 'final' ? this.finalName(room) : 'Siegerehrung';
+    return nxt === 'wall' ? 'Spielwand' : nxt === 'board' ? this.boardName(room) : nxt === 'surprise' ? 'Überraschungsrunde' : nxt === 'final' ? this.finalName(room) : 'Siegerehrung';
   }
 
   private roundView(room: Room, c: Ctx, aud: Audience): RoundView {

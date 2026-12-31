@@ -70,8 +70,15 @@ function Lobby({ c, open }: { c: Ctx; open: (s: Sheet) => void }) {
     {view.players.length > 0 && <People c={c} onPick={pid => open({ k: 'player', pid })} noScore />}
     <Seg label="Wertung" v={teams?.length ?? 0} set={(n: number) => run({ k: 'h.teams', n })} o={[{ id: 0, t: 'Einzeln' }, { id: 2, t: '2 Teams' }, { id: 3, t: '3 Teams' }, { id: 4, t: '4 Teams' }]} />
     {teams && view.players.length > 0 && <p className="ask-h">Tippe auf einen Spieler, um das Team zu wechseln.</p>}
+    {teams && <div className="h-f"><span>Teamnamen</span><div className="h-teams">{teams.map(t => <TeamName key={t.id} t={t} save={name => run({ k: 'h.teamName', teamId: t.id, name })} />)}</div></div>}
     <button type="button" className="p-btn sec" onClick={() => open({ k: 'tv' })}><Icon n="tv" /> Fernseher verbinden</button></div>
     <Foot c={c} main={{ t: 'Show starten', s: view.players.length ? undefined : 'Es ist noch niemand da', off: !view.players.length, a: { k: 'h.startShow' } }} /></div>;
+}
+/** Speichert beim Verlassen des Feldes; ein leerer Name bleibt der alte. */
+function TeamName({ t, save }: { t: { id: string; name: string; color: number }; save: (n: string) => unknown }) {
+  const [v, setV] = useState(t.name); useEffect(() => setV(t.name), [t.name]);
+  const done = () => { const n = v.trim(); if (!n) setV(t.name); else if (n !== t.name) void save(n); };
+  return <input className="p-in" aria-label={`Name von ${t.name}`} value={v} maxLength={14} enterKeyHint="done" style={{ borderColor: TEAM_COLORS[t.color] }} onChange={e => setV(e.target.value)} onBlur={done} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 function TvSheet({ code }: { code: string }) {
   const nb = useBaseUrl(), url = `${nb.base || location.origin}/tv/${code}`;

@@ -38778,7 +38778,7 @@ var Engine = class _Engine {
         const surprise = room.plan.indexOf("surprise");
         if (room.round && this.curTile(room)?.kind === "final") return "Akt 4 \u2013 " + this.finalName(room);
         if (room.round && this.curTile(room)?.kind === "surprise") return "Akt 2 \u2013 \xDCberraschungsrunde";
-        if (idx < surprise || surprise < 0) return step === "board" ? this.boardName(room) : "Akt 1 \u2013 Kategorienwand";
+        if (idx < surprise || surprise < 0) return step === "board" ? this.boardName(room) : "Akt 1 \u2013 Spielwand";
         if (idx === surprise) return "Akt 2 \u2013 \xDCberraschungsrunde";
         return "Akt 3 \u2013 Die Jagd";
       }
@@ -38800,7 +38800,7 @@ var Engine = class _Engine {
       const t = this.tile(room, nxt.slice(5));
       return t ? t.kind === "final" ? this.finalName(room) : t.kind === "surprise" ? "\xDCberraschungsrunde" : `Runde: ${t.title}` : "n\xE4chste Runde";
     }
-    return nxt === "wall" ? "Kategorienwand" : nxt === "board" ? this.boardName(room) : nxt === "surprise" ? "\xDCberraschungsrunde" : nxt === "final" ? this.finalName(room) : "Siegerehrung";
+    return nxt === "wall" ? "Spielwand" : nxt === "board" ? this.boardName(room) : nxt === "surprise" ? "\xDCberraschungsrunde" : nxt === "final" ? this.finalName(room) : "Siegerehrung";
   }
   roundView(room, c, aud) {
     const tile = this.curTile(room);

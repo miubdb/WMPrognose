@@ -135,9 +135,9 @@ export function RoundScreen({ view, round, serverNow, still }: { view: View; rou
 export function TvStill({ view }: { view: View }) { return <CanvasBox tint={view.round ? META[view.round.mode]?.tint : undefined}>{view.round && <RoundScreen view={view} round={view.round} serverNow={() => view.now} still />}</CanvasBox>; }
 
 interface Row { id: string; name: string; score: number; prev: number; c: string; p?: PlayerPublic; t?: TeamView }
-function Ranks({ rows, move, duo }: { rows: Row[]; move: boolean; duo?: boolean }) {
+function Ranks({ rows, move, duo, max = duo ? 116 : 170 }: { rows: Row[]; move: boolean; duo?: boolean; max?: number }) {
   const [ph, setPh] = useState(move ? 0 : 1); useEffect(() => { if (!move) return; const t = setTimeout(() => setPh(1), 1300); return () => clearTimeout(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const n = rows.length, before = rows.slice().sort((a, b) => b.prev - a.prev || rows.indexOf(a) - rows.indexOf(b)), order = ph ? rows : before, top = Math.max(1, ...rows.map(r => Math.max(r.score, r.prev))), { H } = useCanvas(), h = Math.min(duo ? 116 : 170, (H * 0.76) / n);
+  const n = rows.length, before = rows.slice().sort((a, b) => b.prev - a.prev || rows.indexOf(a) - rows.indexOf(b)), order = ph ? rows : before, top = Math.max(1, ...rows.map(r => Math.max(r.score, r.prev))), { H } = useCanvas(), h = Math.min(max, (H * 0.76) / n);
   return <div className="ranks" style={{ height: h * n }}>{rows.map(r => <RankRow key={r.id} r={r} i={order.indexOf(r)} h={h} ph={ph} top={top} up={ph ? before.indexOf(r) - rows.indexOf(r) : 0} />)}</div>;
 }
 function RankRow({ r, i, h, ph, top, up }: { r: Row; i: number; h: number; ph: number; top: number; up: number }) {
@@ -147,7 +147,8 @@ function RankRow({ r, i, h, ph, top, up }: { r: Row; i: number; h: number; ph: n
 const playerRows = (view: View, st: { id: string; score: number; prev: number }[]): Row[] => st.flatMap(s => { const p = view.players.find(x => x.id === s.id); return p ? [{ ...s, name: p.name, p, c: accent(p.avatar) }] : []; });
 function Board({ view }: { view: View }) {
   const b = view.scoreboard!, teams: Row[] = (b.teams ?? []).flatMap((s: any) => { const t = view.room.teams?.find(x => x.id === s.id); return t ? [{ id: t.id, name: t.name, score: s.score, prev: s.prev, c: TEAM_COLORS[t.color], t }] : []; });
-  return <><Motif /><div className="tvtop"><Icon n="cup" /><h1 className="show">{b.title}</h1></div><div className={`st center ${teams.length ? 'duoboard' : ''}`}>{teams.length > 0 && <Ranks rows={teams} move duo />}<Ranks rows={playerRows(view, b.standings)} move duo={teams.length > 0} /></div></>;
+  const size = (id: string) => view.players.filter(p => p.teamId === id).length, uneven = new Set(teams.map(t => size(t.id))).size > 1;
+  return <><Motif /><div className="tvtop"><Icon n="cup" /><h1 className="show">{b.title}</h1></div><div className={`st center ${teams.length ? 'duoboard' : ''}`}>{teams.length > 0 && <div><Ranks rows={teams} move duo max={150} />{uneven && <p className="percap">Gewertet: Punkte pro Kopf</p>}</div>}<Ranks rows={playerRows(view, b.standings)} move duo={teams.length > 0} /></div></>;
 }
 function Ceremony({ view }: { view: View }) {
   const c = view.ceremony!, k = c.steps - 5, n = c.standings.length, open = c.step <= k ? 0 : c.step === k + 1 ? Math.max(0, n - 3) : c.step === k + 2 ? Math.max(0, n - 2) : c.step === k + 3 ? n - 1 : n, won = c.step >= c.steps - 1;
