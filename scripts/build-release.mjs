@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const NODE_VERSION = process.env.NODE_VERSION || (await (await fetch('https://nodejs.org/dist/index.json')).json()).find(x => x.lts).version;   // neueste LTS
@@ -27,6 +28,8 @@ await build({ ...common, entryPoints: ['server/index.ts'], outfile: join(STAGE, 
 await build({ ...common, entryPoints: ['scripts/start-local.ts'], outfile: join(STAGE, 'app/launcher.mjs') });
 await build({ ...common, entryPoints: ['scripts/build-maps.mjs'], outfile: join(STAGE, 'app/karte-laden.mjs') });
 for (const f of ['reset-admin.mjs', 'restore-backup.mjs']) cpSync(join('scripts', f), join(STAGE, 'app', f));
+// Kartenprogramm außerhalb des Projekts starten: Hier darf kein node_modules in der Nähe aushelfen.
+{ const t = mkdtempSync(join(tmpdir(), 'jq-karte-')); cpSync(join(STAGE, 'app/karte-laden.mjs'), join(t, 'karte-laden.mjs')); const r = spawnSync(process.execPath, [join(t, 'karte-laden.mjs'), '--pruefen'], { cwd: t, stdio: 'inherit' }); rmSync(t, { recursive: true, force: true }); if (r.status !== 0) throw new Error('Kartenprogramm ist unvollständig gebündelt'); }
 mkdirSync(join(STAGE, 'app/mapdata')); cpSync('web/src/mapdata/detail.json', join(STAGE, 'app/mapdata/detail.json'));
 
 // 3) Node-Laufzeit für Windows (x64), Prüfsumme gegen nodejs.org

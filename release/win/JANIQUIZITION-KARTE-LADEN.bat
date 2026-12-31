@@ -14,12 +14,31 @@ if not exist "runtime\node.exe" ( echo  FEHLER: Programmdateien fehlen. Bitte er
 choice /C JN /M "Karte jetzt laden"
 if errorlevel 2 exit /b 0
 "runtime\node.exe" "app\karte-laden.mjs" --maxzoom 12
-if errorlevel 1 (
-  echo.
-  echo  Das Laden der Karte hat nicht geklappt. Internet pruefen und erneut versuchen.
-  pause
-  exit /b 1
-)
+set CODE=%errorlevel%
 echo.
+if "%CODE%"=="0" goto :fertig
+if "%CODE%"=="3" goto :internet
+if "%CODE%"=="2" goto :luecken
+echo  Das Laden der Karte ist an einem Programmfehler gescheitert ^(Code %CODE%^).
+echo  Das liegt nicht an deinem Internet. Bitte die Meldung oben fotografieren und weitergeben.
+echo  Ohne Offline-Karte laeuft das Spiel normal weiter.
+goto :fehler
+
+:internet
+echo  Der Kartenserver ist nicht erreichbar. Bitte Internet pruefen und erneut versuchen.
+goto :fehler
+
+:luecken
+echo  Ein Teil der Karte fehlt noch, vermutlich war die Verbindung kurz weg.
+echo  Diese Datei einfach erneut starten, es wird nur der Rest geladen.
+goto :fehler
+
+:fehler
+echo.
+pause
+exit /b %CODE%
+
+:fertig
 echo  Fertig. Beim naechsten Start von JANIQUIZITION wird die Karte automatisch genutzt.
 pause
+exit /b 0

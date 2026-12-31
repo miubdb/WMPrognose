@@ -6,7 +6,6 @@
 // Quelle: Protomaps-Basiskarte (OpenStreetMap-Daten, © OpenStreetMap-Mitwirkende, ODbL). Es werden nur die benötigten Kacheln
 // (Welt grob, Europa mittel, Deutschland detailliert) per HTTP-Range geladen, überflüssige Ebenen (Gebäude, POIs, Ackerflächen …)
 // entfernt und alles in eine SQLite-Datei geschrieben. Abbrechen und erneut starten setzt fort. Einmalig mit Internet nötig.
-import { createRequire } from 'node:module';
 import { mkdirSync, existsSync, statSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname } from 'node:path';
@@ -14,10 +13,12 @@ import zlib from 'node:zlib';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
-const require = createRequire(import.meta.url);
-const vtpbf = require('vt-pbf');
-const Pbf3 = require('vt-pbf/node_modules/pbf');
-const { feature, merge } = require('topojson-client');
+// Nur feste Importe: Ein nachgeladenes require() übersieht das Bündeln, dann fehlt das Modul im Windows-Paket.
+import vtpbf from 'vt-pbf';
+import { merge } from 'topojson-client';
+
+/** Rückgabewerte für die BAT-Datei: 3 = Kartenserver nicht erreichbar, 2 = einzelne Kacheln fehlen, alles andere = Programmfehler. */
+const NO_SOURCE = 3, INCOMPLETE = 2;
 
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const MAXZ = Number(arg('maxzoom', 12));
@@ -25,6 +26,27 @@ const OUT = arg('out', 'data/maps/outplay-karte.mbtiles');
 const conc = Number(arg('concurrency', 12));
 const EUZ = Math.max(7, Number(arg('europe-maxzoom', 7)));   // höchste Zoomstufe für ganz Europa
 const WZ = Math.max(5, Number(arg('world-maxzoom', 5)));      // höchste Zoomstufe für die ganze Welt
+
+// ---------- Ausdünnen ----------
+const DROP_LAYERS = new Set(['buildings', 'pois']);
+const LAND_LOW = new Set(['forest', 'wood', 'park', 'nature_reserve', 'national_park']);
+const LAND_MID = new Set(['residential', 'industrial']);
+function keep(layer, f, z) {
+  const k = f.properties.kind;
+  if (layer === 'landuse') return LAND_LOW.has(k) || (z >= 9 && LAND_MID.has(k)) || (z >= 11 && k === 'cemetery');
+  if (layer === 'roads') return !(z <= 12 && k === 'path') && !(z < 8 && k === 'minor_road');
+  return true;
+}
+function prune(raw, z) {
+  const vt = new VectorTile(new PbfReader(raw)); const out = { layers: {} };
+  for (const [name, l] of Object.entries(vt.layers)) {
+    if (DROP_LAYERS.has(name)) continue;
+    const feats = []; for (let i = 0; i < l.length; i++) { const f = l.feature(i); if (keep(name, f, z)) feats.push(f); }
+    if (!feats.length) continue;
+    out.layers[name] = { version: l.version, name, extent: l.extent, length: feats.length, feature: i => feats[i] };
+  }
+  return zlib.gzipSync(Buffer.from(vtpbf.fromVectorTileJs(out)), { level: 9 });
+}
 
 async function findSource() {
   const given = arg('source', '');
@@ -34,7 +56,15 @@ async function findSource() {
     const u = `https://build.protomaps.com/${s}.pmtiles`;
     try { const r = await fetch(u, { headers: { range: 'bytes=0-15' } }); if (r.status === 206 || r.status === 200) return u; } catch { /* nächster */ }
   }
-  throw new Error('Keine Protomaps-Quelle erreichbar (Internet nötig).');
+  console.error('Der Kartenserver build.protomaps.com ist nicht erreichbar.'); process.exit(NO_SOURCE);
+}
+// --pruefen: ohne Internet testen, ob alle Module im Paket stecken (eine winzige Kachel schreiben und wieder lesen)
+if (process.argv.includes('--pruefen')) {
+  const pt = { type: 1, id: 1, extent: 4096, properties: { kind: 'x' }, loadGeometry: () => [[{ x: 5, y: 7 }]] };
+  const buf = vtpbf.fromVectorTileJs({ layers: { places: { version: 2, name: 'places', extent: 4096, length: 1, feature: () => pt } } });
+  const back = new VectorTile(new PbfReader(zlib.gunzipSync(prune(Buffer.from(buf), 5)))).layers.places.feature(0).loadGeometry()[0][0];
+  new DatabaseSync(':memory:').close(); if (back.x !== 5 || back.y !== 7 || typeof merge !== 'function' || typeof PMTiles !== 'function') throw new Error('Selbsttest der Kartenmodule fehlgeschlagen');
+  console.log('Kartenmodule vollständig.'); process.exit(0);
 }
 const SRC = await findSource();
 console.log('Quelle:', SRC, '→', OUT, '· bis Zoom', MAXZ);
@@ -72,27 +102,6 @@ function tilesFor(z) {
   return [...set.values()];
 }
 
-// ---------- Ausdünnen ----------
-const DROP_LAYERS = new Set(['buildings', 'pois']);
-const LAND_LOW = new Set(['forest', 'wood', 'park', 'nature_reserve', 'national_park']);
-const LAND_MID = new Set(['residential', 'industrial']);
-function keep(layer, f, z) {
-  const k = f.properties.kind;
-  if (layer === 'landuse') return LAND_LOW.has(k) || (z >= 9 && LAND_MID.has(k)) || (z >= 11 && k === 'cemetery');
-  if (layer === 'roads') return !(z <= 12 && k === 'path') && !(z < 8 && k === 'minor_road');
-  return true;
-}
-function prune(raw, z) {
-  const vt = new VectorTile(new PbfReader(raw)); const out = { layers: {} };
-  for (const [name, l] of Object.entries(vt.layers)) {
-    if (DROP_LAYERS.has(name)) continue;
-    const feats = []; for (let i = 0; i < l.length; i++) { const f = l.feature(i); if (keep(name, f, z)) feats.push(f); }
-    if (!feats.length) continue;
-    out.layers[name] = { version: l.version, name, extent: l.extent, length: feats.length, feature: i => feats[i] };
-  }
-  return zlib.gzipSync(Buffer.from(vtpbf.fromVectorTileJs(out)), { level: 9 });
-}
-
 // ---------- MBTiles ----------
 mkdirSync(dirname(OUT), { recursive: true });
 const db = new DatabaseSync(OUT);
@@ -101,19 +110,20 @@ const has = db.prepare('SELECT 1 FROM tiles WHERE zoom_level=? AND tile_column=?
 const ins = db.prepare('INSERT OR REPLACE INTO tiles VALUES(?,?,?,?)');
 const setMeta = (k, v) => { db.prepare('DELETE FROM metadata WHERE name=?').run(k); db.prepare('INSERT INTO metadata VALUES(?,?)').run(k, String(v)); };
 
-let done = 0, bytes = 0, skipped = 0, rawBytes = 0; const t0 = Date.now();
+let failed = 0, done = 0, bytes = 0, skipped = 0, rawBytes = 0; const t0 = Date.now();
 for (let z = 0; z <= MAXZ; z++) {
   const list = tilesFor(z).filter(([x, y]) => !has.get(z, x, (2 ** z - 1) - y));
   console.log(`Zoom ${z}: ${list.length} Kacheln …`);
   let idx = 0;
   const worker = async () => {
     while (idx < list.length) {
-      const [x, y] = list[idx++]; let tile = null;
-      for (let a = 0; a < 5; a++) { try { tile = await pm.getZxy(z, x, y); break; } catch (e) { await new Promise(r => setTimeout(r, 500 * (a + 1))); } }
-      if (!tile) { skipped++; continue; }
+      const [x, y] = list[idx++]; let tile = null, ok = false;
+      for (let a = 0; a < 5; a++) { try { tile = await pm.getZxy(z, x, y); ok = true; break; } catch (e) { await new Promise(r => setTimeout(r, 500 * (a + 1))); } }
+      if (!ok) { failed++; continue; } if (!tile) { skipped++; continue; }
       const raw = Buffer.from(tile.data); rawBytes += raw.length;
       const gz = prune(raw, z); bytes += gz.length;
       ins.run(z, x, (2 ** z - 1) - y, gz); done++;
+      if (done % 500 === 0) db.exec('COMMIT; BEGIN');   // Zwischenstand sichern, damit ein Abbruch wenig kostet
       if (done % 500 === 0) console.log(`  … ${done} Kacheln, ${(bytes / 1048576).toFixed(0)} MB, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
     }
   };
@@ -125,3 +135,4 @@ setMeta('attribution', '© OpenStreetMap-Mitwirkende (ODbL), Protomaps'); setMet
 setMeta('json', JSON.stringify({ vector_layers: (meta.vector_layers ?? []).filter(l => !DROP_LAYERS.has(l.id)) }));
 db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.close();
 console.log(`Fertig: ${total.c} Kacheln, ${(total.b / 1048576).toFixed(0)} MB (Datei ${(statSync(OUT).size / 1048576).toFixed(0)} MB), neu geladen ${done}, übersprungen ${skipped}, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
+if (failed) { console.error(`${failed} Kacheln ließen sich nicht laden.`); process.exit(INCOMPLETE); }
