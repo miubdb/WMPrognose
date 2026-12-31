@@ -929,6 +929,7 @@ export class Engine {
     let uri: string | undefined;
     if (t.mode === 'pixel') { const m = /^l([0-4])$/.exec(name); if (m && (done || Number(m[1]) <= (c.round.m?.level ?? 0))) uri = t.levels[Number(m[1])]; }
     else if (t.mode === 'sound') { if (name === 'a1' && c.round.stage !== 'intro') uri = t.audio; else if (name === 'a2' && c.round.stage !== 'intro' && ((c.round.m?.phase ?? 0) >= 1 || done)) uri = t.audio2 ?? t.audio; }
+    else if (t.mode === 'link') { if (name === 'solution' && c.round.stage === 'reveal') uri = t.image; }
     else if (t.mode === 'hilo') uri = hiloImage(t, c.round.m, done, name);
     const mm = uri ? /^data:([a-z0-9.+\/-]+);base64,(.+)$/i.exec(uri) : null;
     return mm ? { mime: mm[1], data: Buffer.from(mm[2], 'base64') } : null;

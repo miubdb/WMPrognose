@@ -82,7 +82,8 @@ function normalizeTaskCore(raw: any): TaskDef {
       items: (Array.isArray(r.items) ? r.items : []).slice(0, 14).map((x: any) => ({ name: str(x?.name, 48), value: num(x?.value), ...(typeof x?.image === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(x.image) ? { image: x.image.slice(0, 400_000) } : {}) })), seconds: num(r.seconds, 20), points: num(r.points, 100), explain: str(r.explain, 500) } as HiloTask;
     case 'twist': return { mode: 'twist', prompt: str(r.prompt, 200), twisted: str(r.twisted, 200), answer: str(r.answer, 80), accept: strList(r.accept, 12, 80), seconds: num(r.seconds, 40), points: num(r.points, 300), explain: str(r.explain, 500) } as TwistTask;
     case 'link': return { mode: 'link', prompt: str(r.prompt, 200), clues: (Array.isArray(r.clues) ? r.clues : []).slice(0, 4).map((c: unknown) => str(c, 220)), answer: str(r.answer, 80), accept: strList(r.accept, 12, 80),
-      clueSeconds: num(r.clueSeconds, 20), points: LINK_POINTS[0], explain: str(r.explain, 500) } as LinkTask;
+      clueSeconds: num(r.clueSeconds, 20), points: LINK_POINTS[0], explain: str(r.explain, 500),
+      ...(typeof r.image === 'string' && r.image.length <= 700_000 && /^data:image\/(png|jpeg|webp);base64,/.test(r.image) ? { image: r.image } : {}) } as LinkTask;
     default: return r;
   }
 }

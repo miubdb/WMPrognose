@@ -179,3 +179,14 @@ for (const n of [2, 7]) test(`Komplette Show „Neue Spielmodi“ mit ${n} Spiel
   }
   assert.equal(room.phase, 'ceremony'); assert.ok(room.players.every(p => p.score >= 0)); assert.ok(rounds >= 21 + 5);
 });
+
+test('DIE VERBINDUNG: Lösungsbild erst bei der Auflösung, vorher weder in Ansichten noch abrufbar', () => {
+  const tile = BOOK.tiles.find(t => t.id === 'nm-r1')!, old = tile.tasks[0], image = 'data:image/png;base64,iVBORw0KGgo=';
+  tile.tasks[0] = normalizeTask({ mode: 'link', prompt: 'Was?', clues: ['a', 'b', 'c', 'd'], answer: 'Titanic', image });
+  try {
+    const g = game(3); g.goto('nm-r1'); const tok = data(g, 'tv').media; g.host({ k: 'h.begin' }); assert.equal(tok, undefined);
+    for (const w of ['tv', 'host', 0] as const) assert.ok(!JSON.stringify(g.view(w).round).includes('data:image') && !JSON.stringify(g.view(w).round).includes('"media"'));
+    g.pl(0, { k: 'submit', payload: { answer: 'Titanic' } }); g.host({ k: 'h.lock' }); g.host({ k: 'h.reveal' }); const t = g.view('tv').round!.reveal.media;
+    assert.ok(t && g.eng.mediaFor(g.room, t, 'solution')); assert.equal(g.eng.mediaFor(g.room, 'falsch', 'solution'), null); assert.ok(!JSON.stringify(g.view('tv')).includes('data:image'));
+  } finally { tile.tasks[0] = old; }
+});

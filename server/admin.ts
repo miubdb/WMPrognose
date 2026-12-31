@@ -171,7 +171,7 @@ export async function handleAdmin(app: AdminCtx, req: IncomingMessage, res: Serv
       }
       case 'import': {
         if (method !== 'POST') break;
-        const body = await readBody(8 * 1024 * 1024);
+        const body = await readBody(200 * 1024 * 1024);
         const mode = body.onConflict === 'skip' || body.onConflict === 'overwrite' ? body.onConflict : 'rename';
         return json(200, C.import(body.data, mode, { dryRun: !!body.dryRun, publish: !!body.publish }));
       }

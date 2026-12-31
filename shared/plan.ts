@@ -87,7 +87,7 @@ export function planEvening(all: PlanQuestion[], o: PlanOpts, nameOf: (m: Mode) 
   for (let grew = true; grew;) { grew = false; for (const g of games) { const n = main.get(g.mode)![g.qs.length]; if (n && g.qs.length < count(g.mode, 2) && used + taskSecs(n) <= budget) { g.qs.push(n); used += taskSecs(n); grew = true; } } }
   for (let i = 1; i < games.length; i++) if (KIND[games[i].mode] === KIND[games[i - 1].mode]) { const j = games.findIndex((g, k) => k > i && KIND[g.mode] !== KIND[games[i - 1].mode]); if (j > 0) [games[i], games[j]] = [games[j], games[i]]; }
 
-  const boards = boardsFor(games.length), min = (s: number) => Math.max(1, Math.round(s / 60));
+  const boards = games.map((_, i) => i + 1), min = (s: number) => Math.max(1, Math.round(s / 60));
   const rounds: PlanRound[] = [...games.map(g => { const q = g.probe ? [g.probe, ...g.qs] : g.qs; return { mode: g.mode, ids: q.map(x => x.id), minutes: min(roundSecs(q)) }; }), ...(games.length || finalMode ? [{ mode: finalMode, ids: fin.map(q => q.id), final: true, minutes: min(roundSecs(fin, true)) }] : [])];
   const total = OVERHEAD.lobby + OVERHEAD.intro + OVERHEAD.ceremony + boards.length * OVERHEAD.scoreboard + games.reduce((a, g) => a + roundSecs(g.probe ? [g.probe, ...g.qs] : g.qs), 0) + roundSecs(fin, true);
   if (!games.length) notes.push('Außer dem Finale passt kein weiteres Spiel. Nimm weitere Themen oder Spiele dazu.');

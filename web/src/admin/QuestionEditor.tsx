@@ -14,8 +14,8 @@ import { Dialog, GameIcon, gameLabel, guard, plural, useConfirm } from './ui';
 
 export const GAME_LIST = GAMES.filter(g => g.mode !== 'final-lock').map(g => g.mode as Mode);
 /** Spiel wählen – große Kacheln mit Name und einem Satz. */
-export function GamePicker({ title, onPick, onClose, count, modes = GAME_LIST, children }: { title: string; onPick: (m: Mode) => void; onClose: () => void; count?: (m: Mode) => number; modes?: Mode[]; children?: React.ReactNode }) {
-  return <Dialog title={title} wide onClose={onClose}><GameGrid modes={modes} onPick={onPick} count={count} />{children}</Dialog>;
+export function GamePicker({ title, onPick, onClose, count, modes = GAME_LIST, before }: { before?: React.ReactNode; title: string; onPick: (m: Mode) => void; onClose: () => void; count?: (m: Mode) => number; modes?: Mode[] }) {
+  return <Dialog title={title} wide onClose={onClose}>{before}<GameGrid modes={modes} onPick={onPick} count={count} /></Dialog>;
 }
 export function GameGrid({ modes = GAME_LIST, onPick, count, on }: { modes?: Mode[]; onPick: (m: Mode) => void; count?: (m: Mode) => number; on?: (m: Mode) => boolean }) {
   return <div className="games">{modes.map(m => <button key={m} type="button" aria-pressed={on ? on(m) : undefined} onClick={() => onPick(m)}><GameIcon mode={m} size={44} /><span><b>{gameLabel(m)}</b><small>{META[m].tell}</small>{count && <em>{plural(count(m), 'freie Frage', 'freie Fragen')}</em>}</span></button>)}</div>;

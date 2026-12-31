@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BuzzerOpts, View } from '../../../shared/types';
 import { TvStill } from '../tv/Tv';
+import { previewTask } from '../tv/Stages';
 import { PhoneRound } from '../phone/Modes';
 import { Icon } from '../ui/Icon';
 import { adm, errText } from './api';
@@ -18,7 +19,7 @@ function Phone({ f }: { f: Frame }) {
 }
 function useFrames(task: any, buzzer: BuzzerOpts | undefined, wait: number) {
   const [res, setRes] = useState<any>(null), [err, setErr] = useState(''), n = useRef(0), key = JSON.stringify([task, buzzer]);
-  useEffect(() => { const id = ++n.current, h = setTimeout(async () => { const r = await adm('POST', '/preview', { task, meta: buzzer?.on ? { buzzer } : {} }); if (id !== n.current) return; setErr(r.ok ? '' : errText(r)); if (r.ok) setRes(r.data); }, wait); return () => clearTimeout(h); }, [key]);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const id = ++n.current, h = setTimeout(async () => { const r = await adm('POST', '/preview', { task, meta: buzzer?.on ? { buzzer } : {} }); if (id !== n.current) return; setErr(r.ok ? '' : errText(r)); if (r.ok) { previewTask.task = task; setRes(r.data); } }, wait); return () => clearTimeout(h); }, [key]);  // eslint-disable-line react-hooks/exhaustive-deps
   return { res, err };
 }
 function Steps({ frames, i, set }: { frames: Frame[]; i: number; set: (i: number) => void }) {

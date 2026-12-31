@@ -34052,7 +34052,8 @@ function normalizeTaskCore(raw) {
         accept: strList(r2.accept, 12, 80),
         clueSeconds: num(r2.clueSeconds, 20),
         points: LINK_POINTS[0],
-        explain: str(r2.explain, 500)
+        explain: str(r2.explain, 500),
+        ...typeof r2.image === "string" && r2.image.length <= 7e5 && /^data:image\/(png|jpeg|webp);base64,/.test(r2.image) ? { image: r2.image } : {}
       };
     default:
       return r2;
@@ -37478,7 +37479,7 @@ var link = {
     });
     return {
       entries: rows.filter((r2) => r2.answer).map((r2) => ({ pid: r2.pid, delta: r2.points, label: r2.correct ? `Richtig nach Hinweis ${r2.level + 1}` : "Falsch" })),
-      reveal: { answer: t.answer, clues: t.clues, explain: t.explain, rows, points: LINK_POINTS }
+      reveal: { answer: t.answer, clues: t.clues, explain: t.explain, rows, points: LINK_POINTS, ...t.image ? { media: mediaToken(c.room, c.round) } : {} }
     };
   },
   view(c, a) {
@@ -38855,6 +38856,8 @@ var Engine = class _Engine {
     } else if (t.mode === "sound") {
       if (name === "a1" && c.round.stage !== "intro") uri = t.audio;
       else if (name === "a2" && c.round.stage !== "intro" && ((c.round.m?.phase ?? 0) >= 1 || done)) uri = t.audio2 ?? t.audio;
+    } else if (t.mode === "link") {
+      if (name === "solution" && c.round.stage === "reveal") uri = t.image;
     } else if (t.mode === "hilo") uri = hiloImage(t, c.round.m, done, name);
     const mm = uri ? /^data:([a-z0-9.+\/-]+);base64,(.+)$/i.exec(uri) : null;
     return mm ? { mime: mm[1], data: Buffer.from(mm[2], "base64") } : null;
@@ -39414,7 +39417,7 @@ async function handleAdmin(app, req, res, parts, url, readBody) {
       }
       case "import": {
         if (method !== "POST") break;
-        const body = await readBody(8 * 1024 * 1024);
+        const body = await readBody(200 * 1024 * 1024);
         const mode = body.onConflict === "skip" || body.onConflict === "overwrite" ? body.onConflict : "rename";
         return json(200, C2.import(body.data, mode, { dryRun: !!body.dryRun, publish: !!body.publish }));
       }

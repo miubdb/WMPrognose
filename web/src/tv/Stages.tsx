@@ -13,7 +13,10 @@ import { One } from './Pods';
 export interface SP { view: View; round: RoundView; serverNow: () => number }
 const pl = (v: View, id: string | null | undefined): PlayerPublic | undefined => v.players.find(p => p.id === id);
 const LET = (i: number) => String.fromCharCode(65 + i);
-const media = (v: View, token: string, name: string) => `/api/media/${v.room.code}/${token}/${name}`;
+/** Die Vorschau in der Verwaltung hat keinen Raum auf dem Server: Bilder und Töne kommen dort direkt aus der Frage. */
+export const previewTask: { task: any } = { task: null };
+const fromTask = (t: any, n: string): string => (t.mode === 'pixel' ? t.levels?.[+n.slice(1)] : t.mode === 'sound' ? (n === 'a2' && t.audio2) || t.audio : t.mode === 'hilo' ? t.items?.[+n.slice(1)]?.image : t.image) || '';
+const media = (v: View, token: string, name: string) => previewTask.task && location.pathname.startsWith('/admin') ? fromTask(previewTask.task, name) : `/api/media/${v.room.code}/${token}/${name}`;
 const expl = (t?: string) => (t && !/^So funktioniert/.test(t) ? t : '');
 const who = (v: View, ids: string[]) => ids.map(i => pl(v, i)?.name).filter(Boolean).join(', ');
 
@@ -93,7 +96,7 @@ function Match({ round }: SP) {
   return <div className="col"><div className="f2"><Q t={d.prompt} small /></div><div className={`f8 mm ${rev ? 'rev' : ''}`}>{Array.from({ length: d.left?.length ?? rev.pairs.length }, (_, i) => <div key={i} className="mr" style={{ animationDelay: `${i * 0.2}s` }}><div><Fit base={42} max={1}>{rev ? rev.pairs[i].left : d.left[i]}</Fit></div><i /><div><Fit base={42} max={1}>{rev ? rev.pairs[i].right : d.right[i]}</Fit></div></div>)}</div></div>;
 }
 function Link(p: SP) {
-  const { round } = p, d = round.data, rev = round.reveal; if (rev) return <Solve pre="Gesucht war" sol={rev.answer} fact={rev.explain} />;
+  const { round } = p, d = round.data, rev = round.reveal; if (rev) { const sol = <Solve pre="Gesucht war" sol={rev.answer} fact={rev.explain} />; return rev.media ? <Two cols="1fr 42%"><div className="pix"><img className="clear" src={media(p.view, rev.media, 'solution')} alt="" /></div>{sol}</Two> : sol; }
   const clues: string[] = d.clues ?? [];
   return <Two><Fit className="left" base={46} max={1.2}><p className="mut lp">{d.prompt}</p><div className="tclues">{Array.from({ length: 4 }, (_, i) => i < clues.length ? <div key={i + (i === clues.length - 1 ? 'n' : '')} className={`tclue ${i === clues.length - 1 ? 'now' : ''}`}><b className="show">{i + 1}</b><p>{clues[i]}</p></div> : <div key={i} className="tclue wait"><b /><i /></div>)}</div></Fit><Worth {...p} pts={d.points[d.level]} /></Two>;
 }

@@ -7,7 +7,7 @@ import {
 } from '../shared/scoring';
 import { normText } from '../shared/util';
 import { NEW_MODES } from './newmodes';
-import { NEW_MODES2 } from './newmodes2';
+import { mediaToken, NEW_MODES2 } from './newmodes2';
 import { buzzable } from './buzzer';
 import { hilo } from './hilo';
 import { SCENES, diffZones, variantItems, type Scene } from '../shared/scenes';
@@ -595,7 +595,7 @@ const link: ModeImpl = {
     });
     return {
       entries: rows.filter(r => r.answer).map(r => ({ pid: r.pid, delta: r.points, label: r.correct ? `Richtig nach Hinweis ${r.level! + 1}` : 'Falsch' })),
-      reveal: { answer: t.answer, clues: t.clues, explain: t.explain, rows, points: LINK_POINTS },
+      reveal: { answer: t.answer, clues: t.clues, explain: t.explain, rows, points: LINK_POINTS, ...(t.image ? { media: mediaToken(c.room, c.round) } : {}) },
     };
   },
   view(c, a) {

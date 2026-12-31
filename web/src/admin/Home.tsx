@@ -7,7 +7,7 @@ import { adm, download, errText } from './api';
 import { summary, useLib, type Pack } from './lib';
 import { UpdateBar, type useUpdate } from './Update';
 import { Badge, Empty, fmtDate, GameIcon, gameLabel, PageHead, plural, RowMenu, SearchBox, Seg, Switch, Toast, useConfirm, useToast } from './ui';
-import { createRound, withBoards } from './useEvening';
+import { createRound, withBoards, setFill } from './useEvening';
 
 export type Page = 'start' | 'new' | 'mine' | 'questions' | 'settings';
 export interface Nav { go: (p: Page) => void; edit: (id: string, step?: number) => void; start: (id: string) => void }
@@ -57,8 +57,8 @@ export function Create({ nav }: { nav: Nav }) {
   const make = async (rounds: typeof plan.rounds, start: boolean) => {
     setBusy(true); setErr(''); const show: ShowStep[] = [];
     for (const r of rounds) { const c = await createRound(r.mode, r.final ? 'final' : 'tile', r.ids); if (!c.ok) { setBusy(false); return setErr(errText(c)); } show.push({ k: r.final ? 'final' : 'round', cat: c.data.id }); }
-    const p = await adm('POST', '/packs', { name: name.trim() || fallback, description: '', show: withBoards(show, 'two'), rules: { startCredit: 0, tasksPerMode: 12, teams: o.teams } }); if (!p.ok) { setBusy(false); return setErr(errText(p)); }
-    if (rounds.length) await adm('POST', `/packs/${p.data.id}/sync`); await lib.reload(); setBusy(false); if (start) nav.start(p.data.id); else nav.edit(p.data.id, rounds.length ? 3 : 1);
+    const p = await adm('POST', '/packs', { name: name.trim() || fallback, description: '', show: withBoards(show, 'each'), rules: { boardEveryRound: true, boardTitle: 'Zwischenstand', startCredit: 0, tasksPerMode: 12, teams: o.teams } }); if (!p.ok) { setBusy(false); return setErr(errText(p)); }
+    if (!rounds.length) setFill(p.data.id, false); if (rounds.length) await adm('POST', `/packs/${p.data.id}/sync`); await lib.reload(); setBusy(false); if (start) nav.start(p.data.id); else nav.edit(p.data.id, rounds.length ? 3 : 1);
   };
   const copy = async (p: Pack) => { setBusy(true); const d = await adm('POST', `/packs/${p.id}/duplicate`); await lib.reload(); setBusy(false); if (d.ok) nav.edit(d.data.id, 0); else setErr(errText(d)); };
   const flip = <T,>(a: T[], x: T) => (a.includes(x) ? a.filter(y => y !== x) : [...a, x]);

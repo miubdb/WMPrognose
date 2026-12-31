@@ -66,6 +66,7 @@ Lokal: keine. Online-Admin: Vercel Hobby (kostenlos) + Vercel Blob (im Hobby-Tar
 ## Tests
 `npm test` (Wertungen, Multiplayer über echte WebSockets, komplette Show mit Bots, Admin-API, Online-Adapter, Transfer, Backup, Netzwerk). Browser-Prüfungen (Playwright, vorher `npx vite build`; jedes Skript startet alles Nötige selbst):
 - `tests/e2e/verwaltung.mjs`: Vorbereitung komplett, inklusive neuer Frage für jedes Spiel
+- `tests/e2e/sammelimport.mjs`: leere Runden, mehrere Fragen als JSON einfügen (`web/src/admin/Bulk.tsx`), Filter, Lösungsbild, Neustart
 - `tests/e2e/abend.mjs`: ganzer Abend mit Showmaster, TV und N Handys (`N`, `FORMAT`, `TEAMS`, `GAMES`, `MAXQ`)
 - `tests/e2e/tv-layout.mjs`, `tv-motion.mjs`, `tv-screens.mjs`, `phone-layout.mjs`: Darstellung
 - `tests/e2e/prototyp.mjs`: Prototyp

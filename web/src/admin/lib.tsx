@@ -7,7 +7,7 @@ import { expandShowSteps } from '../../../shared/util';
 import type { Scene } from '../../../shared/scenes';
 import { adm } from './api';
 
-export interface Q { id: string; mode: Mode; topic: string; archived: boolean; task: any; updated: number; problems: string[]; usedIn: { id: string; title: string }[] }
+export interface Q { id: string; mode: Mode; topic: string; archived: boolean; task: any; updated: number; created: number; problems: string[]; usedIn: { id: string; title: string }[] }
 export interface Cat { id: string; title: string; topic: string; icon: string; color: string; kind: 'tile' | 'surprise' | 'final'; taskIds: string[]; blurb: string; disabled?: boolean; buzzer?: any; mode: Mode | null; updated: number; usedInPacks: { id: string; name: string }[] }
 export interface Pack { id: string; name: string; description: string; show?: ShowStep[]; categoryIds: string[]; status: 'draft' | 'published' | 'archived'; currentVersion: number | null; versions: number; updated: number; rules: any }
 export interface Lib { packs: Pack[]; cats: Cat[]; qs: Q[]; scenes: Scene[]; ready: boolean; online: boolean; catById: Map<string, Cat>; qById: Map<string, Q>; reload: () => Promise<Loaded>; topics: string[] }
@@ -23,6 +23,12 @@ export function LibProvider({ online, children }: { online: boolean; children: R
   const v = useMemo<Lib>(() => ({ ...d, ready, online, reload, catById: new Map(d.cats.map(c => [c.id, c])), qById: new Map(d.qs.map(q => [q.id, q])), topics: [...new Set(d.qs.map(q => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')) }), [d, ready, online, reload]);
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }
+
+/** Selbst angelegte Fragen bekommen vom Server eine Kennung mit q_; mitgelieferte haben feste Kennungen. */
+export const isOwn = (q: Q) => q.id.startsWith('q_');
+export type Source = '' | 'own' | 'std'; export type Order = '' | 'new';
+export const bySource = (s: Source) => (q: Q) => !s || isOwn(q) === (s === 'own');
+export function SourceFilter({ src, setSrc, order, setOrder }: { src: Source; setSrc: (s: Source) => void; order: Order; setOrder: (o: Order) => void }) { return <><select aria-label="Herkunft" value={src} onChange={e => setSrc(e.target.value as Source)}><option value="">Eigene und mitgelieferte</option><option value="own">Eigene Fragen</option><option value="std">Mitgelieferte Fragen</option></select><select aria-label="Sortierung" value={order} onChange={e => setOrder(e.target.value as Order)}><option value="">Übliche Reihenfolge</option><option value="new">Zuletzt erstellt zuerst</option></select></>; }
 
 export const modeOfCat = (c?: Cat | null): Mode | null => c?.mode ?? (Object.entries(MODE_LABEL).find(([, l]) => l === c?.topic)?.[0] as Mode | undefined) ?? null;
 export const textOf = (t: any): string => (t.mode === 'twist' ? t.twisted : t.mode === 'link' || t.mode === 'pixel' || t.mode === 'sound' ? t.answer : t.mode === 'impostor' ? `${t.prompt}: ${t.word}` : t.prompt) || t.prompt || '';

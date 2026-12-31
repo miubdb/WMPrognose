@@ -17,6 +17,9 @@ const COLOR: Record<string, string> = { geo: '#14d9c0', match: '#8b5cf6', rank: 
 /** Neue Spielrunde in der Bibliothek anlegen. */
 export const createRound = (mode: Mode, kind: Cat['kind'], taskIds: string[]) => { const g = GAMES.find(x => x.mode === mode)!; return adm('POST', '/categories', { title: nameOf(mode).slice(0, 40), topic: MODE_LABEL[mode], icon: g.icon, color: COLOR[mode] ?? '#8b5cf6', kind, football: false, blurb: g.short.slice(0, 200), taskIds }); };
 export const withBoards = (games: ShowStep[], b: Boards): ShowStep[] => { const last = games.findIndex(s => s.k === 'final'), n = last < 0 ? games.length : last, at = new Set(b === 'two' ? boardsFor(n) : b === 'last' && n ? [n] : []); return games.flatMap((s, i) => (at.has(i) ? [{ k: 'board' } as ShowStep, s] : [s])); };
+/** Neue Spiele gleich mit Fragen füllen? Gilt je Abend; „Leer beginnen“ schaltet es aus. */
+export const getFill = (id: string) => { try { return localStorage.getItem('adm.fill.' + id) !== '0'; } catch { return true; } };
+export const setFill = (id: string, on: boolean) => { try { localStorage.setItem('adm.fill.' + id, on ? '1' : '0'); } catch { /* */ } };
 const games = (show: ShowStep[]) => show.filter(s => s.k !== 'board');
 export function boardsOf(p: Pack): Boards { if (p.rules?.boardEveryRound) return 'each'; const s = p.show ?? []; for (const b of ['two', 'last'] as const) if (JSON.stringify(withBoards(games(s), b)) === JSON.stringify(s)) return b; return 'own'; }
 
@@ -62,7 +65,7 @@ export function useEvening(id: string) {
   /** Freie Fragen eines Spiels: vollständig, nicht archiviert, inhaltlich noch nicht im Abend. */
   const free = (m: Mode) => { const u = usedSigs(); return (stock(lib.qs).main.get(m) ?? []).filter(q => !u.has(signature(q.task))); };
   const add = async (m: Mode, kind: 'round' | 'final' = 'round', cat?: Cat): Promise<string | null> => {
-    let c = cat; if (!c) { const pick = free(m).sort(() => Math.random() - 0.5).sort((a, b) => (lib.qById.get(a.id)?.usedIn.length ?? 0) - (lib.qById.get(b.id)?.usedIn.length ?? 0)).slice(0, usualCount(m)); const r = await createRound(m, kind === 'final' ? 'final' : 'tile', pick.map(q => q.id)); if (!r.ok) { setErr(errText(r)); return null; } c = r.data as Cat; await lib.reload(); }
+    let c = cat; if (!c) { const pick = !getFill(id) ? [] : free(m).sort(() => Math.random() - 0.5).sort((a, b) => (lib.qById.get(a.id)?.usedIn.length ?? 0) - (lib.qById.get(b.id)?.usedIn.length ?? 0)).slice(0, usualCount(m)); const r = await createRound(m, kind === 'final' ? 'final' : 'tile', pick.map(q => q.id)); if (!r.ok) { setErr(errText(r)); return null; } c = r.data as Cat; await lib.reload(); }
     const g = games(ref.current.p.show ?? []).filter(s => kind !== 'final' || s.k !== 'final'), step: ShowStep = { k: kind === 'final' ? 'final' : c.kind === 'surprise' ? 'surprise' : 'round', cat: c.id }, f = g.findIndex(s => s.k === 'final'); g.splice(f < 0 ? g.length : f, 0, step); setGames(g); return c.id;
   };
   /** Wird die Runde auch in anderen Abenden verwendet, bekommt dieser Abend vor der ersten Änderung eine eigene Kopie. */

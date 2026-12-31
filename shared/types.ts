@@ -120,6 +120,8 @@ export interface LinkTask {
   answer: string;
   accept: string[];
   clueSeconds: number;
+  /** optionales Lösungsbild (data:-URI), erscheint erst bei der Auflösung am Fernseher */
+  image?: string;
   /** abgeleitet: maximal erreichbare Punkte (Hinweis 1) */
   points: number;
   explain: string;
