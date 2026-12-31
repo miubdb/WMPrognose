@@ -4,8 +4,8 @@ import type { RoundView } from '../../../shared/types';
 export interface GameMeta { name: string; tint: string; rules: string[]; tell: string }
 export const META: Record<string, GameMeta> = {
   geo: { name: 'Wo zur Hölle?', tint: '#12384a', rules: ['Setz deinen Pin auf die Karte.', 'Bis zum Absenden darfst du ihn verschieben.', 'Je näher dran, desto mehr Punkte.'], tell: 'Setz deinen Pin auf die Karte.' },
-  match: { name: 'Matchmaker', tint: '#3d1d4c', rules: ['Sechs links, sechs rechts.', 'Verbinde, was zusammengehört.', '50 Punkte für jedes richtige Paar.'], tell: 'Verbinde, was zusammengehört.' },
-  rank: { name: 'Sortier’s!', tint: '#1c2f58', rules: ['Fünf Karten liegen durcheinander.', 'Bring sie in die richtige Reihenfolge.', 'Jeder richtige Platz zählt.'], tell: 'Bring die Karten in die richtige Reihenfolge.' },
+  match: { name: 'Matchmaker', tint: '#3d1d4c', rules: ['Sechs links, sechs rechts.', 'Verbinde, was zusammengehört.', '50 Punkte je Paar. Alles richtig? Dann gibt es Bonus für Tempo.'], tell: 'Verbinde, was zusammengehört.' },
+  rank: { name: 'Sortier’s!', tint: '#1c2f58', rules: ['Fünf Karten liegen durcheinander.', 'Bring sie in die richtige Reihenfolge.', 'Jeder richtige Platz zählt. Alles richtig? Dann gibt es Bonus für Tempo.'], tell: 'Bring die Karten in die richtige Reihenfolge.' },
   unique: { name: 'Einzigartig', tint: '#4a3310', rules: ['Nenne eine richtige Antwort.', 'Punkte gibt es nur, wenn kein anderer sie nennt.', 'Doppelt oder falsch: leer ausgegangen.'], tell: 'Nenne eine richtige Antwort, auf die sonst keiner kommt.' },
   glitch: { name: 'Glitch', tint: '#123f3b', rules: ['Merk dir das Bild ganz genau.', 'Dann verändert sich etwas.', 'Tippe am Handy auf die Stelle.'], tell: 'Merk dir das Bild auf dem Fernseher.' },
   estimate: { name: 'Setz auf mich', tint: '#4b2416', rules: ['Schätze geheim eine Zahl.', 'Danach siehst du alle Tipps.', 'Setz Punkte auf den, dem du vertraust.'], tell: 'Schätze eine Zahl. Danach setzt du auf den besten Tipp.' },
@@ -21,7 +21,7 @@ export const META: Record<string, GameMeta> = {
   panic: { name: 'Panik', tint: '#55161a', rules: ['Jeder kennt nur einen Teil der Hinweise.', 'Sprecht euch laut ab.', 'Einer von euch gibt den Code ein.'], tell: 'Sprecht euch ab und knackt gemeinsam den Code.' },
   impostor: { name: 'Hochstapler', tint: '#25304f', rules: ['Alle kennen ein geheimes Wort, nur einer nicht.', 'Jeder gibt einen Hinweis.', 'Enttarnt den Hochstapler!'], tell: 'Einer kennt das Wort nicht. Gib einen Hinweis.' },
   hilo: { name: 'Higher or Lower', tint: '#174040', rules: ['Ist das Nächste höher oder niedriger?', 'Alle tippen gleichzeitig.', '100 Punkte für jede richtige Karte.'], tell: 'Höher oder niedriger?' },
-  lineup: { name: 'Aus der Reihe', tint: '#1d3560', rules: ['Such dir reihum eine Karte aus.', 'Leg sie an die richtige Stelle.', 'Jeder Fehler kostet ein Leben.'], tell: 'Such dir eine Karte aus und ordne sie ein.' },
+  lineup: { name: 'Aus der Reihe', tint: '#1d3560', rules: ['Such dir reihum eine Karte aus.', 'Leg sie an die richtige Stelle.', 'Ein Fehler kostet ein Leben, die Punkte behältst du.'], tell: 'Such dir eine Karte aus und ordne sie ein.' },
   vote: { name: 'Konsens', tint: '#4a2a52', rules: ['Wer von euch passt am besten?', 'Wählt geheim, auch euch selbst.', 'Punkte für alle, die mit der Mehrheit tippen.'], tell: 'Wähle geheim eine Person.' },
   codebreak: { name: 'Codebreak', tint: '#1f3550', rules: ['Knack das Rätsel.', 'Hinweise helfen, kosten aber Punkte.', 'Du hast drei Versuche.'], tell: 'Knack das Rätsel. Hinweise kosten Punkte.' },
 };

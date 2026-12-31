@@ -6,6 +6,8 @@ export const fmt = (v: number, unit = '') => (typeof v === 'number' ? v.toLocale
 const LET = (i: number) => String.fromCharCode(65 + i);
 
 /** Ergebnis je Spieler – ausschließlich für Spieler, die wirklich im Raum sind. */
+/** Sekunden bis zur richtigen Lösung und Tempo-Bonus (nur wenn alles stimmt). */
+const tempo = (r: any, full: boolean) => (full && r.ms ? `${(r.ms / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s${r.bonus ? `, +${r.bonus} Tempo` : ''}` : undefined);
 export function marksOf(view: View, round: RoundView): Record<string, Mark> {
   const out: Record<string, Mark> = {}, d = round.data ?? {}, rev = round.reveal, ids = new Set(view.players.map(p => p.id));
   const name = (id: string) => view.players.find(p => p.id === id)?.name ?? '';
@@ -22,14 +24,14 @@ export function marksOf(view: View, round: RoundView): Record<string, Mark> {
   const rows: any[] = rev.rows ?? [];
   switch (round.mode) {
     case 'geo': for (const g of rev.guesses) set(g.pid, `${fmt(g.km)} km`, 'm'); break;
-    case 'rank': for (const r of rows) if (r.placed) set(r.pid, `${r.correct} von ${rev.scoring === 'exact' ? 5 : r.total}`, r.correct ? 'm' : 'w'); break;
+    case 'rank': for (const r of rows) if (r.placed) set(r.pid, `${r.correct} von ${rev.scoring === 'exact' ? 5 : r.total}`, r.correct ? 'm' : 'w', tempo(r, rev.scoring === 'exact' && r.correct === 5)); break;
     case 'estimate': for (const g of rev.guesses) set(g.pid, fmt(g.value, rev.unit), g.best ? 'r' : 'm'); for (const b of rev.bets) { const s = `${b.won ? '+' : '−'}${Math.abs(b.delta)} auf ${name(b.target)}`; if (out[b.pid]) out[b.pid].sub = s; else set(b.pid, s, b.won ? 'r' : 'w'); } break;
     case 'glitch': for (const r of rows) if (r.tap) set(r.pid, r.hit ? 'Treffer' : r.points ? 'knapp' : 'daneben', r.hit ? 'r' : r.points ? 'm' : 'w'); break;
     case 'codebreak': for (const r of rows) if (r.solved) set(r.pid, 'geknackt', 'r'); break;
-    case 'match': for (const r of rows) if (r.submitted) set(r.pid, `${r.correct} von 6`, r.correct === 6 ? 'r' : r.correct ? 'm' : 'w'); break;
+    case 'match': for (const r of rows) if (r.submitted) set(r.pid, `${r.correct} von 6`, r.correct === 6 ? 'r' : r.correct ? 'm' : 'w', tempo(r, r.correct === 6)); break;
     case 'link': case 'twist': case 'pixel': case 'sound': for (const r of rows) set(r.pid, rev.buzzer ? (r.correct ? 'richtig' : r.buzzed ? 'falsch' : null) : r.answer, r.correct ? 'r' : 'w'); break;
     case 'vote': for (const r of rows) if (r.target) set(r.pid, ids.has(r.target) ? name(r.target) : rev.candidate, r.correct ? 'r' : 'w'); break;
-    case 'bluff': for (const r of rows) { const i = rev.options.findIndex((o: any) => o.id === r.pick); if (i >= 0) set(r.pid, LET(i), r.correct ? 'r' : 'w', r.fooled ? `${r.fooled} reingelegt` : undefined); else if (r.fooled) set(r.pid, `${r.fooled} reingelegt`, 'm'); } break;
+    case 'bluff': for (const r of rows) { if (r.know) set(r.pid, `Wissen +${r.know}`, 'r', r.bluff ? `Bluff +${r.bluff}` : undefined); else if (r.bluff) set(r.pid, `Bluff +${r.bluff}`, 'm'); else if (r.pick) set(r.pid, 'reingefallen', 'w'); } break;
     case 'corridor': for (const r of rows) if (r.low !== null) set(r.pid, `${fmt(r.low, rev.unit)} – ${fmt(r.high, rev.unit)}`, r.hit ? 'r' : 'w'); break;
     case 'duel': for (const id of rev.duelists) set(id, `${rev.scores[id]} von 3`, rev.winner === id ? 'r' : 'm'); for (const p of rev.picks) if (p.pick) set(p.pid, name(p.pick), p.correct ? 'r' : 'w'); break;
     case 'arena': for (const r of rows) set(r.pid, `${r.survived} von 3`, r.survived === 3 ? 'r' : r.survived ? 'm' : 'w'); break;

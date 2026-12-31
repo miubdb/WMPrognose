@@ -27,14 +27,15 @@ button { cursor: pointer; }
 .glpin {cursor: grab; filter: drop-shadow(0 3px 3px rgba(0,0,0,.4));}
 .glpin svg {display: block;}
 .glpin:active {cursor: grabbing;}
-.glpinwrap {pointer-events: none;}
-.glav {position: relative; width: calc(40px * var(--ui, 1)); height: calc(40px * var(--ui, 1)); border-radius: 50%; border: 3px solid #fff; background: var(--pc, #8b5cf6); display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.4); animation: pinpop .5s both;}
-.glav > :first-child:not(.gllabel) {transform: scale(var(--ui, 1));}
-.gllabel {position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; white-space: nowrap; font-weight: 800; font-size: calc(15px * var(--ui, 1)); color: #fff; text-shadow: -1.5px -1.5px 0 #1a1640, 1.5px -1.5px 0 #1a1640, -1.5px 1.5px 0 #1a1640, 1.5px 1.5px 0 #1a1640;}
-.gllabel.ans {font-size: calc(19px * var(--ui, 1)); color: #fff; text-shadow: -2px -2px 0 #6a3b00, 2px -2px 0 #6a3b00, -2px 2px 0 #6a3b00, 2px 2px 0 #6a3b00; margin-top: calc(6px * var(--ui, 1));}
-.glans {position: relative; display: grid; place-items: center; width: calc(44px * var(--ui, 1)); height: calc(44px * var(--ui, 1));}
-.glans svg {width: 100%; height: 100%; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4));}
-.glans-pulse {position: absolute; inset: -30%; border-radius: 50%; background: rgba(245,184,46,.3); animation: pulse 1.6s infinite;}
+.mpins {position: absolute; inset: 0; pointer-events: none; overflow: hidden;}
+.mpins > svg {position: absolute; inset: 0; fill: none;}
+.mpl {animation: fade .5s both;}
+.mpstar {position: absolute; transform: translate(-50%, -50%);}
+.mpstar svg {position: relative; width: 100%; height: 100%; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5));}
+.mpstar i {position: absolute; inset: -22%; border-radius: 50%; background: rgba(245,184,46,.42); animation: pulse 1.6s infinite;}
+.mpa {position: absolute; width: 0; height: 0; animation: pinpop .5s both;}
+.mpa span {position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 3px solid #fff; background: var(--pc); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.45); overflow: hidden;}
+.mpa b {position: absolute; transform: translate(-50%, 0); margin-top: 1.15em; white-space: nowrap; font-weight: 800; line-height: 1.1; color: #fff; background: #0e0b20; border-radius: .35em; padding: .05em .4em .12em;}
 .maplibregl-map {font: inherit;}
 .mapwrap.gl .glcanvas.maplibregl-map {position: absolute; inset: 0; width: 100%; height: 100%;}
 @keyframes pulse { 50% { opacity: .35; } }
@@ -42,4 +43,4 @@ button { cursor: pointer; }
 @keyframes pop { from { transform: scale(.85); opacity: .5; } to { transform: scale(1); opacity: 1; } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pinpop { from { transform: scale(0); } to { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .mappin, .mypin, .mapanswer, .maplink, .glav, .glans-pulse { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mappin, .mypin, .mapanswer, .mpl, .mpa, .mpstar i { animation: none; } }

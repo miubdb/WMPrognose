@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { View } from '../../../shared/types';
 import { Avatar } from '../ui/Avatar';
 import { Icon } from '../ui/Icon';
-import { MapView, type LL } from '../ui/MapView';
+import { MapView, retryMap, type LL, type MapState } from '../ui/MapView';
 import { SceneView } from '../ui/SceneView';
 import { gameName, rulesOf } from '../tv/meta';
 import { BuzzerPad } from './Buzzer';
@@ -14,18 +14,30 @@ const de = (n: number) => n.toLocaleString('de-DE');
 /** „1.250,5“ und „1250.5“ verstehen. */
 const num = (s: string) => { const t = s.trim().replace(/\s/g, ''); return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t); };
 
-export function PhoneRound(p: PP) {
-  const { round } = p, d = round.data ?? {};
-  if (round.stage === 'intro') return <div className="p-state intro"><span className="p-ring big"><Icon n={round.mode} /></span><h2>{gameName(round)}</h2><p>{rulesOf(round)[0]}</p>{round.practice && <span className="p-probe">Proberunde ohne Punkte</span>}</div>;
+export function PhoneRound(p0: PP) {
+  const { round, act } = p0, d = round.data ?? {}, key = `${round.rid}.${round.stage}`;
+  // Jede Eingabe trägt Frage und Phase, zu der sie gehört. Der Server nimmt sie sonst nicht an.
+  const p: PP = { ...p0, act: a => act(a.k === 'submit' || a.k === 'hint' ? { ...a, rid: round.rid, st: round.stage } : a) };
+  useEffect(() => () => { (document.activeElement as HTMLElement | null)?.blur?.(); }, [key]);        // Tastatur der vorigen Frage schließen
+  if (round.mode === 'geo' && !round.buzzer?.on) return <Geo key={`geo.${d.map}`} {...p} d={d} />;
+  if (round.stage === 'intro') return <Intro round={round} />;
   if (round.stage === 'reveal') return <Reveal {...p} />;
-  if (round.buzzer?.on) return <BuzzerPad {...p} />;
-  const C = MODES[round.mode] as (x: MP) => any; return <C {...p} d={d} />;
+  if (round.buzzer?.on) return <BuzzerPad key={key} {...p} />;
+  const C = MODES[round.mode] as (x: MP) => any; return <C key={key} {...p} d={d} />;
+}
+function Intro({ round, wait }: { round: PP['round']; wait?: boolean }) {
+  return <div className="p-state intro"><span className="p-ring big"><Icon n={round.mode} /></span><h2>{round.quick ? (round.practice ? 'Noch eine Probe' : 'Gleich geht’s los') : gameName(round)}</h2><p>{wait ? 'Karte wird geladen …' : round.quick ? 'Schau auf den Fernseher.' : rulesOf(round)[0]}</p>{round.practice && <span className="p-probe">Proberunde ohne Punkte</span>}</div>;
 }
 
+/** Die Karte lädt schon während der Spielvorstellung und bleibt über alle Fragen der Runde geöffnet. Sie liegt unsichtbar darunter, solange nicht getippt wird. */
 function Geo(p: MP) {
   const { round, act, room, d } = p, mine: LL | null = d.mine, [draft, setDraft] = useDraft<LL | null>(`${room}.${round.rid}`, null), s = useSender(act);
-  if (round.stage !== 'open') return <Late sent={!!mine} />; if (mine) return <Sent label="Pin gesetzt" />;
-  return <Ask q={d.prompt} foot={<Go s={s} off={!draft} onClick={() => draft && s.send(draft)}>{draft ? 'Hier ist es' : 'Tippe auf die Karte'}</Go>}><MapView kind={d.map} mode="pick" pin={draft} onPin={setDraft} className="p-map" /></Ask>;
+  const [st, setSt] = useState<MapState>('load'), [n, setN] = useState(0), told = useRef(''), live = round.stage === 'open' && !mine;
+  useEffect(() => { if (st !== 'ok' || told.current === round.rid) return; told.current = round.rid; void act({ k: 'ready', rid: round.rid }); }, [st, round.rid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bad = st === 'bad' && <div className="p-mapbad" role="alert"><p>Die Karte konnte nicht vollständig geladen werden.</p><button type="button" className="p-btn sec" onClick={() => { retryMap(); setSt('load'); setN(n + 1); }}>Noch einmal versuchen</button></div>;
+  return <div className="p-geo">
+    <div className={live ? 'p-geo-in' : 'p-geo-in off'} aria-hidden={!live}><Ask q={d.prompt} foot={<>{bad}<Go s={s} off={!draft} onClick={() => draft && s.send(draft)}>{draft ? 'Hier ist es' : 'Tippe auf die Karte'}</Go></>}><MapView key={n} kind={d.map} mode="pick" pin={draft} onPin={setDraft} className="p-map" onState={setSt} /></Ask></div>
+    {!live && (round.stage === 'intro' ? <><Intro round={round} wait={st === 'load'} />{bad}</> : round.stage === 'reveal' ? <Reveal {...p} /> : mine ? <Sent label="Pin gesetzt" /> : <Late sent={!!mine} />)}</div>;
 }
 function Glitch(p: MP) {
   const { round, act, room, d } = p, [draft, setDraft] = useDraft<{ x: number; y: number } | null>(`${room}.${round.rid}`, null), s = useSender(act);
@@ -72,7 +84,7 @@ function Estimate(p: MP) {
   const g: { pid: string; value: number }[] = (d.guesses ?? []).slice().sort((a: any, b: any) => a.value - b.value), mx = d.maxBet ?? 0;
   return <Ask q="Wem vertraust du?" hint={mx ? `Du hast ${de(d.balance ?? 0)} Punkte. Bis zu ${de(mx)} kannst du setzen.` : 'Ohne Punkte kannst du diesmal nichts setzen.'} foot={<Go s={s} off={amount > 0 && !target} onClick={() => s.send({ amount, target: amount > 0 ? target : null })}>{amount === 0 ? 'Ohne Einsatz weiter' : target ? `${de(amount)} auf ${nameOfPid(view.players, target)} setzen` : 'Wähle einen Tipp'}</Go>}>
     <div className="p-people rows">{g.map(x => { const pl = view.players.find(q => q.id === x.pid); return <button type="button" key={x.pid} aria-pressed={target === x.pid} onClick={() => { setT(x.pid); if (!amount && mx) setA(Math.max(1, Math.floor(mx / 2))); }}>{pl && <Avatar a={pl.avatar} size={46} />}<span>{pl?.name}{x.pid === pid ? ' (du)' : ''}</span><b>{de(x.value)}</b></button>; })}</div>
-    {mx > 0 && <div className="p-bet"><div>{[...new Set([0, Math.floor(mx / 2), mx])].map(b => <button type="button" key={b} aria-pressed={amount === b} onClick={() => setA(b)}>{b === 0 ? 'Nichts' : b === mx ? `Alles, was geht: ${de(b)}` : de(b)}</button>)}</div><input type="range" aria-label="Einsatz" min={0} max={mx} value={amount} onChange={e => setA(Number(e.target.value))} /></div>}</Ask>;
+    {mx > 0 && <div className="p-bet"><div>{[...new Set([0, Math.floor(mx / 2), mx])].map(b => <button type="button" key={b} aria-pressed={amount === b} onClick={() => setA(b)}>{b === 0 ? 'Nichts' : b === mx ? `Alles, was geht: ${de(b)}` : de(b)}</button>)}</div><input type="range" aria-label="Einsatz" min={0} max={mx} value={amount} onChange={e => setA(Number(e.target.value))} /><p className="p-stake">{amount ? <>Liegt dein Tipp vorn: <b className="ok">+{de(amount)}</b> Sonst: <b className="bad">−{de(amount)}</b></> : 'Ohne Einsatz kannst du nichts gewinnen und nichts verlieren.'}</p></div>}</Ask>;
 }
 function Code(p: MP) {
   const { round, act, room, d } = p, s = useSender(act), m = d.mine ?? { hints: 0, attempts: 0, solved: false, hintTexts: [] }, [v, setV] = useDraft<string>(`${room}.${round.rid}.code`, ''), [fb, setFb] = useState(''), left = d.maxAttempts - m.attempts;
@@ -181,8 +193,8 @@ function Hilo(p: MP) {
 function Lineup(p: MP) {
   const { round, act, d, view, pid, room } = p, s = useSender(act), [slot, setSlot] = useState<number | null>(null), [back, setBack] = useState(false), live = round.stage === 'open', rank = d.variant === 'rank'; useEffect(() => { setSlot(null); setBack(false); }, [d.k]);
   if (round.stage === 'locked' || (!live && !d.res)) return <Late done />;
-  const val = (c: any) => rank ? `Platz ${c.value}` : `${/jahr/i.test(d.unit) || (!d.unit && c.value >= 1000 && c.value <= 2100) ? c.value : de(c.value)}${d.unit && !/jahr/i.test(d.unit) ? ' ' + d.unit : ''}`, left = d.lives?.[pid] ?? 0, livesText = left === 1 ? 'Du hast noch ein Leben.' : `Du hast noch ${left} Leben.`;
-  if (!live) return d.res.pid !== pid ? <Wait t={`${nameOfPid(view.players, d.res.pid)}: ${d.res.ok ? 'passt!' : 'daneben!'}`} s="Gleich geht es weiter." icon="lineup" /> : d.res.ok ? <Sent label="Passt!" sub="Deine Karte bleibt liegen." /> : <div className="p-state bad"><span className="p-ring"><Icon n="x" /></span><h2>{d.res.slot === null ? 'Zu spät' : 'Daneben'}</h2><p>{left > 0 ? livesText : 'Damit bist du in dieser Runde raus.'}</p></div>;
+  const val = (c: any) => rank ? `Platz ${c.value}` : `${/jahr/i.test(d.unit) || (!d.unit && c.value >= 1000 && c.value <= 2100) ? c.value : de(c.value)}${d.unit && !/jahr/i.test(d.unit) ? ' ' + d.unit : ''}`, left = d.lives?.[pid] ?? 0, hit = d.res?.slot !== null && d.res?.card != null ? d.line.find((c: any) => c.i === d.res.card) : null, livesText = left === 1 ? 'Du hast noch ein Leben.' : `Du hast noch ${left} Leben.`;
+  if (!live) return d.res.pid !== pid ? <Wait t={`${nameOfPid(view.players, d.res.pid)}: ${d.res.ok ? 'passt!' : 'daneben!'}`} s="Gleich geht es weiter." icon="lineup" /> : d.res.ok ? <Sent label="Passt!" sub="Deine Karte bleibt liegen." /> : <div className="p-state bad"><span className="p-ring"><Icon n="x" /></span><h2>{d.res.slot === null ? 'Zu spät' : 'Daneben'}</h2>{hit && <div className="p-mine">{hit.name}: {val(hit)}</div>}<p>{left > 0 ? livesText : 'Damit bist du in dieser Runde raus. Deine Punkte behältst du.'}</p></div>;
   if (d.turn !== pid) return left <= 0 ? <Wait t="Du bist raus" s="Schau zu, wie es weitergeht." icon="lineup" /> : <Wait t={`${nameOfPid(view.players, d.turn)} ist dran`} s={`Überleg schon mal mit. ${livesText}`} icon="lineup" />;
   if (d.slot !== null) return <Sent label="Karte gelegt" />;
   const card = d.pool.find((c: any) => c.i === d.pick), pic = (c: any) => c.img && d.media && <img src={`/api/media/${room}/${d.media}/i${c.i}`} alt="" />;
@@ -199,6 +211,8 @@ function Reveal({ round, pid }: PP) {
   const rev = round.reveal, r = own(round.mode, rev, pid), pts = round.results?.[pid] ?? 0, tone = pts > 0 ? 'ok' : pts < 0 || r.ok === false ? 'bad' : '';
   return <div className={`p-state res ${tone}`}><span className="p-ring"><Icon n={tone === 'ok' ? 'check' : tone === 'bad' ? 'x' : 'glitch'} /></span><h2>{tone === 'ok' ? r.good ?? 'Richtig!' : tone === 'bad' ? r.miss ?? 'Leider falsch' : r.good ?? 'Auflösung'}</h2>{(pts !== 0 || r.played) && <div className={`p-pts ${pts < 0 ? 'neg' : ''}`}>{pts > 0 ? '+' : pts < 0 ? '−' : ''}{de(Math.abs(pts))}</div>}{r.text && <p>{r.text}</p>}{round.practice && <span className="p-probe">Nur Probe, zählt nicht</span>}</div>;
 }
+/** Zeit und Tempo-Bonus gibt es nur für die vollständig richtige Lösung. */
+const tempo = (r: any, full: boolean) => (full && r.ms ? `In ${de(Math.round(r.ms / 100) / 10)} s${r.bonus ? `, Tempo-Bonus +${de(r.bonus)}` : ''}` : undefined);
 interface Own { ok?: boolean; played?: boolean; good?: string; miss?: string; text?: string }
 function own(mode: string, rev: any, pid: string): Own {
   if (!rev) return {}; const row = rev.rows?.find((x: any) => x.pid === pid);
@@ -206,13 +220,13 @@ function own(mode: string, rev: any, pid: string): Own {
   switch (mode) {
     case 'geo': { const g = rev.guesses.find((x: any) => x.pid === pid); return g ? { played: true, good: `${de(g.km)} km entfernt`, miss: `${de(g.km)} km entfernt` } : {}; }
     case 'estimate': { const g = rev.guesses.find((x: any) => x.pid === pid), b = rev.bets?.find((x: any) => x.pid === pid); return g || b ? { played: true, good: g?.best ? 'Am nächsten dran!' : g ? `Platz ${g.place}` : 'Einsatz', miss: 'Verzockt', text: b?.amount ? (b.delta > 0 ? 'Dein Einsatz hat sich gelohnt.' : 'Dein Einsatz ist weg.') : undefined } : {}; }
-    case 'rank': return row?.placed ? { played: true, ok: row.points > 0, good: rev.scoring === 'exact' ? `${row.correct} von 5 richtig` : `${row.correct} von ${row.total} Vergleichen richtig`, miss: 'Alles vertauscht' } : {};
-    case 'match': return row?.submitted ? { played: true, ok: row.correct > 0, good: `${row.correct} von ${rev.pairs.length} Paaren`, miss: 'Kein Paar richtig' } : {};
+    case 'rank': return row?.placed ? { played: true, ok: row.points > 0, good: rev.scoring === 'exact' ? `${row.correct} von 5 richtig` : `${row.correct} von ${row.total} Vergleichen richtig`, miss: 'Alles vertauscht', text: tempo(row, row.correct === 5) } : {};
+    case 'match': return row?.submitted ? { played: true, ok: row.correct > 0, good: `${row.correct} von ${rev.pairs.length} Paaren`, miss: 'Kein Paar richtig', text: tempo(row, row.correct === rev.pairs.length) } : {};
     case 'glitch': return row?.tap ? { played: true, ok: row.hit, good: row.hit ? 'Treffer!' : 'Knapp daneben', miss: 'Daneben' } : {};
     case 'codebreak': return row ? { ok: row.solved, played: true } : {};
     case 'unique': { const r = rev.results[pid]; return r ? { played: true, ok: r.kind === 'unique', good: r.kind === 'unique' ? 'Einzigartig!' : 'Mehrfach genannt', miss: r.kind === 'shared' ? 'Hatte noch jemand' : 'Zählt leider nicht' } : {}; }
     case 'vote': return row?.target ? { played: true, ok: row.correct, good: 'Konsens getroffen!', miss: 'Kein Konsens' } : {};
-    case 'bluff': return row && (row.lie || row.pick) ? { played: true, ok: row.correct || row.fooled > 0, good: row.correct ? 'Wahrheit erkannt!' : 'Gut gelogen!', miss: 'Reingefallen', text: row.fooled ? `Du hast ${row.fooled} ${row.fooled === 1 ? 'Person' : 'Leute'} getäuscht.` : undefined } : {};
+    case 'bluff': return row && (row.lie || row.pick) ? { played: true, ok: row.correct || row.fooled > 0, good: row.knew ? 'Du wusstest es!' : row.correct ? 'Wahrheit erkannt!' : 'Gut gelogen!', miss: 'Reingefallen', text: [row.know ? `Wissen +${de(row.know)}` : '', row.bluff ? `${row.fooled} getäuscht +${de(row.bluff)}` : ''].filter(Boolean).join(', ') || undefined } : {};
     case 'corridor': return row && row.low !== null ? { played: true, ok: row.hit, good: 'Liegt drin!', miss: 'Knapp vorbei ist auch vorbei' } : {};
     case 'duel': return rev.duelists.includes(pid) ? { played: true, ok: rev.winner === pid || !rev.winner, good: rev.winner ? 'Gewonnen!' : 'Unentschieden', miss: 'Verloren' } : rev.picks?.[pid] ? { played: true, ok: rev.picks[pid] === rev.winner, good: 'Richtig getippt!', miss: 'Falsch getippt' } : {};
     case 'arena': return row ? { played: true, ok: row.points > 0, good: row.survived === 3 ? 'Überlebt!' : `${row.survived} von 3 geschafft`, miss: 'Früh erwischt' } : {};

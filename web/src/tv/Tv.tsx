@@ -13,7 +13,7 @@ import { marksOf } from './marks';
 import { gameName, META, Motif, nameOf, rulesOf } from './meta';
 import { Bolt, One, Pods, TEAM_COLORS, type PodOpts } from './Pods';
 import { goFull, TvSetup } from './Setup';
-import { Stage } from './Stages';
+import { bluffSecs, Stage } from './Stages';
 
 export function Tv({ code }: { code: string }) {
   const { view, conn, serverNow } = useGame('tv', code);
@@ -108,8 +108,16 @@ function Explain({ round }: { round: RoundView }) {
   const fin = round.kind === 'final' && round.mode !== 'vote' && round.taskIndex === 0;
   return <div className="st expl"><div className="ei"><Icon n={fin ? 'cup' : round.mode} size="100%" /></div><Fit base={48} max={1.25} className="left"><h1 className="show">{fin ? 'Das Finale' : gameName(round)}</h1><ul>{(fin ? [`${round.scoredCount} Aufgaben, und es geht um richtig viele Punkte.`, 'Der Punktestand bleibt bis zum Schluss geheim.', `Los geht es mit: ${gameName(round)}`] : rulesOf(round)).map(r => <li key={r}>{r}</li>)}</ul>{round.practice ? <span className="probe">Erst eine Proberunde ohne Punkte</span> : <p className="gold">Bis zu {round.points} Punkte{round.scoredCount > 1 && !fin ? ' pro Aufgabe' : ''}</p>}</Fit></div>;
 }
+/** Ab der zweiten Frage keine Regeln mehr: nur kurz ansagen, was kommt. */
+function Announce({ round }: { round: RoundView }) {
+  return <div className="st"><Fit base={70} max={1.4}><p className="mut">{gameName(round)}</p><h1 className="show huge">{round.practice ? 'Noch eine Probe' : round.scoredIndex === 1 ? 'Jetzt zählt es!' : `Frage ${round.scoredIndex} von ${round.scoredCount}`}</h1>{round.practice && <span className="probe">Punkte zählen nicht</span>}</Fit></div>;
+}
+/** Kartenfragen: Die Uhr startet erst, wenn die Karten auf den Handys da sind. */
+const Loading = ({ round, view }: { round: RoundView; view: View }) => round.data?.wait ? <div className="tvload">Karten werden geladen … {view.players.length - round.data.wait.length} von {view.players.length} bereit</div> : null;
 /** Spiele, in denen reihum gelegt wird und jeder Leben hat. */
 const byTurn = (r: RoundView) => r.mode === 'lineup' || r.mode === 'hilo' && r.data?.variant === 'place';
+/** Spiele mit großer Fläche: Platz über den Pulten nur, wenn dort etwas steht. */
+const BIG = new Set(['geo', 'glitch', 'pixel', 'lineup', 'match', 'rank', 'bluff']);
 const WORTH = new Set(['link', 'twist', 'pixel', 'sound']);
 function podOpts(view: View, round: RoundView): PodOpts {
   const d = round.data ?? {}, rev = round.reveal, marks = marksOf(view, round), b = round.buzzer, mood: Record<string, Mood> = {}, on: string[] = []; let dim = false, out: string[] = [];
@@ -122,29 +130,31 @@ function podOpts(view: View, round: RoundView): PodOpts {
     if (round.mode === 'hilo' && d.variant === 'compare' && d.res) for (const p of view.players) mood[p.id] = d.res.right.includes(p.id) ? 'jubel' : 'mist';
     if (round.mode === 'arena') { out = view.players.filter(p => d.alive && !d.alive.includes(p.id)).map(p => p.id); for (const i of out) mood[i] = 'mist'; }
   }
-  return { marks, mood, on, dim, out, delta: rev ? round.results : undefined, practice: round.practice, lives: !rev && byTurn(round) ? d.lives : undefined, maxLives: d.maxLives, ticks: !rev && !b?.on && ['open', 'bet'].includes(round.stage) && !byTurn(round) && !(round.mode === 'hilo' && round.stage === 'bet') && !(round.mode === 'arena' && round.stage === 'bet') && round.mode !== 'panic', bubbles: true };
+  return { marks, mood, on, dim, out, delta: rev ? round.results : undefined, practice: round.practice, lives: !rev && byTurn(round) ? d.lives : undefined, maxLives: d.maxLives, ticks: !rev && !b?.on && ['open', 'bet'].includes(round.stage) && !byTurn(round) && !(round.mode === 'hilo' && round.stage === 'bet') && !(round.mode === 'arena' && round.stage === 'bet') && round.mode !== 'panic', bubbles: !!rev || !BIG.has(round.mode) || Object.keys(marks).length > 0 };
 }
 export function RoundScreen({ view, round, serverNow, still }: { view: View; round: RoundView; serverNow: () => number; still?: boolean }) {
-  const [reeled, setReeled] = useState(still || view.room.reduced ? round.tileId : ''), first = round.stage === 'intro' && round.taskIndex === 0 && round.kind !== 'final';
+  const [reeled, setReeled] = useState(still || view.room.reduced ? round.tileId : ''), first = round.stage === 'intro' && !round.quick && round.taskIndex === 0 && round.kind !== 'final';
   useEffect(() => { if (round.stage !== 'intro') setReeled(round.tileId); }, [round.stage, round.tileId]);
-  if (round.stage === 'intro') return first && reeled !== round.tileId && view.room.format !== 'wall' ? <><Motif /><Reel key={round.tileId} round={round} onDone={() => setReeled(round.tileId)} /><Pods view={view} o={{ mood: {} }} share={0.24} /></> : <><Motif k={round.mode} /><Explain round={round} /><Pods view={view} share={0.24} /></>;
+  if (round.rules) return <><Motif k={round.mode} /><Explain round={round} /><Pods view={view} share={0.24} /></>;
+  if (round.stage === 'intro') return round.quick ? <><Motif k={round.mode} /><Announce round={round} /><Loading round={round} view={view} /><Pods view={view} share={0.24} /></> : first && reeled !== round.tileId && view.room.format !== 'wall' ? <><Motif /><Reel key={round.tileId} round={round} onDone={() => setReeled(round.tileId)} /><Pods view={view} o={{ mood: {} }} share={0.24} /></> : <><Motif k={round.mode} /><Explain round={round} /><Loading round={round} view={view} /><Pods view={view} share={0.24} /></>;
+  const late = round.mode === 'bluff' && round.reveal && !still && !view.room.reduced ? bluffSecs(round.reveal) : undefined;
   const inWorth = WORTH.has(round.mode) && round.stage === 'open';
   return <><Motif k={round.mode} /><Top round={round} right={round.stage !== 'reveal' && !((round.mode === 'hilo' || round.mode === 'lineup') && round.stage === 'bet') && !round.buzzer?.active ? <TopTimer round={round} serverNow={serverNow} /> : undefined} />
-    <div className={`st m-${round.mode} s-${round.stage} ${inWorth ? 'w' : ''}`} key={round.rid + (round.reveal ? 'r' : '')}><Stage view={view} round={round} serverNow={serverNow} /></div>
-    <Pods view={view} o={podOpts(view, round)} share={['geo', 'glitch', 'pixel'].includes(round.mode) ? 0.22 : 0.26} /><Bolt round={round} view={view} /></>;
+    <div className={`st m-${round.mode} s-${round.stage} ${inWorth ? 'w' : ''}`} key={round.rid + (round.reveal && round.mode !== 'geo' ? 'r' : '')}><Stage view={view} round={round} serverNow={serverNow} still={still || view.room.reduced} /></div>
+    <Pods view={view} o={podOpts(view, round)} share={BIG.has(round.mode) ? 0.2 : 0.25} late={late} /><Bolt round={round} view={view} /></>;
 }
 /** Standbild einer Runde (Vorschau in der Vorbereitung). */
 export function TvStill({ view }: { view: View }) { return <CanvasBox tint={view.round ? META[view.round.mode]?.tint : undefined}>{view.round && <RoundScreen view={view} round={view.round} serverNow={() => view.now} still />}</CanvasBox>; }
 
-interface Row { id: string; name: string; score: number; prev: number; c: string; p?: PlayerPublic; t?: TeamView }
+interface Row { id: string; name: string; score: number; prev: number; /** Platz jetzt und beim vorigen Zwischenstand (fehlt beim ersten) */ place?: number; was?: number; c: string; p?: PlayerPublic; t?: TeamView }
 function Ranks({ rows, move, duo, max = duo ? 116 : 170 }: { rows: Row[]; move: boolean; duo?: boolean; max?: number }) {
   const [ph, setPh] = useState(move ? 0 : 1); useEffect(() => { if (!move) return; const t = setTimeout(() => setPh(1), 1300); return () => clearTimeout(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const n = rows.length, before = rows.slice().sort((a, b) => b.prev - a.prev || rows.indexOf(a) - rows.indexOf(b)), order = ph ? rows : before, top = Math.max(1, ...rows.map(r => Math.max(r.score, r.prev))), { H } = useCanvas(), h = Math.min(max, (H * 0.76) / n);
-  return <div className="ranks" style={{ height: h * n }}>{rows.map(r => <RankRow key={r.id} r={r} i={order.indexOf(r)} h={h} ph={ph} top={top} up={ph ? before.indexOf(r) - rows.indexOf(r) : 0} />)}</div>;
+  const n = rows.length, before = rows.slice().sort((a, b) => b.prev - a.prev || rows.indexOf(a) - rows.indexOf(b)), order = ph ? rows : before, top = Math.max(1, ...rows.map(r => Math.max(r.score, r.prev))), low = Math.min(0, ...rows.map(r => Math.min(r.score, r.prev))), { H } = useCanvas(), h = Math.min(max, (H * 0.76) / n);
+  return <div className="ranks" style={{ height: h * n }}>{rows.map(r => <RankRow key={r.id} r={r} i={order.indexOf(r)} h={h} ph={ph} top={top} low={low} up={r.was && r.place ? r.was - r.place : null} />)}</div>;
 }
-function RankRow({ r, i, h, ph, top, up }: { r: Row; i: number; h: number; ph: number; top: number; up: number }) {
-  const v = useCountUp(r.score, r.prev, ph === 1, 1100), s = ph ? v : r.prev;
-  return <div className={`rr ${i === 0 ? 'first' : ''}`} style={{ top: i * h, height: h - 10, fontSize: h * 0.5, ['--c' as any]: r.c }}><b className="show">{i + 1}</b><span className="ra" style={{ height: h - 10 }}>{r.p ? <Avatar a={r.p.avatar} bust size="100%" mood={up > 0 ? 'jubel' : 'ruhig'} /> : <Icon n="users" size="70%" />}</span><One className="show nm" size={h * 0.46}>{r.name}</One><div><i style={{ width: `${Math.max(1, (Math.max(0, s) / top) * 100)}%` }} /></div><em>{up > 0 && <Icon n="up" />}</em><strong className="show">{s.toLocaleString('de-DE')}</strong></div>;
+function RankRow({ r, i, h, ph, top, low, up }: { r: Row; i: number; h: number; ph: number; top: number; low: number; up: number | null }) {
+  const v = useCountUp(r.score, r.prev, ph === 1, 1300), s = ph ? v : r.prev, span = top - low, zero = (-low / span) * 100, w = Math.max(0.6, (Math.abs(s) / span) * 100), pos = ph ? r.place ?? i + 1 : r.was ?? i + 1;
+  return <div className={`rr ${pos === 1 ? 'first' : ''} ${ph && up ? (up > 0 ? 'rise' : 'fall') : ''}`} style={{ top: i * h, height: h - 10, fontSize: h * 0.5, zIndex: up && up > 0 ? 2 : 1, ['--c' as any]: r.c }}><b className="show">{pos}</b><em className={ph && up !== null ? (up > 0 ? 'u' : up < 0 ? 'd' : 's') : ''}>{ph && up !== null ? up ? <><Icon n={up > 0 ? 'up' : 'down'} />{Math.abs(up)}</> : '–' : ''}</em><span className="ra" style={{ height: h - 10 }}>{r.p ? <Avatar a={r.p.avatar} bust size="100%" mood={ph && up && up > 0 ? 'jubel' : 'ruhig'} /> : <Icon n="users" size="70%" />}</span><One className="show nm" size={h * 0.46}>{r.name}</One><div><i className={s < 0 ? 'neg' : ''} style={{ left: `${s < 0 ? zero - w : zero}%`, width: `${w}%` }} />{low < 0 && <u style={{ left: `${zero}%` }} />}</div><strong className={`show ${s < 0 ? 'neg' : ''}`}>{s.toLocaleString('de-DE')}</strong></div>;
 }
 const playerRows = (view: View, st: { id: string; score: number; prev: number }[]): Row[] => st.flatMap(s => { const p = view.players.find(x => x.id === s.id); return p ? [{ ...s, name: p.name, p, c: accent(p.avatar) }] : []; });
 function Board({ view }: { view: View }) {

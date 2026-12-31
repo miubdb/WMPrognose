@@ -1,5 +1,5 @@
 // Spielflächen: je Spiel eine eigene Bühne. Antworten, Treffer und Punkte stehen immer an den Pulten – hier steht nur, was das Spiel ausmacht.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { PlayerPublic, RoundView, View } from '../../../shared/types';
 import { Avatar, accent } from '../ui/Avatar';
 import { Icon } from '../ui/Icon';
@@ -10,7 +10,7 @@ import { Fit, useCanvas } from './Canvas';
 import { fmt, slotLabel } from './marks';
 import { One } from './Pods';
 
-export interface SP { view: View; round: RoundView; serverNow: () => number }
+export interface SP { view: View; round: RoundView; serverNow: () => number; /** ohne Inszenierung: alles sofort zeigen */ still?: boolean }
 const pl = (v: View, id: string | null | undefined): PlayerPublic | undefined => v.players.find(p => p.id === id);
 const LET = (i: number) => String.fromCharCode(65 + i);
 /** Die Vorschau in der Verwaltung hat keinen Raum auf dem Server: Bilder und Töne kommen dort direkt aus der Frage. */
@@ -47,9 +47,9 @@ const Options = ({ opts, state }: { opts: string[]; state?: (i: number) => strin
 function Geo({ view, round }: SP) {
   const d = round.data, rev = round.reveal, { k, W } = useCanvas(), show = round.stage === 'locked' || !!rev;
   const src: any[] = rev ? rev.guesses : d.pins ?? [];
-  const pins = src.filter(g => pl(view, g.pid)).map((g, i) => { const p = pl(view, g.pid)!; return { id: g.pid, ll: { lat: g.lat, lon: g.lon }, avatar: p.avatar, label: rev ? `${fmt(g.km)} km` : undefined, delay: rev ? (src.length - 1 - i) * 0.4 : i * 0.25, color: accent(p.avatar) }; });
-  return <Two cols={W > 1700 ? '34% 1fr' : '30% 1fr'}>{rev ? <Solve pre={d.prompt} sol={rev.answer.label ?? 'Hier war’s'} fact={rev.explain} /> : <Q t={d.prompt} />}
-    <div className="mapbox"><MapView kind={d.map} mode="show" uiScale={1.7} renderScale={k} pins={show ? pins : []} answer={rev ? { ...rev.answer } : undefined} fit={show} className="fill" /></div></Two>;
+  const pins = src.filter(g => pl(view, g.pid)).map((g, i) => { const p = pl(view, g.pid)!; return { id: g.pid, ll: { lat: g.lat, lon: g.lon }, avatar: p.avatar, label: rev ? `${fmt(g.km)} km` : undefined, delay: rev ? 0.8 + (src.length - 1 - i) * 0.4 : i * 0.25, color: accent(p.avatar) }; });
+  return <Two cols={W > 1700 ? '27% 1fr' : '26% 1fr'}>{rev ? <Solve pre={d.prompt} sol={rev.answer.label ?? 'Hier war’s'} fact={rev.explain} /> : <Q t={d.prompt} />}
+    <div className="mapbox"><MapView kind={d.map} mode="show" uiScale={1.7} renderScale={k} pins={show ? pins : []} answer={rev ? { lat: rev.answer.lat, lon: rev.answer.lon } : undefined} fit={show} className="fill" /></div></Two>;
 }
 function Rank({ view, round }: SP) {
   const d = round.data, rev = round.reveal; void view;
@@ -108,7 +108,7 @@ function Twist(p: SP) {
 }
 function Pixel(p: SP) {
   const { round, view } = p, d = round.data, rev = round.reveal, token = rev ? rev.media : d.media;
-  return <Two cols={rev ? '1fr 38%' : '1fr 30%'}><div className="pix"><img key={rev ? 'c' : d.level} className={rev ? 'clear' : ''} src={media(view, token, `l${rev ? 4 : d.level}`)} alt="" /></div>
+  return <Two cols={rev ? '1fr 30%' : '1fr 22%'}><div className="pix"><img key={rev ? 'c' : d.level} className={rev ? 'clear' : ''} src={media(view, token, `l${rev ? 4 : d.level}`)} alt="" /></div>
     {rev ? <Solve pre="Das war" sol={rev.answer} fact={rev.explain} /> : <div className="col"><div className="f3"><Q t={d.prompt} small /></div><div className="f6"><Worth {...p} pts={d.points[d.level]} /></div></div>}</Two>;
 }
 function Sound(p: SP) {
@@ -128,10 +128,19 @@ function Vote({ view, round }: SP) {
   return <Two cols="38% 1fr"><Fit><h2 className="q">{rev.prompt}</h2><p className="gold">{rev.noConsensus ? 'Kein Konsens, keine Punkte.' : rev.winners.length > 1 ? 'Gleichstand an der Spitze, beide zählen.' : 'Konsens gefunden!'}</p></Fit>
     <div className="vb">{list.map((c: any, i: number) => { const p = pl(view, c.pid); return <div key={c.pid} className={rev.winners.includes(c.pid) ? 'win' : ''} style={{ ['--c' as any]: p ? accent(p.avatar) : '#d9d6e3', animationDelay: `${(list.length - 1 - i) * 0.5}s` }}><span className="fa">{p ? <Avatar a={p.avatar} size="100%" /> : <Icon n="users" size="100%" />}</span><One className="show vn" size={48}>{(c.host ? c.name : p?.name) ?? ''}</One><div><i style={{ width: `${(c.votes / max) * 100}%` }} /></div><em className="show">{c.votes}</em></div>; })}</div></Two>;
 }
-function Bluff({ view, round }: SP) {
-  const d = round.data, rev = round.reveal, opts: any[] | null = rev?.options ?? d.options ?? null;
+/** Reihenfolge der Auflösung: erst die Wahrheit, dann jede Lüge, auf die jemand hereingefallen ist (die erfolgreichste zuletzt). */
+const lies = (rev: any): any[] => rev.options.filter((o: any) => !o.truth && o.pickers.length).sort((a: any, b: any) => a.pickers.length - b.pickers.length);
+export const bluffSecs = (rev: any) => 1 + 1.8 + lies(rev).length * 1.9;
+function Bluff({ view, round, still }: SP) {
+  const d = round.data, rev = round.reveal, opts: any[] | null = rev?.options ?? d.options ?? null, seq: string[] = rev ? lies(rev).map(o => o.id) : [], end = seq.length + 2, [n, setN] = useState(still ? 99 : 0);
+  useEffect(() => { if (!rev || still) return; const t = Array.from({ length: end }, (_, i) => setTimeout(() => setN(i + 1), 1000 + (i ? 1800 + (i - 1) * 1900 : 0))); return () => t.forEach(clearTimeout); }, [!!rev]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!opts || round.stage === 'open') return <Q t={d.prompt}><p className="gold">Erfinde eine Antwort, die echt klingt.</p></Q>;
-  return <div className="col"><div className="f3"><Q t={d.prompt} small /></div><div className={`f8 opts n${opts.length} ${rev && opts.length > 4 ? 'line' : ''}`}>{opts.map((o, i) => <div key={o.id} className={`opt2 ${rev ? (o.truth ? 'good' : 'gone') : ''}`}><b className="show">{LET(i)}</b><Fit base={42} max={1}><span>{o.text}</span>{rev && !o.truth && o.authors.length > 0 && <small>von {who(view, o.authors)}</small>}</Fit></div>)}</div>{rev && expl(rev.explain) && <div className="f2"><Fit base={34} max={1}><p className="fact">{expl(rev.explain)}</p></Fit></div>}</div>;
+  if (!rev) return <div className="col"><div className="f3"><Q t={d.prompt} small /></div><div className={`f8 opts n${opts.length}`}>{opts.map((o, i) => <div key={o.id} className="opt2"><b className="show">{LET(i)}</b><Fit base={46} max={1}><span>{o.text}</span></Fit></div>)}</div></div>;
+  const faces = (ids: string[]) => ids.map((id, i) => { const p = pl(view, id); return p && <span key={id} style={{ animationDelay: `${0.25 + i * 0.15}s` }}><Avatar a={p.avatar} size="100%" /></span>; });
+  return <div className="col"><div className="f2"><Q t={d.prompt} small /></div><div className={`f8 bl2 ${opts.length > 5 ? 'c2' : ''}`}>{opts.map((o, i) => {
+    const at = o.truth ? 1 : seq.indexOf(o.id) + 2, dud = !o.truth && !o.pickers.length, on = dud ? n >= end : n >= at, cls = !on ? '' : o.truth ? 'good' : dud ? 'gone' : 'lie';
+    return <div key={o.id} className={`bo ${cls}`}><b className="show">{LET(i)}</b><Fit base={44} max={1} className="left"><span>{o.text}</span>{on && (o.truth ? <small>Die richtige Antwort</small> : o.authors.length > 0 && <small>gelogen von {who(view, o.authors)}</small>)}</Fit>
+      {on && o.pickers.length > 0 && <div className="bf">{faces(o.pickers)}<em style={{ animationDelay: `${0.35 + o.pickers.length * 0.15}s` }}>+{o.truth ? rev.points : o.pickers.length * rev.bluffPoints}</em></div>}</div>; })}</div></div>;
 }
 function Duel({ view, round }: SP) {
   const d = round.data, rev = round.reveal, [a, b] = d.duelists.map((x: string) => pl(view, x)) as (PlayerPublic | undefined)[];
@@ -174,22 +183,30 @@ function Hilo({ view, round, serverNow }: SP) {
   const open = round.stage === 'open', side = (c: any, q: boolean) => <div key={q ? 'q' + c.i : c.i} className={`cmp ${q ? (open ? 'asked' : 'done') : ''}`}>{c.img && <img src={img(c.i)} alt="" />}<Fit base={52} max={1.15}><h2 className="show">{c.name}</h2><div className="v show">{val(c.value)} {c.value !== null && <small>{d.unit}</small>}</div></Fit></div>;
   return <div className="col"><div className="f2"><Fit base={38} max={1}><p>{d.prompt}</p></Fit></div><div className="f8 cmps">{side(d.left, false)}<div className="hlq show">{open ? <><span>{d.highLabel}</span><Icon n="up" /><Icon n="down" /><span>{d.lowLabel}</span></> : <Icon n={d.res?.dir === 'eq' ? 'swap' : d.res?.dir === 'hi' ? 'up' : 'down'} />}</div>{side(d.right, true)}</div></div>;
 }
-/** AUS DER REIHE: links wer dran ist und welche Karte, darunter die wachsende Reihe bzw. Rangliste, dazwischen die Auswahl. */
-function Lineup({ view, round }: SP) {
-  const d = round.data, rev = round.reveal, { W } = useCanvas(), rank = d.variant === 'rank', tok = d.media ?? rev?.media, img = (i: number) => media(view, tok, 'i' + i);
-  const val = (c: any) => rank ? `${c.value}.` : `${fmt(c.value, d.unit)}${d.unit && !/jahr/i.test(d.unit) && d.unit.length <= 6 ? ' ' + d.unit : ''}`;
-  const line: any[] = rev ? rev.items : d.line, n = rank && !rev ? d.total : line.length, turn = pl(view, d.turn), card = d.pick !== null && !d.res ? d.pool.find((x: any) => x.i === d.pick) : null, fresh = d.res?.ok ? d.res.card : null, dense = rank || n > 16;
-  const per = Math.max(1, Math.min(n, Math.floor((W - 112) / 190))), rows = Math.ceil(n / per), size = Math.ceil(n / rows), cols = Math.min(W < 1500 ? 3 : 4, Math.ceil(n / (n > 20 ? 10 : 7)));
-  const head = rev ? <Fit base={40} max={1.2}><h2 className="q qs">{d.prompt}</h2>{expl(rev.explain) && <p className="mut">{expl(rev.explain)}</p>}{d.asof && <p className="mut sm">Stand: {d.asof}</p>}</Fit>
-    : d.res ? <Fit base={48}><h2 className={`sol show ${d.res.ok ? '' : 'bad'}`}>{d.res.ok ? 'Passt!' : d.res.slot === null ? 'Zeit vorbei!' : 'Daneben!'}</h2>{d.res.card !== null && <p>{d.res.ok ? (c => c && `${c.name}: ${rank ? 'Platz ' + c.value : val(c)}${c.note ? ` (${c.note})` : ''}`)(line.find(x => x.i === d.res.card)) : `${d.pool.find((x: any) => x.i === d.res.card)?.name ?? ''} geht zurück in die Auswahl.`}</p>}</Fit>
-    : !turn ? <Q t="Alle Karten sind gespielt" />
-    : <div className="lnow">{card && <div className="hc new">{card.img && <img src={img(card.i)} alt="" />}<div className="hn"><Fit base={54} max={1}><span className="show">{card.name}</span></Fit></div></div>}<Fit className="left" base={42} max={1.1}><p className="mut">{d.prompt}</p><h2 className="show who2" style={{ ['--c' as any]: accent(turn.avatar) }}>{turn.name}</h2><p>{card ? (rank && d.place === 'exact' ? 'Auf welchen Platz gehört die Karte?' : 'Wo gehört die Karte hin?') : 'sucht sich eine Karte aus'}</p></Fit></div>;
-  const at = (i: number) => rev ? line[i] : rank ? d.at[i] ?? null : line[i];
-  return <div className="col"><div className="f3">{head}</div>
-    {!rev && d.pool.length > 0 && <div className="f2 lpool"><Fit base={34} max={1}><div>{d.pool.map((c: any) => <span key={c.i} className={c.i === d.pick && !d.res ? 'on' : ''}>{c.name}</span>)}</div></Fit></div>}
-    <div className="f6 hl">{!rank && <div className="hlends"><span>{d.lowLabel}</span><i /><span>{d.highLabel}</span></div>}
-      {dense ? <div className="lgrid" style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gridTemplateRows: `repeat(${Math.ceil(n / cols)},minmax(0,1fr))` }}>{Array.from({ length: n }, (_, i) => { const c = at(i); return <div key={i} className={`${c ? (c.open ? 'miss' : 'set') : ''} ${c && c.i === fresh ? 'good' : ''}`}><b className="show">{rank ? (c ? val(c) : `${i + 1}.`) : i + 1}</b>{c?.img && <img src={img(c.i)} alt="" />}{c && <One className="show nm" size={40}>{c.name}</One>}{c && (rank ? c.note : true) && <em>{rank ? c.note : val(c)}</em>}</div>; })}</div>
-        : <div className="hlrows">{Array.from({ length: rows }, (_, r) => <div key={r} className="hlrow">{line.slice(r * size, (r + 1) * size).map((c, j) => { const i = r * size + j; return <div key={c.i} className="hw">{card && <b className="hg show">{i + 1}</b>}<div className={`hc ${c.img ? 'img' : ''} ${c.i === fresh ? 'good' : ''} ${c.open ? 'miss' : ''}`}><HCard c={c} img={img} v={val(c)} /></div>{card && i === n - 1 && <b className="hg show">{n + 1}</b>}</div>; })}</div>)}</div>}</div></div>;
+/** AUS DER REIHE: links Frage, aktiver Spieler und gewählte Karte, rechts die wachsende, nummerierte Reihe (spaltenweise von oben nach unten). */
+function Lineup({ view, round, still }: SP) {
+  const d = round.data, rev = round.reveal, { W } = useCanvas(), rank = d.variant === 'rank', tok = d.media ?? rev?.media, img = (i: number) => media(view, tok, 'i' + i), res = rev ? null : d.res, box = useRef<HTMLDivElement>(null), [ghost, setGhost] = useState<React.CSSProperties | null>(null);
+  const val = (c: any) => rank ? `Platz ${c.value}` : `${fmt(c.value, d.unit)}${d.unit && !/jahr/i.test(d.unit) && d.unit.length <= 6 ? ' ' + d.unit : ''}`;
+  const line: any[] = rev ? rev.items : d.line, n = rank && !rev ? d.total : line.length, at = (i: number) => rev || !rank ? line[i] : d.at[i] ?? null;
+  const cols = n <= 7 ? (rev && n > 5 ? 2 : 1) : n <= 14 ? 2 : 3, rows = Math.ceil(n / cols), rowH = 640 / rows, listW = (rev ? W - 96 : (W - 132) * (cols === 3 ? 0.7 : cols === 2 ? 0.62 : 0.52)) / cols, tight = listW < 480, pics = rowH >= 58 && listW > 340, fs = Math.min(rowH * (tight ? 0.4 : 0.5), 62);
+  const turn = pl(view, res?.pid ?? d.turn), card = rev ? null : res ? line.find(x => x.i === res.card) ?? null : d.pick !== null ? d.pool.find((x: any) => x.i === d.pick) : null, placed = res && res.card !== null ? res.card : null;
+  const why = res && !res.ok && res.slot !== null && card ? Array.from({ length: n }, (_, i) => i).find(i => at(i)?.i === res.card) : undefined;
+  // Daneben: erst rot an der gewählten Stelle, dann wandert die Karte an die richtige.
+  useLayoutEffect(() => {
+    setGhost(null); if (why === undefined || still) return; const g = box.current, a = g?.children[Math.min(res.slot, n - 1)] as HTMLElement | undefined, b = g?.children[why] as HTMLElement | undefined; if (!g || !a || !b) return;
+    const x = a.offsetLeft - b.offsetLeft, y = a.offsetTop - b.offsetTop; if (!x && !y) return;
+    setGhost({ left: a.offsetLeft, top: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight });
+    const an = b.animate([{ transform: `translate(${x}px,${y}px)`, background: '#ff5d6c', offset: 0 }, { transform: `translate(${x}px,${y}px)`, background: '#ff5d6c', offset: 0.6 }, { transform: 'none', background: '#f5b82e', offset: 1 }], { duration: 2800, easing: 'ease-in-out', fill: 'backwards' }); return () => an.cancel();
+  }, [d.k, why, still]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = <div className="lbox"><div className="lends"><span>{rank ? 'Platz 1' : d.lowLabel}</span><i />{cols > 1 && <span>↓ von oben nach unten →</span>}<i /><span>{rank ? `Platz ${rev ? n : d.total}` : d.highLabel}</span></div>
+    <div ref={box} className="lgrid" style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gridTemplateRows: `repeat(${Math.max(rows, n <= 4 ? 4 : rows)},minmax(0,1fr))`, ['--rn' as any]: `${Math.min(rowH * 0.5, 52)}px` }}>{Array.from({ length: n }, (_, i) => { const c = at(i), note = rank ? c?.note : c && val(c); return <div key={c ? 'c' + c.i : i} className={`${c ? (c.open ? 'miss' : 'set') : ''} ${c && c.i === placed ? (res.ok ? 'good' : 'right') : ''}`}><b className="show">{rank && c ? c.value : i + 1}</b>{c?.img && pics && <img src={img(c.i)} alt="" />}{c && <div className={`lt ${tight ? 'two2' : ''}`}><One className="show nm" size={fs}>{c.name}</One>{note && <One className="show va" size={tight ? fs * 0.72 : fs * 0.9}>{note}</One>}</div>}</div>; })}
+    </div>{ghost && <div className="lghost" style={{ ...ghost }} />}</div>;
+  if (rev) return <div className="col"><div className="f2"><Fit base={44} max={1.1}><h2 className="q qs">{d.prompt}</h2>{d.asof && <p className="mut sm">Stand: {d.asof}</p>}</Fit></div><div className="f8">{list}</div></div>;
+  const left = turn ? d.lives[turn.id] ?? 0 : 0;
+  return <div className="lu" style={{ gridTemplateColumns: cols === 3 ? '30% 1fr' : cols === 2 ? '38% 1fr' : '48% 1fr' }}><div className="lul"><div className="lq"><Fit base={56} max={1.15} className="left"><h2 className="q">{d.prompt}</h2></Fit></div>
+    <div className="lc">{turn && <div className="lwho" style={{ ['--c' as any]: accent(turn.avatar) }}><span className="la"><Avatar a={turn.avatar} bust size={92} mood={res ? (res.ok ? 'jubel' : 'mist') : 'wach'} /></span><One className="show nm" size={64}>{turn.name}</One><span className="lv">{Array.from({ length: d.maxLives }, (_, i) => <i key={i} className={i < left ? '' : res && !res.ok && i === left ? 'lost' : 'x'} />)}</span></div>}
+      {!turn ? <div className="lcard idle"><Fit base={60}><span className="show">Alle Karten sind gespielt</span></Fit></div>
+        : <div key={`${d.k}.${card?.i ?? '-'}${res ? 'r' : ''}`} className={`lcard ${res && card?.img ? 'side' : ''} ${res ? (res.ok ? 'good' : 'bad') : card ? '' : 'idle'}`}>{card?.img && <img src={img(card.i)} alt="" />}<Fit base={72} max={1.1}><span className="show">{card ? card.name : res ? 'Zeit vorbei!' : 'Welche Karte?'}</span>{res && card && <p><b>{val(card)}{card.note ? ` (${card.note})` : ''}</b></p>}{res && (res.out ? <p>{turn.name} scheidet aus</p> : !res.ok ? <p>{card ? 'Daneben! ' : ''}Ein Leben weg</p> : <p>Passt!</p>)}</Fit></div>}</div></div>{list}</div>;
 }
 const HCard = ({ c, img, v }: { c: any; img: (i: number) => string; v: string }) => <>{c.img && <img src={img(c.i)} alt="" />}<div className="hn"><Fit base={54} max={1}><span className="show">{c.name}</span></Fit></div><em className="show"><Fit base={62} max={1}>{v}</Fit></em></>;
 

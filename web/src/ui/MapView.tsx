@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MapKind, Avatar as AvatarT } from '../../../shared/types';
 import { Avatar } from './Avatar';
+import { MapPins, type Pt } from './MapPins';
 import { HEIGHTS, MAX_ZOOM, W, layoutLabels, prepareMap, type Prepared, type LabelItem } from './mapGeo';
 
 export interface LL { lat: number; lon: number }
@@ -20,7 +21,10 @@ interface Props {
   uiScale?: number;
   /** Zusätzliche Skalierung der Bühne: die Karte wird entsprechend feiner gezeichnet, damit sie auf 4K scharf bleibt */
   renderScale?: number;
+  /** load: lädt noch, ok: spielbereit, bad: nicht (vollständig) geladen */
+  onState?: (s: MapState) => void;
 }
+export type MapState = 'load' | 'ok' | 'bad';
 
 // OSM-ähnliche Farbwelt (hell, gut lesbar auf Handy und TV)
 const C = {
@@ -30,21 +34,22 @@ const C = {
 
 const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, disabled, className, uiScale = 1 }: Props) {
+export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, disabled, className, uiScale = 1, onState }: Props) {
   const [geo, setGeo] = useState<Prepared | null>(null);
   const H = HEIGHTS[kind], maxK = MAX_ZOOM[kind];
   const svgRef = useRef<SVGSVGElement>(null);
   const [t, setT] = useState({ k: 1, x: 0, y: 0 });
   const tRef = useRef(t); tRef.current = t;
+  const [box, setBox] = useState([0, 0]);       // Fläche in Layout-Pixeln (unabhängig von der Skalierung der Bühne)
   const [px, setPx] = useState(0.4);            // CSS-Pixel je SVG-Einheit
   const S = uiScale / px;                       // SVG-Einheiten je Design-Pixel (Pins, Steuerung)
   const SL = S * clampN(W * px / 900, 0.8, 1);  // Beschriftungen: auf kleinen Karten (Handy) etwas kleiner
   const [drag, setDrag] = useState<LL | null>(null);
 
-  useEffect(() => { let dead = false; prepareMap(kind).then(g => { if (!dead) setGeo(g); }); return () => { dead = true; }; }, [kind]);
+  useEffect(() => { let dead = false; prepareMap(kind).then(g => { if (!dead) { setGeo(g); onState?.('ok'); } }, () => { if (!dead) onState?.('bad'); }); return () => { dead = true; }; }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const el = svgRef.current; if (!el) return;
-    const upd = () => { const m = el.getScreenCTM(); if (m && m.a > 0) setPx(m.a); };
+    const upd = () => { const m = el.getScreenCTM(); if (m && m.a > 0) setPx(m.a); setBox([el.clientWidth, el.clientHeight]); };
     upd(); const ro = new ResizeObserver(upd); ro.observe(el); return () => ro.disconnect();
   }, []);
 
@@ -77,7 +82,7 @@ export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, dis
     if (!pts.length) return;
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const bw = Math.max(90, Math.max(...xs) - Math.min(...xs)), bh = Math.max(90, Math.max(...ys) - Math.min(...ys));
-    const k = clampN(0.7 * Math.min(W / bw, H / bh), 1, Math.min(12, maxK));
+    const k = clampN(0.68 * Math.min(W / bw, H / bh), 1, Math.min(12, maxK));
     const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
     setT(clamp(k, W / 2 - cx * k, H / 2 - cy * k));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -158,7 +163,8 @@ export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, dis
   const placed = useMemo(() => geo ? layoutLabels(geo.labels, Math.pow(2, kb), SL, mode === 'show' ? pinPts : []) : [], [geo, kb, SL, mode, pinPts]);
 
   const k = t.k;
-  const ans = answer ? ptOf(answer) : null;
+  const u0 = Math.min(box[0] / W, box[1] / H), toPx = (q: [number, number]): Pt => ({ x: (box[0] - W * u0) / 2 + (q[0] * k + t.x) * u0, y: (box[1] - H * u0) / 2 + (q[1] * k + t.y) * u0 });
+  const ans = answer ? ptOf(answer) : null, shownPins = pins.filter(p => ptOf(p.ll)), pinAt = shownPins.map(p => toPx(ptOf(p.ll)!));
   const me = shown ? ptOf(shown) : null;
   const detail = geo && kind !== 'world' && (kind === 'germany' || k >= 2.4);
   const sw = (px0: number) => px0 * S / k;       // Linienbreite in „Design-Pixel“
@@ -187,27 +193,6 @@ export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, dis
             <Labels placed={placed} k={k} S={SL} />
           </>}
 
-          {/* Linien vom Ziel zu den Tipps */}
-          {ans && pins.map(p => { const q = ptOf(p.ll); return q ? (
-            <line key={'l' + p.id} x1={ans[0]} y1={ans[1]} x2={q[0]} y2={q[1]} stroke={p.color ?? '#e0551d'} strokeWidth={sw(2.4)} strokeDasharray={`${sw(7)} ${sw(5)}`} opacity={0.85}
-              className="maplink" style={{ animationDelay: `${(p.delay ?? 0) + 0.2}s` }} />) : null; })}
-          {pins.map(p => { const q = ptOf(p.ll); return q ? (
-            <g key={p.id} transform={`translate(${q[0]},${q[1]}) scale(${S / k})`}>
-              <g className="mappin" style={{ animationDelay: `${p.delay ?? 0}s` }}>
-                <circle r={20} fill={p.color ?? '#8b5cf6'} stroke="#fff" strokeWidth={3} />
-                {p.avatar ? <foreignObject x={-17} y={-17} width={34} height={34}><div style={{ width: 34, height: 34 }}><Avatar a={p.avatar} size={34} /></div></foreignObject> : null}
-                {p.label ? <text y={40} textAnchor="middle" fontSize={16} fontWeight={800} fill="#fff" stroke="#1a1640" strokeWidth={4.5} paintOrder="stroke">{p.label}</text> : null}
-              </g>
-            </g>) : null; })}
-          {ans && (
-            <g transform={`translate(${ans[0]},${ans[1]}) scale(${S / k})`}>
-              <g className="mapanswer">
-                <circle r={30} fill="rgba(245,184,46,0.3)" className="pulse" />
-                <path d="M0 -22 L6.5 -7 L22 -6 L10 4 L14 20 L0 11 L-14 20 L-10 4 L-22 -6 L-6.5 -7Z" fill="#f5b82e" stroke="#fff" strokeWidth={2.5} />
-                {answer?.label ? <text y={46} textAnchor="middle" fontSize={20} fontWeight={800} fill="#fff" stroke="#6a3b00" strokeWidth={5.5} paintOrder="stroke">{answer.label}</text> : null}
-              </g>
-            </g>
-          )}
           {me && (
             <g transform={`translate(${me[0]},${me[1]}) scale(${S / k})`} className={drag ? 'pindrag' : ''}>
               <circle r={drag ? 16 : 9} fill="none" stroke="#0d6e63" strokeWidth={1.5} opacity={0.7} />
@@ -221,6 +206,7 @@ export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, dis
         </g>
       </svg>
       {!geo && <div className="maploading">Karte lädt …</div>}
+      {geo && (shownPins.length > 0 || ans) && <MapPins pins={shownPins} at={pinAt} target={ans ? toPx(ans) : null} W={box[0]} H={box[1]} u={uiScale} />}
       {mode === 'pick' && (
         <div className="mapctl">
           <button type="button" aria-label="Vergrößern" onClick={() => zoomAt({ x: W / 2, y: H / 2 }, 1.8)}>+</button>
@@ -260,6 +246,8 @@ const Labels = memo(function Labels({ placed, k, S }: { placed: { it: LabelItem;
 // ---------------------------------------------------------------- Auswahl: Vektorkarte (MapLibre) oder SVG-Notkarte
 export interface TileStatus { available: boolean; minzoom: number; maxzoom: number; source: string }
 let statusP: Promise<TileStatus | null> | null = null;
+/** Vor einem neuen Versuch: Kartenquelle noch einmal abfragen. */
+export const retryMap = () => { statusP = null; };
 function webglOk() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } }
 export function useTileStatus() {
   const [st, setSt] = useState<TileStatus | null | undefined>(undefined);
@@ -269,7 +257,8 @@ export function useTileStatus() {
   }, []);
   return st;
 }
-const MapGL = lazy(() => import('./MapGL'));
+const Broken = ({ onFail }: { onFail: () => void }) => { useEffect(onFail, []); return null; }; // eslint-disable-line react-hooks/exhaustive-deps
+const MapGL = lazy(() => import('./MapGL').catch(() => ({ default: Broken as unknown as typeof import('./MapGL').default })));
 const ASPECT: Record<MapKind, string> = { germany: '4 / 4.3', europe: '10 / 9', world: '2 / 1.1' };
 
 export function MapView(props: Props) {

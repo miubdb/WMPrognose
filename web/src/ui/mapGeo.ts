@@ -52,7 +52,7 @@ function loadData() {
 
 const cache = new Map<MapKind, Promise<Prepared>>();
 export function prepareMap(kind: MapKind): Promise<Prepared> {
-  if (!cache.has(kind)) cache.set(kind, build(kind));
+  if (!cache.has(kind)) cache.set(kind, build(kind).catch(e => { cache.delete(kind); throw e; }));
   return cache.get(kind)!;
 }
 

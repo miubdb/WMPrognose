@@ -17,7 +17,7 @@ export function useGame(role: 'tv' | 'host' | 'player', room: string, key?: stri
   const lastMsg = useRef(Date.now());
   const pending = useRef(new Map<string, { a: Action; resolve: (a: Ack) => void }>());
   const stopped = useRef(false);
-  const attempt = useRef(0);
+  const attempt = useRef(0), born = useRef(0);
   const timer = useRef<number | undefined>(undefined);
   // Uhrabgleich für den Buzzer: viele kurze Messungen, die schnellste gilt. Genauigkeit = halbe Laufzeit dieser Messung.
   const clock = useRef<{ off: number; u: number; t: number }[]>([]);
@@ -35,15 +35,20 @@ export function useGame(role: 'tv' | 'host' | 'player', room: string, key?: stri
     window.clearTimeout(timer.current);
     const old = wsRef.current;
     if (old && (old.readyState === WebSocket.OPEN || old.readyState === WebSocket.CONNECTING)) return;
+    born.current = Date.now();
     setConn(c => (c === 'online' ? c : 'connecting'));
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${proto}://${location.host}/ws`);
     wsRef.current = ws;
+    // Nur die aktuelle Leitung zählt: Nachrichten einer abgelösten Verbindung dürfen die Ansicht nie zurücksetzen.
+    const live = () => wsRef.current === ws;
     ws.onopen = () => {
+      if (!live()) return ws.close();
       lastMsg.current = Date.now();
       ws.send(JSON.stringify({ t: 'hello', role, room, key }));
     };
     ws.onmessage = ev => {
+      if (!live()) return;
       lastMsg.current = Date.now();
       let m: ServerMsg;
       try { m = JSON.parse(ev.data); } catch { return; }
@@ -62,7 +67,8 @@ export function useGame(role: 'tv' | 'host' | 'player', room: string, key?: stri
       }
     };
     ws.onclose = () => {
-      if (wsRef.current === ws) wsRef.current = null;
+      if (!live()) return;
+      wsRef.current = null;
       if (stopped.current) return;
       setConn('offline');
       const delay = Math.min(4000, 400 * 2 ** Math.min(attempt.current++, 4));
@@ -70,24 +76,26 @@ export function useGame(role: 'tv' | 'host' | 'player', room: string, key?: stri
     };
     ws.onerror = () => { try { ws.close(); } catch { /* */ } };
   }, [role, room, key, flush, ping]);
+  /** Hängende Leitung sofort ablösen, statt auf das Ende ihres Schließens zu warten (kann im WLAN lange dauern). */
+  const renew = useCallback(() => { const old = wsRef.current; wsRef.current = null; if (stopped.current) return; setConn('offline'); try { old?.close(); } catch { /* */ } attempt.current = 0; connect(); }, [connect]);
 
   useEffect(() => {
     stopped.current = false;
     connect();
     const wake = () => {
       const ws = wsRef.current;
-      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) { attempt.current = 0; connect(); }
-      else if (Date.now() - lastMsg.current > 12000) { try { ws.close(); } catch { /* */ } }
+      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING || Date.now() - Math.max(lastMsg.current, born.current) > 12000) renew();
     };
     const onVis = () => { if (document.visibilityState === 'visible') wake(); };
     window.addEventListener('online', wake);
     window.addEventListener('focus', wake);
-    window.addEventListener('pageshow', wake);
+    const show = (e: PageTransitionEvent) => { if (e.persisted) renew(); else wake(); };        // aus dem Zwischenspeicher zurück: Ansicht ist alt
+    window.addEventListener('pageshow', show);
     document.addEventListener('visibilitychange', onVis);
     const dog = window.setInterval(() => {
       const ws = wsRef.current;
-      if (ws && ws.readyState === WebSocket.OPEN && Date.now() - lastMsg.current > 14000) { try { ws.close(); } catch { /* */ } }
-      if (!ws && !stopped.current) connect();
+      if (ws && (ws.readyState === WebSocket.CLOSING || Date.now() - Math.max(lastMsg.current, born.current) > 14000)) renew();
+      else if (!ws && !stopped.current) connect();
       if (role === 'player' && document.visibilityState === 'visible') { ping(); window.setTimeout(ping, 150); }
     }, 3000);
     return () => {
@@ -96,11 +104,11 @@ export function useGame(role: 'tv' | 'host' | 'player', room: string, key?: stri
       window.clearInterval(dog);
       window.removeEventListener('online', wake);
       window.removeEventListener('focus', wake);
-      window.removeEventListener('pageshow', wake);
+      window.removeEventListener('pageshow', show);
       document.removeEventListener('visibilitychange', onVis);
       try { wsRef.current?.close(); } catch { /* */ }
     };
-  }, [connect]);
+  }, [connect, renew]);
 
   /** Aktion senden. Wird bei Verbindungsverlust automatisch (mit gleicher reqId) wiederholt, bis eine Bestätigung kommt. */
   const act = useCallback((a: Action): Promise<Ack> => {

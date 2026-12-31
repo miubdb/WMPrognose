@@ -13,7 +13,7 @@ const ERR: Record<string, string> = {
   not_enough_points: 'So viele Punkte hast du nicht.', wrong_step: 'Diese Karte ist schon vorbei.', slot_taken: 'Dieser Platz ist schon belegt.', no_attempts_left: 'Keine Versuche mehr.',
   session_replaced: 'Dieses Gerät wurde abgemeldet.', review_needed: 'Erst die offenen Antworten prüfen.', invalid_target: 'Das kannst du nicht wählen.', invalid_bet: 'Dieser Einsatz geht nicht.',
   not_defuser: 'Den Code gibt jemand anderes ein.', eliminated: 'Du bist in dieser Runde raus.', duelist: 'Im Duell tippst du nicht mit.', spectator: 'Du schaust diesmal zu.', is_word: 'Das ist das geheime Wort selbst. Nimm ein anderes.', not_impostor: 'Nur der Hochstapler rät das Wort.',
-  is_truth: 'Das ist zu nah an der echten Antwort. Erfinde etwas anderes.', own_lie: 'Das ist deine eigene Erfindung.', invalid_option: 'Diese Antwort gibt es nicht.', low_gt_high: 'Der erste Wert muss kleiner sein.', not_your_turn: 'Du bist gerade nicht dran.', network: 'Keine Verbindung.',
+  stale: 'Die Show ist schon weiter.', own_lie: 'Das ist deine eigene Erfindung.', invalid_option: 'Diese Antwort gibt es nicht.', low_gt_high: 'Der erste Wert muss kleiner sein.', not_your_turn: 'Du bist gerade nicht dran.', network: 'Keine Verbindung.',
 };
 export const errText = (e?: string) => (e && ERR[e]) || 'Das hat nicht geklappt. Versuch es noch einmal.';
 
