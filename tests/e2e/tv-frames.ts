@@ -5,7 +5,7 @@ import { BOOK, EXTRA_SHOWS, SEED_SHOW } from '../../content';
 import { SCENES } from '../../shared/scenes';
 import type { TaskDef, View } from '../../shared/types';
 
-export interface Frame { id: string; view: View }
+export interface Frame { id: string; view: View; player?: View }
 const NAMES = { kurz: ['Anna', 'Ben', 'Cem', 'Dana', 'Eva', 'Finn', 'Gül'], lang: ['Maximilian-Wim', 'Wilhelmina M.', 'Christopher W', 'Annemarie WWW', 'Bartholomäus', 'Schwiegermama', 'Kommissar Mww'] };
 const LQ = 'Welche außergewöhnliche Persönlichkeit wurde trotz heftigster Widerstände innerhalb kürzester Zeit zur Ehrenbürgermeisterin von Garmisch-Partenkirchen ernannt?';
 const LA = 'Die Donaudampfschifffahrtsgesellschaft von 1829', LO = 'Rindfleischetikettierungsüberwachungsgesetz', LE = 'Das war in Wirklichkeit eine lange Geschichte: Zuerst wollte niemand daran glauben, dann kam alles ganz anders, und am Ende stand trotzdem ein Ergebnis fest, das bis heute in jedem Lexikon nachgeschlagen werden kann.';
@@ -35,7 +35,7 @@ export function frames(): Frame[] {
   for (const [k, t] of pick) for (const n of [2, 4, 7]) for (const kind of ['kurz', 'lang'] as const) for (const bz of ['link', 'pixel', 'twist', 'sound'].includes(t.mode) ? [false, true] : [false]) {
     const r = buildPreview(kind === 'lang' ? long(t) : t, SCENES, bz ? { buzzer: { on: true, wrong: 'open', minus: 0, answerSeconds: 10 } } : {}, NAMES[kind].slice(0, n));
     if (!r.ok) { console.log('ÜBERSPRUNGEN', k, kind, r.problems.join('; ')); continue; }
-    r.frames.forEach((f, i) => out.push({ id: `${k}${bz ? '-buzzer' : ''}/${n}/${kind}/${i}-${f.label.replace(/[^\wäöüß]+/gi, '_').slice(0, 24)}`, view: kind === 'lang' ? big(f.tv) : (f.tv.room.reduced = true, f.tv) }));
+    r.frames.forEach((f, i) => out.push({ id: `${k}${bz ? '-buzzer' : ''}/${n}/${kind}/${i}-${f.label.replace(/[^\wäöüß]+/gi, '_').slice(0, 24)}`, view: kind === 'lang' ? big(f.tv) : (f.tv.room.reduced = true, f.tv), player: f.player }));
   }
   // Rahmenansichten: Lobby, Vorstellung, Spielwand, Zwischenstand, Siegerehrung, Teams
   for (const n of [0, 2, 4, 7, 8]) for (const teams of n >= 4 ? [0, 2, 3] : [0]) {

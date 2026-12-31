@@ -19,12 +19,16 @@ export function useGame(role: 'tv' | 'host' | 'player', room: string, key?: stri
   const stopped = useRef(false);
   const attempt = useRef(0);
   const timer = useRef<number | undefined>(undefined);
+  // Uhrabgleich für den Buzzer: viele kurze Messungen, die schnellste gilt. Genauigkeit = halbe Laufzeit dieser Messung.
+  const clock = useRef<{ off: number; u: number; t: number }[]>([]);
 
   const flush = useCallback(() => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     for (const [reqId, p] of pending.current) ws.send(JSON.stringify({ t: 'act', reqId, a: p.a }));
   }, []);
+
+  const ping = useCallback(() => { const ws = wsRef.current; if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'sync', c: performance.now() })); }, []);
 
   const connect = useCallback(() => {
     if (stopped.current) return;
@@ -44,13 +48,14 @@ export function useGame(role: 'tv' | 'host' | 'player', room: string, key?: stri
       let m: ServerMsg;
       try { m = JSON.parse(ev.data); } catch { return; }
       switch (m.t) {
-        case 'hello_ok': offset.current = m.now - Date.now(); attempt.current = 0; setConn('online'); flush(); break;
+        case 'hello_ok': offset.current = m.now - Date.now(); attempt.current = 0; setConn('online'); flush(); clock.current = []; if (role === 'player') for (let i = 0; i < 8; i++) window.setTimeout(ping, i * 130); break;
         case 'state': offset.current = m.view.now - Date.now(); setView(m.view); setConn('online'); break;
         case 'ack': {
           const p = pending.current.get(m.reqId);
           if (p) { pending.current.delete(m.reqId); setPendingCount(pending.current.size); p.resolve(m); }
           break;
         }
+        case 'sync': { const n = performance.now(), rtt = n - (m as any).c; clock.current = [...clock.current.filter(x => n - x.t < 90000), { off: (m as any).s + rtt / 2 - n, u: rtt / 2 + 1, t: n }].sort((a, b) => a.u - b.u).slice(0, 12); break; }
         case 'ping': ws.send(JSON.stringify({ t: 'pong' })); break;
         case 'kicked': stopped.current = true; setReason(m.reason); setConn('kicked'); ws.close(); break;
         case 'error': stopped.current = true; setReason(m.err); setConn('denied'); ws.close(); break;
@@ -64,7 +69,7 @@ export function useGame(role: 'tv' | 'host' | 'player', room: string, key?: stri
       timer.current = window.setTimeout(connect, delay);
     };
     ws.onerror = () => { try { ws.close(); } catch { /* */ } };
-  }, [role, room, key, flush]);
+  }, [role, room, key, flush, ping]);
 
   useEffect(() => {
     stopped.current = false;
@@ -83,6 +88,7 @@ export function useGame(role: 'tv' | 'host' | 'player', room: string, key?: stri
       const ws = wsRef.current;
       if (ws && ws.readyState === WebSocket.OPEN && Date.now() - lastMsg.current > 14000) { try { ws.close(); } catch { /* */ } }
       if (!ws && !stopped.current) connect();
+      if (role === 'player' && document.visibilityState === 'visible') { ping(); window.setTimeout(ping, 150); }
     }, 3000);
     return () => {
       stopped.current = true;
@@ -109,7 +115,8 @@ export function useGame(role: 'tv' | 'host' | 'player', room: string, key?: stri
   }, [connect]);
 
   const serverNow = useCallback(() => Date.now() + offset.current, []);
-  return { view, conn, reason, act, serverNow, pendingCount };
+  const sync = useCallback(() => { const b = clock.current[0]; return b ? { now: performance.now() + b.off, u: Math.min(60, b.u) } : { now: Date.now() + offset.current, u: 60 }; }, []);
+  return { view, conn, reason, act, serverNow, sync, pendingCount };
 }
 
 /** Screen Wake Lock (wo unterstützt) – wird nach Rückkehr in den Tab neu angefordert. */

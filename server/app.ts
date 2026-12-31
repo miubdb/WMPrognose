@@ -299,7 +299,7 @@ export class App {
     if (!room) return this.json(res, 404, { err: 'unknown_room' });
     const act = parts[3];
     if (req.method === 'GET' && !act) {
-      return this.json(res, 200, { code, phase: room.phase, joinOpen: room.joinOpen, players: this.engine.active(room).length, seats: this.engine.releasedSeats(room) });
+      return this.json(res, 200, { code, phase: room.phase, joinOpen: room.joinOpen, players: this.engine.active(room).length, seats: this.engine.releasedSeats(room), taken: this.engine.active(room).map(p => p.avatar.bg) });
     }
     if (req.method !== 'POST') return this.json(res, 405, { err: 'method' });
     const b = await this.body(req, act === 'photo' ? 80 * 1024 : undefined);

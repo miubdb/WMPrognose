@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Brand } from './ui/Brand';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
-import { Play } from './pages/Play';
+import { Play } from './phone/Play';
 import './tv/tv.css';
 import { Tv, TvSetupPage } from './tv/Tv';
 import { Host } from './pages/Host';

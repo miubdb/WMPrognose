@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { View } from '../../../shared/types';
 import { TvStill } from '../tv/Tv';
-import { PhoneRound } from '../pages/PhoneModes';
+import { PhoneRound } from '../phone/Modes';
 import { adm, errText } from './api';
 
 export interface PreviewMeta { title?: string; topic?: string; icon?: string; color?: string; blurb?: string; kind?: 'tile' | 'surprise' | 'final' }
@@ -33,7 +33,7 @@ export function Preview({ task, meta, onClose }: { task: any; meta?: PreviewMeta
             <div className="prevgrid">
               <div><h4>📺 Fernseher</h4><TvFrame view={f.tv} /></div>
               <div><h4>📱 Handy von Anna</h4>
-                <div className="phone phoneframe"><PhoneRound view={f.player} round={f.player.round!} act={async () => ({ reqId: '', ok: true })} serverNow={() => f.player.now} room={room} pid={f.player.me!.id} /></div></div>
+                <div className="ph phoneframe"><PhoneRound view={f.player} round={f.player.round!} act={async () => ({ reqId: '', ok: true })} serverNow={() => f.player.now} room={room} pid={f.player.me!.id} /></div></div>
             </div>
             <div className="prevgrid">
               <div className="card"><h4>🔑 Showmaster sieht</h4><pre className="hostdata">{JSON.stringify(f.host.round?.data?.solution ?? f.host.round?.data?.zones ?? f.host.round?.data?.validNames ?? '—', null, 1)}</pre></div>
