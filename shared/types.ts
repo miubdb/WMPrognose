@@ -191,6 +191,12 @@ export interface PackRules {
   voteClear?: boolean;
   /** SETZ AUF MICH: nur die festen Einsatzstufen, dafür unabhängig vom Punktestand (auch ins Minus) */
   betsFixed?: boolean;
+  /** SETZ AUF MICH: nur die beste Schätzung zählt (absolute Abweichung), Einsatz frei von 0 bis zum eigenen Punktestand */
+  allIn?: boolean;
+  /** Eigener Bildschirm „Das Finale“ vor der Spielerklärung der Finalrunde */
+  finalCard?: boolean;
+  /** Bild des Showmasters für die Abstimmung (data-URI) */
+  hostPhoto?: string;
   /** Fester Ablauf: nach jeder Runde automatisch ein Zwischenstand („Marktwert-Update“) */
   boardEveryRound?: boolean;
   /** KONSENS: Name des Showmasters, wenn er zur Wahl stehen soll (spielt nicht mit, bekommt keine Punkte) */
@@ -271,6 +277,12 @@ export interface TileView {
 export interface RoundView {
   /** Regeln waren schon zu sehen; goAt = startet dann von selbst; rules = Regelkarte ist gerade eingeblendet */
   quick?: boolean; goAt?: number; rules?: boolean;
+  /** Finalbildschirm steht noch, die Spielerklärung kommt erst danach */
+  card?: boolean;
+  /** Auflösung in Schritten: n von of sind schon zu sehen */
+  show?: { n: number; of: number };
+  /** Zahlen für die Spielerklärung */
+  facts?: Record<string, any>;
   rid: string;
   tileId: string;
   title: string;
@@ -394,9 +406,10 @@ export type Action =
   | { k: 'h.liveRank'; on: boolean }
   | { k: 'h.music'; on?: boolean; vol?: number }
   | { k: 'h.setPicker'; pid: string }
-  | { k: 'h.begin' }            // Aufgabe starten (intro -> view/open)
+  | { k: 'h.begin'; card?: boolean }            // Aufgabe starten (intro -> view/open)
   | { k: 'h.lock' }
   | { k: 'h.reveal' }
+  | { k: 'h.more'; n: number; all?: boolean }   // Auflösung: nächsten Schritt (Hinweis, Bildstufe, Tipp) oder alles zeigen; n = zuletzt gesehener Stand
   | { k: 'h.next' }             // weiter nach Auflösung
   | { k: 'h.pause'; paused: boolean }
   | { k: 'h.addTime'; seconds: number }
@@ -405,7 +418,7 @@ export type Action =
   | { k: 'h.skipTile' }
   | { k: 'h.assign'; pids: string[] }
   | { k: 'h.soundTest' }
-  | { k: 'h.review'; groupKey: string; decision: 'valid' | 'invalid' | 'auto' | { mapTo: string } | { sameAs: string } }
+  | { k: 'h.review'; groupKey: string; decision: 'valid' | 'invalid' | 'auto' | 'split' | { mapTo: string } | { sameAs: string } }
   | { k: 'h.adjust'; pid: string; delta: number; note: string }
   | { k: 'h.release'; pid: string }
   | { k: 'h.remove'; pid: string }

@@ -35,9 +35,11 @@ JANIQUIZITION – SO GEHT'S (Windows)
    b) Die neue ZIP-Datei in einen eigenen, leeren Ordner entpacken.
    c) Im NEUEN Ordner JANIQUIZITION-AKTUALISIEREN.bat doppelklicken und
       deine bisherige Installation auswählen.
-   Es wird zuerst eine Sicherung angelegt, dann werden nur die
-   Programmdateien ausgetauscht. Danach startest du wie gewohnt aus dem
-   ALTEN Ordner. Die Versionsnummer steht in der Verwaltung links unten.
+   Es werden zuerst eine Sicherung und eine startbare Rückfallkopie der
+   bisherigen Version angelegt, dann werden nur die Programmdateien
+   ausgetauscht. Danach startest du wie gewohnt aus dem ALTEN Ordner.
+   Klappt etwas nicht: Programm schließen und im Ordner mit dem Zusatz
+   „-RUECKFALL-...“ JANIQUIZITION-STARTEN.bat starten. Die Versionsnummer steht in der Verwaltung links unten.
 
 7. PASSWORT VERGESSEN
    JANIQUIZITION beenden, dann JANIQUIZITION-PASSWORT-ZURUECKSETZEN.bat starten.

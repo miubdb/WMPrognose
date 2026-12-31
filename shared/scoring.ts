@@ -120,6 +120,11 @@ export function estimateError(guess: number, answer: number): number {
   const base = Math.abs(guess - answer) / scale;
   return guess > 0 && answer > 0 ? base : 50 + base; // nicht-positive Tipps bei positiver Lösung: ganz hinten
 }
+/** Nur die beste Schätzung zählt: kleinste absolute Abweichung, exakt gleich gute teilen sich den ersten Platz. */
+export function scoreClosest(guesses: Record<string, number>, answer: number, budget: number) {
+  const errs = Object.entries(guesses).map(([pid, g]) => ({ pid, value: Math.abs(g - answer) })), ranked = rankAscending(errs, 1e-9 * Math.max(1, Math.abs(answer)));
+  return Object.fromEntries(ranked.map(r => [r.pid, { err: r.value, place: r.place, points: r.place === 1 ? budget : 0, best: r.place === 1 }]));
+}
 export function scoreEstimate(guesses: Record<string, number>, answer: number, budget: number, nPlayers: number) {
   const errs = Object.entries(guesses).map(([pid, g]) => ({ pid, value: estimateError(g, answer) }));
   const ranked = rankAscending(errs, 1e-9);
@@ -256,10 +261,11 @@ export function matchValidDetail(input: string, valid: UniqueTask['valid']): { n
   return { name: target, kind: 'typo' };
 }
 export function matchValid(input: string, valid: UniqueTask['valid']): string | null { return matchValidDetail(input, valid)?.name ?? null; }
-export type UniqueOverride = 'valid' | 'invalid' | { mapTo: string } | { sameAs: string };
+export type UniqueOverride = 'valid' | 'invalid' | 'split' | { mapTo: string } | { sameAs: string };
 /**
  * Gruppiert die Antworten. Automatische Erkennung ist der Standard; der Showmaster kann
  *  • je Antwort (Schlüssel „a:<pid>“) entscheiden: gültig / ungültig / identisch mit Katalogeintrag (mapTo) oder mit der Antwort eines anderen Spielers (sameAs),
+ *    'split' löst die Antwort aus ihrer Gruppe: gültig und für sich allein,
  *  • (älter) je unbekanntem Begriff entscheiden (Schlüssel „u:<normalisierter Text>“).
  * Ohne Eintrag gilt die automatische Entscheidung.
  */
@@ -286,6 +292,7 @@ export function groupUnique(
     const raw = answers[pid]; if (raw === undefined) return null;
     const ov = overrides['a:' + pid];
     if (!ov) return base(pid, raw);
+    if (ov === 'split') return { key: 's:' + pid, label: raw.trim(), state: 'valid', autoTypo: false, autoInvalid: false };
     if (ov === 'invalid') return { key: 'x:' + pid, label: raw.trim(), state: 'invalid', autoTypo: false, autoInvalid: false };
     if (ov === 'valid') {
       const b = base(pid, raw);

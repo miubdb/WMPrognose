@@ -28,9 +28,9 @@ export function MapPins({ pins, at, target, W, H, u }: { pins: MapPin[]; at: Pt[
   if (!W || !H || at.length !== pins.length) return null;
   const pos = spread(at, target, W, H, u, pins.some(p => p.label)), r = 24 * u;
   return <div className="mpins"><svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-    {pins.map((p, i) => { const c = p.color ?? '#8b5cf6', far = Math.hypot(pos[i].x - at[i].x, pos[i].y - at[i].y) > r * 0.5, st = { animationDelay: `${(p.delay ?? 0) + 0.2}s` }; return <g key={p.id} className="mpl" style={st}>
+    {pins.map((p, i) => { const c = p.color ?? '#8b5cf6', far = Math.hypot(pos[i].x - at[i].x, pos[i].y - at[i].y) > r * 0.5, st = { animationDelay: `${(p.delay ?? 0) + 0.2}s` }; return !p.hide && <g key={p.id} className="mpl" style={st}>
       {target && <><path d={`M${target.x} ${target.y}L${at[i].x} ${at[i].y}`} stroke="#0e0b20" strokeOpacity=".55" strokeWidth={5.5 * u} /><path d={`M${target.x} ${target.y}L${at[i].x} ${at[i].y}`} stroke={c} strokeWidth={3.2 * u} strokeDasharray={`${9 * u} ${5 * u}`} /></>}
       {far && <><path d={`M${at[i].x} ${at[i].y}L${pos[i].x} ${pos[i].y}`} stroke="#fff" strokeWidth={3 * u} /><circle cx={at[i].x} cy={at[i].y} r={6 * u} fill={c} stroke="#fff" strokeWidth={2 * u} /></>}</g>; })}</svg>
     {target && <div className="mpstar" style={{ left: target.x, top: target.y, width: 56 * u, height: 56 * u }}><i /><svg viewBox="-24 -24 48 48"><path d="M0 -22 L6.5 -7 L22 -6 L10 4 L14 20 L0 11 L-14 20 L-10 4 L-22 -6 L-6.5 -7Z" fill="#f5b82e" stroke="#2a1800" strokeWidth="2.5" strokeLinejoin="round" /></svg></div>}
-    {pins.map((p, i) => <div key={p.id} className="mpa" style={{ left: pos[i].x, top: pos[i].y, ['--pc' as any]: p.color ?? '#8b5cf6', animationDelay: `${p.delay ?? 0}s` }}><span style={{ width: r * 2, height: r * 2, borderWidth: 3 * u }}>{p.avatar && <Avatar a={p.avatar} size={r * 1.8} />}</span>{p.label && <b style={{ fontSize: 19 * u }}>{p.label}</b>}</div>)}</div>;
+    {pins.map((p, i) => !p.hide && <div key={p.id} className={`mpa ${p.best ? 'best' : ''}`} style={{ left: pos[i].x, top: pos[i].y, ['--pc' as any]: p.color ?? '#8b5cf6', animationDelay: `${p.delay ?? 0}s` }}><span style={{ width: r * 2, height: r * 2, borderWidth: 3 * u }}>{p.avatar && <Avatar a={p.avatar} size={r * 1.8} />}</span>{p.label && <b style={{ fontSize: 19 * u }}>{p.label}</b>}</div>)}</div>;
 }

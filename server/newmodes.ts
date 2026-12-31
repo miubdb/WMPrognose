@@ -33,6 +33,7 @@ function buildBluffOptions(c: Ctx) {
 }
 const bluff: ModeImpl = {
   maxPoints: t => (t as BluffTask).points + 2 * (t as BluffTask).bluffPoints,
+  facts: c => ({ points: (c.task as BluffTask).points, fool: (c.task as BluffTask).bluffPoints }),
   begin(c) { c.round.m = {}; c.setStage('open', (c.task as BluffTask).seconds); },
   advance(c) {
     const t = c.task as BluffTask;

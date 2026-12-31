@@ -1,4 +1,5 @@
 // Handy der Mitspieler: beitreten, Figur wählen, spielen. Zeigt immer nur, was gerade zu tun ist.
+import { notYet } from '../tv/marks';
 import { useEffect, useState } from 'react';
 import type { Avatar as AvatarT, View } from '../../../shared/types';
 import { api, store, useGame, useWakeLock, type ConnState } from '../net';
@@ -55,9 +56,9 @@ function Game({ code, me: st, onLost }: { code: string; me: Stored; onLost: () =
   const { view, conn, reason, act, serverNow, sync } = useGame('player', code, st.token), [menu, setMenu] = useState(false); useWakeLock(true);
   if (conn === 'denied' || conn === 'kicked' || (view && !view.players.some(p => p.id === st.playerId))) return <Lost conn={conn} reason={reason} onLost={onLost} />;
   if (!view) return <div className="ph"><Wait t="Verbinde …" icon="wifi" /></div>;
-  const me = view.players.find(p => p.id === st.playerId)!, r = view.round, team = view.room.teams?.find(t => t.id === me.teamId), inRound = view.room.phase === 'round' && r;
+  const me = view.players.find(p => p.id === st.playerId)!, r = view.round, team = view.room.teams?.find(t => t.id === me.teamId), inRound = view.room.phase === 'round' && r, late = inRound && !r.practice && notYet(r).includes(st.playerId) ? r.results?.[st.playerId] ?? 0 : 0;      // Punkte erst, wenn der Fernseher den Tipp zeigt
   return <div className="ph" style={{ ['--me' as any]: accent(me.avatar) }}>
-    <header className="p-top"><Avatar a={me.avatar} size={42} /><div><b>{me.name}</b>{team && <small style={{ color: TEAM_COLORS[team.color] }}>{team.name}</small>}</div><span className="sp" />{inRound && r.stage !== 'intro' && r.stage !== 'reveal' && !r.buzzer?.active ? <Clock round={r} serverNow={serverNow} /> : view.me?.score != null && view.room.phase !== 'lobby' && <b className="p-score">{view.me.score.toLocaleString('de-DE')}</b>}<button type="button" className="p-ic" aria-label="Menü" onClick={() => setMenu(!menu)}><Icon n={menu ? 'x' : 'more'} /></button></header>
+    <header className="p-top"><Avatar a={me.avatar} size={42} /><div><b>{me.name}</b>{team && <small style={{ color: TEAM_COLORS[team.color] }}>{team.name}</small>}</div><span className="sp" />{inRound && r.stage !== 'intro' && r.stage !== 'reveal' && !r.buzzer?.active ? <Clock round={r} serverNow={serverNow} /> : view.me?.score != null && view.room.phase !== 'lobby' && <b className="p-score">{(view.me.score - late).toLocaleString('de-DE')}</b>}<button type="button" className="p-ic" aria-label="Menü" onClick={() => setMenu(!menu)}><Icon n={menu ? 'x' : 'more'} /></button></header>
     {conn !== 'online' && <p className="p-conn" role="status">Verbindung wird wiederhergestellt …</p>}
     <main className="p-main">{menu ? <Menu view={view} rec={view.me?.recovery ?? st.recovery} /> : view.room.showPaused ? <Wait t="Pause" s="Gleich geht es weiter." icon="pause" /> : <Body view={view} act={act} serverNow={serverNow} sync={sync} code={code} st={st} />}</main></div>;
 }

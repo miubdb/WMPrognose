@@ -25,3 +25,4 @@
 .ph .h-quick button{min-width:0;min-height:54px;border:0;border-radius:10px;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px;font-size:13px;font-weight:600;line-height:1.1}.h-quick .ico{font-size:23px;color:var(--gold)}.h-quick button:disabled{opacity:.35}.ph .h-quick .sure{background:var(--bad);color:var(--dark)}.h-quick .sure .ico{color:var(--dark)}
 
 .h-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.h-links>div{background:var(--s1);border-radius:12px;padding:10px 8px;display:grid;justify-items:center;gap:2px;border-bottom:4px solid var(--ok)}.h-links>.no{border-color:var(--bad)}.h-links small{color:var(--mut);font-size:14px}
+.h-rev .h-dup{color:var(--gold)!important}

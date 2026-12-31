@@ -28,7 +28,7 @@ const J = <T>(s: string) => JSON.parse(s) as T;
 
 export interface PackData { name: string; description: string; categoryIds: string[]; surprise: string; final: string; rules: FullRules; /** fester Showablauf (optional) */ show?: ShowStep[]; /** Spielgruppe, für die der Abend gedacht ist */ group?: string; /** Vorlage: taucht nur beim Erstellen auf, nicht beim Starten */ template?: boolean }
 export interface Play { group: string | null; name: string | null; at: number; who: string[]; practice?: boolean }
-type OptRule = 'format' | 'teams' | 'hostName' | 'geoOwnTime' | 'matchPoints' | 'matchBonus' | 'pixelPoints' | 'voteClear' | 'betsFixed';
+type OptRule = 'format' | 'teams' | 'hostName' | 'geoOwnTime' | 'matchPoints' | 'matchBonus' | 'pixelPoints' | 'voteClear' | 'betsFixed' | 'allIn' | 'finalCard' | 'hostPhoto';
 export type FullRules = Required<Omit<PackRules, OptRule>> & Pick<PackRules, OptRule>;
 export const DEFAULT_RULES: FullRules = { startCredit: 200, maxFootball: 2, maxPerMode: 2, rankVariant: 'task', showTitle: 'JANIQUIZITION', winnerTitle: 'JANIQUIZITION-Champion', tasksPerMode: 4, estimateBets: [], estimateBonus: 0, tagline: '', winnerLine: '', boardTitle: '', uniquePoints: 0, boardEveryRound: false };
 
@@ -44,7 +44,8 @@ export function normalizePack(raw: any): PackData {
     rules: { startCredit: n(r.rules?.startCredit, DEFAULT_RULES.startCredit, 0, 1000), maxFootball: n(r.rules?.maxFootball, DEFAULT_RULES.maxFootball, 0, 20), maxPerMode: n(r.rules?.maxPerMode, DEFAULT_RULES.maxPerMode, 1, 10), rankVariant: ['task', 'sequence', 'sort'].includes(r.rules?.rankVariant) ? r.rules.rankVariant : DEFAULT_RULES.rankVariant, showTitle: s(r.rules?.showTitle, 40) || DEFAULT_RULES.showTitle, winnerTitle: s(r.rules?.winnerTitle, 40) || DEFAULT_RULES.winnerTitle, tasksPerMode: n(r.rules?.tasksPerMode, DEFAULT_RULES.tasksPerMode, 3, 12), ...(['wall', 'random'].includes(r.rules?.format) ? { format: r.rules.format } : {}), ...(n(r.rules?.teams, 0, 0, 4) > 1 ? { teams: n(r.rules.teams, 0, 0, 4) } : {}), ...(s(r.rules?.hostName, 40) ? { hostName: s(r.rules.hostName, 40) } : {}),
       estimateBets: Array.isArray(r.rules?.estimateBets) ? [...new Set<number>(r.rules.estimateBets.map((x: unknown) => Math.trunc(Number(x))).filter((x: number) => Number.isFinite(x) && x >= 0 && x <= 1000))].sort((a: number, b: number) => a - b).slice(0, 5) : [],
       estimateBonus: n(r.rules?.estimateBonus, 0, 0, 500), tagline: s(r.rules?.tagline, 80), winnerLine: s(r.rules?.winnerLine, 80), boardTitle: s(r.rules?.boardTitle, 30), uniquePoints: n(r.rules?.uniquePoints, 0, 0, 1000), boardEveryRound: r.rules?.boardEveryRound === true,
-      ...(r.rules?.geoOwnTime === true ? { geoOwnTime: true } : {}), ...(r.rules?.voteClear === true ? { voteClear: true } : {}), ...(r.rules?.betsFixed === true ? { betsFixed: true } : {}),
+      ...(r.rules?.geoOwnTime === true ? { geoOwnTime: true } : {}), ...(r.rules?.voteClear === true ? { voteClear: true } : {}), ...(r.rules?.betsFixed === true ? { betsFixed: true } : {}), ...(r.rules?.allIn === true ? { allIn: true } : {}), ...(r.rules?.finalCard === true ? { finalCard: true } : {}),
+      ...(typeof r.rules?.hostPhoto === 'string' && r.rules.hostPhoto.length <= 60_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(r.rules.hostPhoto) ? { hostPhoto: r.rules.hostPhoto } : {}),
       ...(n(r.rules?.matchPoints, 0, 0, 1000) ? { matchPoints: n(r.rules.matchPoints, 0, 0, 1000) } : {}), ...(pts(r.rules?.matchBonus, 3) ? { matchBonus: r.rules.matchBonus } : {}), ...(pts(r.rules?.pixelPoints, 5) ? { pixelPoints: r.rules.pixelPoints } : {}) },
   };
 }

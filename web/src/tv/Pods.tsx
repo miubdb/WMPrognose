@@ -21,7 +21,7 @@ function Score({ value, delta, size, run }: { value: number; delta: number; size
   return <One className="sc show" size={size}>{v.toLocaleString('de-DE')}</One>;
 }
 
-export interface PodOpts { marks?: Record<string, Mark>; mood?: Record<string, Mood>; on?: string[]; dim?: boolean; out?: string[]; delta?: Record<string, number>; practice?: boolean; lives?: Record<string, number>; maxLives?: number; ticks?: boolean; noScore?: boolean; bubbles?: boolean; appear?: number }
+export interface PodOpts { marks?: Record<string, Mark>; mood?: Record<string, Mood>; on?: string[]; dim?: boolean; out?: string[]; delta?: Record<string, number>; practice?: boolean; lives?: Record<string, number>; maxLives?: number; ticks?: boolean; noScore?: boolean; bubbles?: boolean; appear?: number; /** Auflösung läuft noch: Ergebnis dieser Spieler zurückhalten */ wait?: string[] }
 export function Pods({ view, o = {}, share = 0.27, late }: { view: View; o?: PodOpts; share?: number; /** Punkte erst nach so vielen Sekunden zeigen (Auflösung läuft noch) */ late?: number }) {
   const { W, H } = useCanvas(), ps = view.players, n = Math.max(1, ps.length);
   const width = Math.min(380, (W - 112 - (n - 1) * 20) / n), h = Math.max(210, Math.min(420, H * share)), stack = width < 285 || ps.some(p => p.name.length + (p.score === null || p.score === undefined || o.noScore ? 0 : p.score.toLocaleString('de-DE').length) > 15);
@@ -29,17 +29,17 @@ export function Pods({ view, o = {}, share = 0.27, late }: { view: View; o?: Pod
   const teams = view.room.teams, [done, setDone] = useState(!late);
   useLayoutEffect(() => { setDone(!late); if (!late) return; const t = setTimeout(() => setDone(true), late * 1000); return () => clearTimeout(t); }, [late]);
   const pod = (p: PlayerPublic) => {
-    const m = o.marks?.[p.id], on = o.on?.includes(p.id), dl = o.delta?.[p.id] ?? 0, team = teams?.find(t => t.id === p.teamId);
+    const held = !!o.wait?.includes(p.id), shown = done && !held, m = held ? undefined : o.marks?.[p.id], on = o.on?.includes(p.id), dl = o.delta?.[p.id] ?? 0, team = teams?.find(t => t.id === p.teamId);
     return (
-      <div key={p.id} data-pid={p.id} className={`pod ${on ? 'on' : ''} ${o.dim && !on ? 'dim' : ''} ${o.out?.includes(p.id) ? 'out' : ''} ${p.connected ? '' : 'off'} ${m && o.bubbles && done ? 't' + m.tone : ''}`} style={{ width, height: h + (o.bubbles ? 92 : 0), ['--c' as any]: accent(p.avatar), animationDelay: o.appear ? `${ps.indexOf(p) * o.appear}s` : undefined }}>
+      <div key={p.id} data-pid={p.id} className={`pod ${on ? 'on' : ''} ${o.dim && !on ? 'dim' : ''} ${o.out?.includes(p.id) ? 'out' : ''} ${p.connected ? '' : 'off'} ${m && o.bubbles && shown ? 't' + m.tone : ''}`} style={{ width, height: h + (o.bubbles ? 92 : 0), ['--c' as any]: accent(p.avatar), animationDelay: o.appear ? `${ps.indexOf(p) * o.appear}s` : undefined }}>
         {o.bubbles && <div className="bub">{m && <div className={`mk ${m.tone}`}><Fit base={big ? 38 : 32} max={1} min={0.4}><b>{m.text}</b>{m.sub && m.text.length <= 24 && <small>{m.sub}</small>}</Fit></div>}</div>}
-        <div className="fig" style={{ bottom: deskH - 6, width: av, height: av, marginLeft: -av / 2 }}><Avatar a={p.avatar} bust size="100%" mood={(done ? o.mood?.[p.id] : undefined) ?? (on ? 'wach' : 'ruhig')} /></div>
-        {dl !== 0 && <div className={`delta show ${dl < 0 ? 'neg' : ''} ${o.practice ? 'probe' : ''}`} style={{ bottom: deskH + 8, fontSize: big ? 58 : 42 }}>{dl > 0 ? '+' : '−'}{Math.abs(dl)}</div>}
+        <div className="fig" style={{ bottom: deskH - 6, width: av, height: av, marginLeft: -av / 2 }}><Avatar a={p.avatar} bust size="100%" mood={(shown ? o.mood?.[p.id] : undefined) ?? (on ? 'wach' : 'ruhig')} /></div>
+        {dl !== 0 && !held && <div className={`delta show ${dl < 0 ? 'neg' : ''} ${o.practice ? 'probe' : ''}`} style={{ bottom: deskH + 8, fontSize: big ? 58 : 42 }}>{dl > 0 ? '+' : '−'}{Math.abs(dl)}</div>}
         {o.lives && <div className="lives" style={{ bottom: deskH + 12 }}>{Array.from({ length: o.maxLives ?? 2 }, (_, i) => <i key={i} className={i < (o.lives![p.id] ?? 0) ? '' : 'x'} />)}</div>}
         <div className={`desk ${stack ? 'stack' : ''}`} style={{ height: deskH }}>
           {team && <i className="tm" style={{ background: TEAM_COLORS[team.color] }} />}
           <One className="nm show" size={stack ? 42 : 48}>{p.name}</One>
-          {!o.noScore && p.score !== null && p.score !== undefined && <Score value={p.score} delta={o.practice ? 0 : dl} size={stack ? 48 : 60} run={done} />}
+          {!o.noScore && p.score !== null && p.score !== undefined && <Score value={p.score} delta={o.practice ? 0 : dl} size={stack ? 48 : 60} run={shown} />}
           {o.ticks && p.answered && <span className="ck"><Icon n="check" /></span>}
         </div>
       </div>);

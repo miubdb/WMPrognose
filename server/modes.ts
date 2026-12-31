@@ -3,7 +3,7 @@ import type { Stage, TaskDef, GeoTask, RankTask, EstimateTask, GlitchTask, CodeT
 import { randomInt } from 'node:crypto';
 import type { PlayerRec, Room, RoundState } from './model';
 import {
-  scoreGeo, scoreRank, scoreRankExact, rankVariantOf, rankSortSeconds, rankPairDetail, scoreEstimate, scoreGlitch, scoreCode, codeMatches, groupUnique, scoreUnique, rankPairs,
+  scoreGeo, scoreRank, scoreRankExact, rankVariantOf, rankSortSeconds, rankPairDetail, scoreClosest, scoreEstimate, scoreGlitch, scoreCode, codeMatches, groupUnique, scoreUnique, rankPairs,
   scoreMatch, speedBonus, placeBonus, clueSecs, validMatching, MATCH_PAIRS, MATCH_PAIR_POINTS, LINK_POINTS, linkMatch,
 } from '../shared/scoring';
 import { normText } from '../shared/util';
@@ -47,6 +47,12 @@ export interface ModeImpl {
   complete?(c: Ctx): boolean;
   /** true = Auflösung noch nicht erlaubt (z. B. unklare Antworten warten auf die Host-Prüfung) */
   blockReveal?(c: Ctx): boolean;
+  /** true = der Showmaster bestätigt immer selbst, es wird nie automatisch aufgelöst */
+  confirm?: boolean;
+  /** Auflösung in Schritten: so viel ist sofort zu sehen; every = weitere Schritte von selbst alle … ms, sonst auf Knopfdruck */
+  steps?(c: Ctx, reveal: any): { n: number; of: number; every?: number };
+  /** Zahlen für die Spielerklärung */
+  facts?(c: Ctx): Record<string, any>;
 }
 
 const err = (e: string): SubmitResult => ({ ok: false, err: e });
@@ -77,6 +83,7 @@ const geo: ModeImpl = {
   },
   answered: (c, pid) => !!c.round.pm[pid],
   complete: c => c.round.stage === 'open' && c.players.length > 0 && c.players.every(p => !!c.round.pm[p.id]),
+  steps: (_, rev) => ({ n: 0, of: rev.guesses.length, every: 2000 }),       // weitester Tipp zuerst, bester zuletzt
   score(c) {
     const t = c.task as GeoTask;
     const res = scoreGeo(c.round.pm, t.answer, t.points, c.players.length, t.map);
@@ -228,7 +235,8 @@ export const maxBetOf = (balance: number) => Math.max(0, Math.floor(balance / 2)
 const betsOf = (c: Ctx) => (c.rules?.estimateBets?.length ? c.rules.estimateBets : (c.task as EstimateTask).bets);
 const bonusOf = (c: Ctx) => Math.max(0, c.rules?.estimateBonus ?? 0);
 const estimate: ModeImpl = {
-  maxPoints: (t, r) => (t as EstimateTask).points + Math.max(...(r?.estimateBets?.length ? r.estimateBets : (t as EstimateTask).bets)),
+  facts: c => ({ allIn: !!c.rules?.allIn, points: (c.task as EstimateTask).points }),
+  maxPoints: (t, r) => (t as EstimateTask).points + (r?.allIn ? 0 : 1) * Math.max(...(r?.estimateBets?.length ? r.estimateBets : (t as EstimateTask).bets)),
   begin(c) { c.setStage('open', (c.task as EstimateTask).seconds); },
   advance(c) {
     const t = c.task as EstimateTask;
@@ -250,7 +258,8 @@ const estimate: ModeImpl = {
       const target = String(payload?.target ?? '');
       if (!Number.isInteger(amount) || amount < 0) return err('invalid_bet');
       if (amount > 0) {
-        if (c.rules?.betsFixed ? !betsOf(c).includes(amount) : amount > maxBetOf(balanceOf(c, pid))) return err(c.rules?.betsFixed ? 'invalid_bet' : 'not_enough_points');   // sonst höchstens 50 % des aktuellen Punktestands (abgerundet)
+        if (c.rules?.allIn) { if (amount > Math.max(0, balanceOf(c, pid))) return err('not_enough_points'); }
+        else if (c.rules?.betsFixed ? !betsOf(c).includes(amount) : amount > maxBetOf(balanceOf(c, pid))) return err(c.rules?.betsFixed ? 'invalid_bet' : 'not_enough_points');   // sonst höchstens 50 % des aktuellen Punktestands (abgerundet)
         if (c.round.pm[target]?.guess === undefined) return err('invalid_target');
       }
       const val = { amount, target: amount > 0 ? target : null };
@@ -271,24 +280,25 @@ const estimate: ModeImpl = {
     const t = c.task as EstimateTask;
     const guesses: Record<string, number> = {};
     for (const [pid, pm] of Object.entries<any>(c.round.pm)) if (pm.guess !== undefined && c.players.some(p => p.id === pid)) guesses[pid] = pm.guess;
-    const res = scoreEstimate(guesses, t.answer, t.points, c.players.length);
+    const allIn = !!c.rules?.allIn, res = allIn ? scoreClosest(guesses, t.answer, t.points) : scoreEstimate(guesses, t.answer, t.points, c.players.length);
     const winners = Object.entries(res).filter(([, r]) => r.best).map(([pid]) => pid);
-    const bonus = bonusOf(c);
+    const bonus = allIn ? 0 : bonusOf(c);
     const entries: Draft[] = Object.entries(res).map(([pid, r]) => ({ pid, delta: r.points + (r.best ? bonus : 0), label: `Schätzung Platz ${r.place}${r.best && bonus ? ` · Bonus +${bonus}` : ''}` }));
     const bets: any[] = [];
     for (const p of c.players) {
-      const b = c.round.pm[p.id]?.bet;
+      let b = c.round.pm[p.id]?.bet;
+      if (b && allIn) b = { ...b, amount: Math.min(b.amount, Math.max(0, balanceOf(c, p.id))) };           // Guthaben = Stand vor dieser Wertung: nie unter null durch eine Wette
       if (!b || b.amount <= 0) continue;
       const have = balanceOf(c, p.id) + (res[p.id]?.points ?? 0) + (res[p.id]?.best ? bonus : 0);
       const won = winners.includes(b.target);
-      const delta = won ? b.amount : c.rules?.betsFixed ? -b.amount : -Math.min(b.amount, Math.max(0, have));
+      const delta = won ? b.amount : allIn || c.rules?.betsFixed ? -b.amount : -Math.min(b.amount, Math.max(0, have));
       entries.push({ pid: p.id, delta, label: `${won ? 'Einsatz gewonnen' : 'Einsatz verloren'} (${b.amount} auf ${nm(c, b.target)})` });
       bets.push({ pid: p.id, target: b.target, amount: b.amount, won, delta });
     }
     return {
       entries,
       reveal: {
-        answer: t.answer, unit: t.unit, explain: t.explain, winners,
+        answer: t.answer, unit: t.unit, explain: t.explain, winners, ...(allIn ? { allIn: true } : {}),
         guesses: Object.entries(res).map(([pid, r]) => ({ pid, value: guesses[pid], place: r.place, points: r.points, bonus: r.best ? bonus : 0, best: r.best }))
           .sort((a, b) => a.place - b.place),
         bets,
@@ -306,7 +316,7 @@ const estimate: ModeImpl = {
   view(c, a) {
     const t = c.task as EstimateTask;
     const st = c.round.stage;
-    const base: any = { prompt: t.prompt, unit: t.unit, bets: betsOf(c), bonus: bonusOf(c) };
+    const base: any = { prompt: t.prompt, unit: t.unit, bets: betsOf(c), bonus: bonusOf(c), ...(c.rules?.allIn ? { allIn: true, points: t.points } : {}) };
     // Wie viele haben schon geschätzt / gewettet (ohne Inhalte)
     base.guessedCount = c.players.filter(p => c.round.pm[p.id]?.guess !== undefined).length;
     base.betCount = c.players.filter(p => !!c.round.pm[p.id]?.bet).length;
@@ -321,7 +331,7 @@ const estimate: ModeImpl = {
     if (a.role === 'player' && a.pid) {
       base.mine = c.round.pm[a.pid] ?? {};
       base.balance = balanceOf(c, a.pid);
-      base.allowance = base.balance; base.maxBet = c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance); if (c.rules?.betsFixed) base.steps = betsOf(c);
+      base.allowance = base.balance; base.maxBet = c.rules?.allIn ? Math.max(0, base.balance) : c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance); if (c.rules?.betsFixed && !c.rules.allIn) base.steps = betsOf(c);
     }
     if (a.role === 'host') base.solution = `${t.answer} ${t.unit}`;
     return base;
@@ -454,6 +464,7 @@ function uniqueGroups(c: Ctx) {
 const uniquePts = (c: Ctx) => (c.rules?.uniquePoints ? c.rules.uniquePoints : (c.task as UniqueTask).pointsUnique);
 const unique: ModeImpl = {
   maxPoints: t => (t as UniqueTask).pointsUnique,
+  confirm: true,
   begin(c) { c.round.m = { overrides: {} }; c.setStage('open', (c.task as UniqueTask).seconds); },
   advance(c) {
     if (c.round.stage === 'open') c.setStage('review', null);
@@ -486,7 +497,7 @@ const unique: ModeImpl = {
     const t = c.task as UniqueTask;
     const st = c.round.stage;
     const base: any = { prompt: t.prompt, placeholder: t.placeholder, pointsUnique: uniquePts(c), pointsShared: 0 };
-    if (st === 'review' || st === 'locked' || st === 'reveal') base.groups = uniqueGroups(c);
+    if (st === 'reveal' || a.role === 'host' && st !== 'open') base.groups = uniqueGroups(c);
     if (a.role === 'player' && a.pid) base.mine = c.round.pm[a.pid] ?? null;
     if (a.role === 'host') {
       base.validNames = t.valid.map(v => v.name);
@@ -580,6 +591,7 @@ function linkGroups(c: Ctx) {
 }
 const link: ModeImpl = {
   maxPoints: () => LINK_POINTS[0],
+  steps: c => ({ n: Math.min(4, (c.round.m?.level ?? 3) + 1), of: 4 }),
   begin(c) { c.round.m = { level: 0, overrides: {} }; c.setStage('open', clueSecs(c.task as LinkTask)); },
   advance(c) {
     const t = c.task as LinkTask;
@@ -635,6 +647,8 @@ const link: ModeImpl = {
 export const HOST_CANDIDATE = 'host:candidate';
 /** Showmaster als Antwort: je Frage eingetragen oder für den ganzen Abend. */
 const candOf = (c: Ctx): string | undefined => (c.task as VoteTask).candidate || c.rules?.hostName || undefined;
+/** Adresse seines Bildes (das Bild selbst liegt nur im Spieleabend auf dem Laptop). */
+const candPhoto = (c: Ctx): string | undefined => (c.rules?.hostPhoto ? `/api/photo/${c.room.code}/host?v=${c.rules.hostPhoto.length}` : undefined);
 const validTarget = (c: Ctx, tg: string) => c.players.some(x => x.id === tg) || (tg === HOST_CANDIDATE && !!candOf(c));
 const voteVotes = (c: Ctx) => {
   const counts: Record<string, string[]> = {};
@@ -642,6 +656,7 @@ const voteVotes = (c: Ctx) => {
   return counts;
 };
 const vote: ModeImpl = {
+  facts: c => ({ points: (c.task as VoteTask).points, host: candOf(c) ?? null, clear: !!c.rules?.voteClear }),
   maxPoints: t => (t as VoteTask).points,
   begin(c) { c.setStage('open', (c.task as VoteTask).seconds); },
   advance(c) { c.setStage('locked', null); },
@@ -666,13 +681,13 @@ const vote: ModeImpl = {
     const cn = candOf(c), cand = cn ? [{ pid: HOST_CANDIDATE, name: cn, host: true }] : [];
     return {
       entries: rows.filter(r => r.target).map(r => ({ pid: r.pid, delta: r.points, label: r.correct ? `Konsens: ${r.target === HOST_CANDIDATE ? cn : nm(c, r.target!)}` : 'kein Konsens' })),
-      reveal: { prompt: t.prompt, explain: t.explain, points: t.points, winners, max, noConsensus: winners.length === 0, ...(tie ? { tie } : {}), candidate: cn ?? null,
+      reveal: { prompt: t.prompt, explain: t.explain, points: t.points, winners, max, noConsensus: winners.length === 0, ...(tie ? { tie } : {}), candidate: cn ?? null, photo: candPhoto(c) ?? null,
         counts: [...c.players.map(p => ({ pid: p.id, votes: (counts[p.id] ?? []).length, voters: counts[p.id] ?? [] })), ...cand.map(x => ({ pid: x.pid, name: x.name, host: true, votes: (counts[x.pid] ?? []).length, voters: counts[x.pid] ?? [] }))].sort((a, b) => b.votes - a.votes), rows },
     };
   },
   view(c, a) {
     const t = c.task as VoteTask;
-    const base: any = { prompt: t.prompt, points: t.points, answeredCount: c.players.filter(p => !!c.round.pm[p.id]?.target).length, playerCount: c.players.length, candidate: candOf(c) ? { id: HOST_CANDIDATE, name: candOf(c) } : null };
+    const base: any = { prompt: t.prompt, points: t.points, answeredCount: c.players.filter(p => !!c.round.pm[p.id]?.target).length, playerCount: c.players.length, candidate: candOf(c) ? { id: HOST_CANDIDATE, name: candOf(c), photo: candPhoto(c) ?? null } : null };
     if (a.role === 'player' && a.pid) base.mine = c.round.pm[a.pid]?.target ?? null;
     return base;
   },

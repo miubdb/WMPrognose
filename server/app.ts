@@ -288,7 +288,7 @@ export class App {
       res.writeHead(200, { 'content-type': m.mime, 'cache-control': 'private, max-age=60', 'content-length': m.data.length }); res.end(m.data); return;
     }
     if (parts[1] === 'photo' && parts.length === 4 && req.method === 'GET') {        // eigenes Bild eines Mitspielers
-      const p = this.rooms.get(String(parts[2]).toUpperCase())?.players.find(x => x.id === parts[3]); const m = /^data:([a-z/]+);base64,(.+)$/.exec(p?.photo ?? '');
+      const room = this.rooms.get(String(parts[2]).toUpperCase()), src = room && parts[3] === 'host' ? this.engine.bk(room).rules?.hostPhoto : room?.players.find(x => x.id === parts[3])?.photo; const m = /^data:([a-z/]+);base64,(.+)$/.exec(src ?? '');
       if (!m) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'content-type': m[1], 'cache-control': 'private, max-age=86400' }); res.end(Buffer.from(m[2], 'base64')); return;
     }

@@ -37,6 +37,7 @@ const answerText = (v: unknown, max = 80) => String(v ?? '').trim().replace(/\s+
 // =====================================================================
 const pixel: ModeImpl = {
   maxPoints: (_, r) => pixelPts(r)[0],
+  steps: c => ({ n: Math.min(5, (c.round.m?.level ?? 4) + 1), of: 5 }),
   begin(c) { c.round.m = { ...(c.round.m ?? {}), level: 0 }; c.setStage('open', (c.task as PixelTask).levelSeconds); },
   advance(c) {
     const t = c.task as PixelTask; const lvl = c.round.m.level as number;

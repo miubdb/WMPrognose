@@ -9,7 +9,7 @@ import { Brand } from '../ui/Brand';
 import { Icon } from '../ui/Icon';
 import { QR, remaining, useBaseUrl, useCountUp, useTick } from '../ui/widgets';
 import { Canvas, CanvasBox, Fit, useCanvas, useTvPrefs } from './Canvas';
-import { marksOf } from './marks';
+import { marksOf, notYet } from './marks';
 import { gameName, META, Motif, nameOf, rulesOf } from './meta';
 import { Bolt, One, Pods, TEAM_COLORS, type PodOpts } from './Pods';
 import { goFull, TvSetup } from './Setup';
@@ -42,7 +42,7 @@ export function Tv({ code }: { code: string }) {
 export function TvSetupPage() { const [prefs, setPrefs] = useTvPrefs(); return <TvSetup prefs={prefs} onPrefs={setPrefs} onClose={() => { if (history.length > 1) history.back(); else location.href = '/admin'; }} />; }
 
 function useSounds(view: View | null, enabled: boolean) {
-  const prev = useRef<{ phase?: string; stage?: string; rid?: string; step?: number; buzz?: string | null; tried?: number; res?: boolean }>({});
+  const prev = useRef<{ phase?: string; stage?: string; rid?: string; step?: number; more?: number; buzz?: string | null; tried?: number; res?: boolean }>({});
   useEffect(() => {
     if (!view || !enabled) return;
     const p = prev.current, ph = view.room.phase, r = view.round, st = r?.stage, rid = r?.rid, buzz = r?.buzzer?.active ?? null, tried = r?.buzzer?.tried.length ?? 0, res = !!r?.data?.res;
@@ -52,11 +52,12 @@ function useSounds(view: View | null, enabled: boolean) {
       if (buzz && buzz !== p.buzz) play('lock');
       if (tried > (p.tried ?? 0)) play('wrong');
       if ((r?.mode === 'hilo' || r?.mode === 'lineup') && res && !p.res) play(r.data.res.ok === false ? 'wrong' : 'correct');
-      if (st && st !== p.stage) { if ((st === 'open' || st === 'bet') && r?.mode !== 'hilo' && r?.mode !== 'lineup') play('start'); if (st === 'locked' || st === 'review') play('lock'); if (st === 'reveal') play(Object.values(r?.results ?? {}).some(x => x > 0) ? 'correct' : 'wrong'); }
+      if (st && st !== p.stage) { if ((st === 'open' || st === 'bet') && r?.mode !== 'hilo' && r?.mode !== 'lineup') play('start'); if (st === 'locked' || st === 'review') play('lock'); if (st === 'reveal') play(r?.show && notYet(r).length ? 'lock' : Object.values(r?.results ?? {}).some(x => x > 0) ? 'correct' : 'wrong'); }
     }
+    const more = r?.show?.n; if (rid === p.rid && st === 'reveal' && p.stage === 'reveal' && more !== undefined && p.more !== undefined && more > p.more) play(r!.mode === 'geo' && more >= r!.show!.of ? 'correct' : 'pick');
     if (ph === 'scoreboard' && p.phase !== 'scoreboard') play('points');
     if (ph === 'ceremony' && view.ceremony && p.step !== view.ceremony.step) play(view.ceremony.step >= view.ceremony.steps - 1 ? 'win' : 'points');
-    prev.current = { phase: ph, stage: st, rid, step: view.ceremony?.step, buzz, tried, res };
+    prev.current = { phase: ph, stage: st, rid, step: view.ceremony?.step, buzz, tried, res, more };
   }, [view, enabled]);
 }
 function Screen({ view, serverNow, code }: { view: View; serverNow: () => number; code: string }) {
@@ -106,7 +107,11 @@ function Reel({ round, onDone }: { round: RoundView; onDone: () => void }) {
 }
 function Explain({ round }: { round: RoundView }) {
   const fin = round.kind === 'final' && round.mode !== 'vote' && round.taskIndex === 0;
-  return <div className="st expl"><div className="ei"><Icon n={fin ? 'cup' : round.mode} size="100%" /></div><Fit base={48} max={1.25} className="left"><h1 className="show">{fin ? 'Das Finale' : gameName(round)}</h1><ul>{(fin ? [`${round.scoredCount} Aufgaben, und es geht um richtig viele Punkte.`, 'Der Punktestand bleibt bis zum Schluss geheim.', `Los geht es mit: ${gameName(round)}`] : rulesOf(round)).map(r => <li key={r}>{r}</li>)}</ul>{round.practice ? <span className="probe">Erst eine Proberunde ohne Punkte</span> : <p className="gold">Bis zu {round.points} Punkte{round.scoredCount > 1 && !fin ? ' pro Aufgabe' : ''}</p>}</Fit></div>;
+  return <div className="st expl"><div className="ei"><Icon n={fin ? 'cup' : round.mode} size="100%" /></div><Fit base={48} max={1.25} className="left"><h1 className="show">{fin ? 'Das Finale' : gameName(round)}</h1><ul>{(fin ? [`${round.scoredCount} Aufgaben, und es geht um richtig viele Punkte.`, 'Der Punktestand bleibt bis zum Schluss geheim.', `Los geht es mit: ${gameName(round)}`] : rulesOf(round)).map(r => <li key={r}>{r}</li>)}</ul>{round.practice ? <span className="probe">Erst eine Proberunde ohne Punkte</span> : !round.facts && <p className="gold">Bis zu {round.points} Punkte{round.scoredCount > 1 && !fin ? ' pro Aufgabe' : ''}</p>}</Fit></div>;
+}
+/** Vor dem Finale: eigener Bildschirm, bis der Showmaster weitergeht. */
+function FinalCard({ round }: { round: RoundView }) {
+  return <div className="st fincard"><Fit base={78} max={1.5}><h1 className="show huge">DAS FINALE</h1><i className="finline" /><h2 className="show gold">{gameName(round)}</h2></Fit></div>;
 }
 /** Ab der zweiten Frage keine Regeln mehr: nur kurz ansagen, was kommt. */
 function Announce({ round }: { round: RoundView }) {
@@ -130,11 +135,13 @@ function podOpts(view: View, round: RoundView): PodOpts {
     if (round.mode === 'hilo' && d.variant === 'compare' && d.res) for (const p of view.players) mood[p.id] = d.res.right.includes(p.id) ? 'jubel' : 'mist';
     if (round.mode === 'arena') { out = view.players.filter(p => d.alive && !d.alive.includes(p.id)).map(p => p.id); for (const i of out) mood[i] = 'mist'; }
   }
-  return { marks, mood, on, dim, out, delta: rev ? round.results : undefined, practice: round.practice, lives: !rev && byTurn(round) ? d.lives : undefined, maxLives: d.maxLives, ticks: !rev && !b?.on && ['open', 'bet'].includes(round.stage) && !byTurn(round) && !(round.mode === 'hilo' && round.stage === 'bet') && !(round.mode === 'arena' && round.stage === 'bet') && round.mode !== 'panic', bubbles: !!rev || !BIG.has(round.mode) || Object.keys(marks).length > 0 };
+  const wait = notYet(round); if (rev && round.show && round.mode === 'geo' && rev.guesses.length) { const cur = rev.guesses[wait.length]; if (cur) on.push(cur.pid); }
+  return { wait, marks, mood, on, dim, out, delta: rev ? round.results : undefined, practice: round.practice, lives: !rev && byTurn(round) ? d.lives : undefined, maxLives: d.maxLives, ticks: !rev && !b?.on && ['open', 'bet'].includes(round.stage) && !byTurn(round) && !(round.mode === 'hilo' && round.stage === 'bet') && !(round.mode === 'arena' && round.stage === 'bet') && round.mode !== 'panic', bubbles: !!rev || !BIG.has(round.mode) || Object.keys(marks).length > 0 };
 }
 export function RoundScreen({ view, round, serverNow, still }: { view: View; round: RoundView; serverNow: () => number; still?: boolean }) {
   const [reeled, setReeled] = useState(still || view.room.reduced ? round.tileId : ''), first = round.stage === 'intro' && !round.quick && round.taskIndex === 0 && round.kind !== 'final';
   useEffect(() => { if (round.stage !== 'intro') setReeled(round.tileId); }, [round.stage, round.tileId]);
+  if (round.card) return <><Motif /><FinalCard round={round} /><Pods view={view} share={0.36} o={{ noScore: true, mood: Object.fromEntries(view.players.map(p => [p.id, 'wach' as Mood])) }} /></>;
   if (round.rules) return <><Motif k={round.mode} /><Explain round={round} /><Pods view={view} share={0.24} /></>;
   if (round.stage === 'intro') return round.quick ? <><Motif k={round.mode} /><Announce round={round} /><Loading round={round} view={view} /><Pods view={view} share={0.24} /></> : first && reeled !== round.tileId && view.room.format !== 'wall' ? <><Motif /><Reel key={round.tileId} round={round} onDone={() => setReeled(round.tileId)} /><Pods view={view} o={{ mood: {} }} share={0.24} /></> : <><Motif k={round.mode} /><Explain round={round} /><Loading round={round} view={view} /><Pods view={view} share={0.24} /></>;
   const late = round.mode === 'bluff' && round.reveal && !still && !view.room.reduced ? bluffSecs(round.reveal) : undefined;

@@ -41,6 +41,8 @@ export interface RoundState {
   attempt: number;
   /** Regeln dieses Spiels waren schon zu sehen: nur kurze Ankündigung statt Regelkarte */
   quick?: boolean;
+  /** Finalbildschirm steht noch */
+  card?: boolean;
   /** Zeitpunkt, zu dem die Frage von selbst startet (null = der Showmaster startet) */
   goAt?: number | null;
   /** Der Showmaster hat gestartet, es fehlen aber noch Karten auf Handys: spätestens dann geht es los */

@@ -40,7 +40,7 @@ export const TEAM_NAMES = ['Team Gold', 'Team Blau', 'Team Grün', 'Team Pink'];
 const UNDO_LABEL: Record<string, string> = {
   'h.introDone': 'Eröffnung beendet', 'h.pick': 'Spielwahl', 'h.begin': 'Frage gestartet', 'h.lock': 'Antworten geschlossen', 'h.reveal': 'Auflösung', 'h.next': 'Nächste Frage', 'h.continue': 'Zwischenstand beendet',
   'h.adjust': 'Punkte geändert', 'h.mark': 'Bewertung geändert', 'h.judge': 'Antwort gewertet', 'h.buzz': 'Buzzer gesteuert', 'h.review': 'Antwort geprüft', 'h.skipTask': 'Frage übersprungen', 'h.skipTile': 'Runde übersprungen',
-  'h.restartTask': 'Frage neu gestartet', 'h.ceremonyNext': 'Siegerehrung weiter', 'h.backToWall': 'Zurück zur Spielwand', 'h.end': 'Show beendet', 'h.startShow': 'Show gestartet', 'h.scoreboard': 'Zwischenstand gezeigt', 'h.skipPractice': 'Proberunde übersprungen', 'h.turn': 'Zug geändert',
+  'h.restartTask': 'Frage neu gestartet', 'h.ceremonyNext': 'Siegerehrung weiter', 'h.backToWall': 'Zurück zur Spielwand', 'h.end': 'Show beendet', 'h.startShow': 'Show gestartet', 'h.scoreboard': 'Zwischenstand gezeigt', 'h.skipPractice': 'Proberunde übersprungen', 'h.turn': 'Zug geändert', 'h.more': 'Auflösung weiter',
 };
 const UNDO_MAX = 25;
 const SNAP_SKIP = new Set(['players', 'processed', 'processedOrder', 'log', 'seq', 'code', 'hostKeyHash', 'hostPin', 'hostPinHash', 'deskKeys', 'mix', 'sound', 'music', 'reduced', 'teams', 'auto', 'soundTest', 'nextPlayerNo', 'showPaused', 'frozen']);
@@ -273,9 +273,9 @@ export class Engine {
       case 'scoreboard': return { wait: 11, a: { k: 'h.continue' } };
       case 'ceremony': return room.ceremonyStep < done ? { wait: 7, a: { k: 'h.ceremonyNext' } } : null;
       case 'round': if (!r) return null;
-        if (r.stage === 'intro') return r.goAt || r.waitUntil ? null : { wait: r.quick ? 5 : 15, a: { k: 'h.begin' } };
+        if (r.stage === 'intro') return r.goAt || r.waitUntil || r.card ? null : { wait: r.quick ? 5 : 15, a: { k: 'h.begin' } };
         if (r.stage === 'locked') { const c = this.ctx(room, 0); return c && MODES[c.task.mode].blockReveal?.(c) ? null : { wait: 3, a: { k: 'h.reveal' } }; }
-        if (r.stage === 'reveal') return { wait: 14, a: { k: 'h.next' } };
+        if (r.stage === 'reveal') return { wait: 14 + (r.m?.show?.every ? 2 * r.m.show.of : 0), a: { k: 'h.next' } };
     }
     return null;
   }
@@ -329,8 +329,10 @@ export class Engine {
         if (!q.waitUntil && this.waiting(room, c).length) { q.waitUntil = now + MAP_WAIT; this.bump(room); return true; }
         this.beginTask(room, c, now); this.bump(room); return true;
       }
+      const sh = q.stage === 'reveal' ? q.m?.show : null;
+      if (sh?.next && now >= sh.next) { sh.n++; sh.next = sh.n < sh.of ? now + sh.every : null; this.bump(room); return true; }
       // Alle haben abgegeben oder die Zeit ist um: von selbst auflösen – außer der Showmaster muss noch etwas entscheiden
-      if ((q.stage === 'locked' || q.stage === 'review') && !q.hold && now - q.stageStartedAt >= AUTO_REVEAL && !MODES[c.task.mode].blockReveal?.(c)) {
+      if ((q.stage === 'locked' || q.stage === 'review') && !q.hold && !MODES[c.task.mode].confirm && now - q.stageStartedAt >= AUTO_REVEAL && !MODES[c.task.mode].blockReveal?.(c)) {
         this.remember(room, { k: 'h.reveal' }, now); const res = this.doReveal(room, c, now);
         if (res.ok) { this.autoSync(room, now); this.bump(room); return true; } this.undo.get(room)?.pop(); q.hold = true;
       }
@@ -463,7 +465,7 @@ export class Engine {
   private startRound(room: Room, t: TileDef, now: number) {
     room.phase = 'round'; room.rulesOpen = false; room.tileStartedAt = now;
     room.round = this.freshRound(t.id, Math.max(0, this.nextTask(room, t, 0)), now);
-    room.scoreboard = null;
+    room.scoreboard = null; if (t.kind === 'final' && this.bk(room).rules?.finalCard) room.round.card = true;
   }
   /** Nächste zu spielende Aufgabe ab Index i (−1 = Runde zu Ende); überspringt Proberunden, wenn der Abend ohne Proben läuft. */
   private nextTask(room: Room, t: TileDef, i: number): number { while (i < t.tasks.length && room.noPractice && t.tasks[i].practice) i++; return i < t.tasks.length ? i : -1; }
@@ -589,6 +591,7 @@ export class Engine {
       this.recompute(room);
     }
     if (c.task.image && c.task.mode !== 'link') r.result.reveal.solimg = mediaToken(room, r);
+    const st = MODES[c.task.mode].steps?.(c, r.result.reveal); if (st?.of) (r.m ??= {}).show = { ...st, next: st.every && st.n < st.of ? now + 1500 : null };
     c.setStage('reveal', null);
     if (!room.test) this.onPlayed?.(room, this.curTile(room)!, r.taskIndex, now);
     this.log(room, now, `Auflösung: ${this.curTile(room)!.title} · Aufgabe ${r.taskIndex + 1}`);
@@ -720,7 +723,8 @@ export class Engine {
         r.m = { ...(r.m ?? {}), assigned: pids }; return ok;
       }
       case 'h.begin': {
-        if (r.stage !== 'intro') return { ok: true, dup: true };
+        if (r.stage !== 'intro' || (a.card && !r.card)) return { ok: true, dup: true };
+        if (r.card) { delete r.card; return ok; }                        // Finalbildschirm → Spielerklärung; die Frage startet erst mit dem nächsten Druck
         if (!r.waitUntil && this.waiting(room, c).length) { r.waitUntil = now + MAP_WAIT; return ok; }        // Karten laden noch; ein zweiter Druck startet trotzdem
         this.beginTask(room, c, now); return ok;
       }
@@ -765,6 +769,11 @@ export class Engine {
         if (i < tile.tasks.length) this.followUp(room, i, now); else this.finishTile(room, now);
         return ok;
       }
+      case 'h.more': {                                                   // zeigt nur mehr, die Wertung steht schon fest
+        const sh = r.stage === 'reveal' ? r.m?.show : null; if (!sh) return bad('not_revealed');
+        if (sh.n >= sh.of || Number(a.n) !== sh.n && !a.all) return { ok: true, dup: true };
+        sh.n = a.all ? sh.of : sh.n + 1; sh.next = sh.every && sh.n < sh.of ? now + sh.every : null; return ok;
+      }
       case 'h.next': {
         if (r.stage !== 'reveal') return bad('not_revealed');
         const tile = this.curTile(room)!;
@@ -802,8 +811,9 @@ export class Engine {
         r.hold = true;                                   // hat der Showmaster geprüft, löst er auch selbst auf
         r.m.overrides ??= {};
         const dec = a.decision as any; const key = String(a.groupKey ?? '').slice(0, 120);
-        const okDec = dec === 'valid' || dec === 'invalid' || dec === 'auto' || (dec && typeof dec === 'object' && (typeof dec.mapTo === 'string' || typeof dec.sameAs === 'string'));
+        const okDec = dec === 'valid' || dec === 'invalid' || dec === 'auto' || (dec === 'split' && key.startsWith('a:')) || (dec && typeof dec === 'object' && (typeof dec.mapTo === 'string' || typeof dec.sameAs === 'string'));
         if (!key || !okDec) return bad('invalid');
+        if (dec === 'split') for (const [k, v] of Object.entries<any>(r.m.overrides)) if (v?.sameAs === key.slice(2)) delete r.m.overrides[k];       // wer ihr zugeordnet war, zählt wieder für sich
         if (dec === 'auto') delete r.m.overrides[key]; else r.m.overrides[key] = dec;     // „auto“ stellt die automatische Entscheidung wieder her
         return ok;
       }
@@ -975,13 +985,14 @@ export class Engine {
     // Fragetext/Daten erst nach dem Start der Aufgabe
     const data = r.stage === 'intro' ? { preview: true, ...(c.task.mode === 'geo' ? { map: c.task.map, wait: r.waitUntil ? this.waiting(room, c) : null } : {}) } : mode.view(c, aud);
     const reveal = r.stage === 'reveal' ? this.revealView(r.result?.reveal, aud) : null;
+    const facts = r.stage === 'intro' || room.rulesOpen ? mode.facts?.(c) : undefined, sh = r.stage === 'reveal' ? r.m?.show : null;
     const buzzer = buzzView(c, aud); let results: Record<string, number> | undefined;
     if (r.stage === 'reveal') {
       const key = this.scoreKey(room); results = Object.fromEntries(c.players.map(p => [p.id, 0]));
       for (const e of c.task.practice ? (r.result?.shown ?? []).map(x => ({ pid: x.pid, v: x.delta })) : room.scoreLog.filter(x => x.key === key).map(x => ({ pid: x.pid, v: x.applied }))) if (e.pid in results) results[e.pid] += e.v;
     }
     return {
-      rid: this.rid(r), ...(r.quick ? { quick: true } : {}), ...(r.goAt ? { goAt: r.goAt } : {}), ...(room.rulesOpen ? { rules: true } : {}), tileId: tile.id, title: tile.title, topic: tile.topic, icon: tile.icon, color: tile.color, mode: c.task.mode, kind: tile.kind,
+      rid: this.rid(r), ...(r.quick ? { quick: true } : {}), ...(r.goAt ? { goAt: r.goAt } : {}), ...(room.rulesOpen ? { rules: true } : {}), ...(r.card ? { card: true } : {}), ...(facts ? { facts } : {}), ...(sh ? { show: { n: sh.n, of: sh.of } } : {}), tileId: tile.id, title: tile.title, topic: tile.topic, icon: tile.icon, color: tile.color, mode: c.task.mode, kind: tile.kind,
       blurb: tile.blurb, taskIndex: r.taskIndex, taskCount: tile.tasks.length, practice: !!c.task.practice,
       scoredIndex: c.task.practice ? 0 : tile.tasks.slice(0, r.taskIndex + 1).filter(x => !x.practice).length, scoredCount: tile.tasks.filter(x => !x.practice).length, stage: r.stage,
       deadline: r.deadline, pausedLeft: r.pausedLeft, stageSeconds: r.stageSeconds,

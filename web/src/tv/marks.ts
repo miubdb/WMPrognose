@@ -8,6 +8,8 @@ const LET = (i: number) => String.fromCharCode(65 + i);
 /** Ergebnis je Spieler – ausschließlich für Spieler, die wirklich im Raum sind. */
 /** Sekunden bis zur richtigen Lösung und Tempo-Bonus (nur wenn alles stimmt). */
 const tempo = (r: any, full: boolean) => (full && r.ms ? `${(r.ms / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s${r.bonus ? `, +${r.bonus} Tempo` : ''}` : undefined);
+/** Karte wird gestaffelt aufgelöst (weitester Tipp zuerst): Wer ist noch nicht dran? Tipps kommen vom Server nach Entfernung sortiert, der beste zuerst. */
+export const notYet = (round: RoundView): string[] => (round.mode === 'geo' && round.reveal && round.show ? round.reveal.guesses.slice(0, Math.max(0, round.show.of - round.show.n)).map((g: any) => g.pid) : []);
 export function marksOf(view: View, round: RoundView): Record<string, Mark> {
   const out: Record<string, Mark> = {}, d = round.data ?? {}, rev = round.reveal, ids = new Set(view.players.map(p => p.id));
   const name = (id: string) => view.players.find(p => p.id === id)?.name ?? '';
@@ -25,7 +27,7 @@ export function marksOf(view: View, round: RoundView): Record<string, Mark> {
   switch (round.mode) {
     case 'geo': for (const g of rev.guesses) set(g.pid, `${fmt(g.km)} km`, 'm'); break;
     case 'rank': for (const r of rows) if (r.placed) set(r.pid, `${r.correct} von ${rev.scoring === 'exact' ? 5 : r.total}`, r.correct ? 'm' : 'w', tempo(r, rev.scoring === 'exact' && r.correct === 5)); break;
-    case 'estimate': for (const g of rev.guesses) set(g.pid, fmt(g.value, rev.unit), g.best ? 'r' : 'm'); for (const b of rev.bets) { const s = `${b.won ? '+' : '−'}${Math.abs(b.delta)} auf ${name(b.target)}`; if (out[b.pid]) out[b.pid].sub = s; else set(b.pid, s, b.won ? 'r' : 'w'); } break;
+    case 'estimate': for (const g of rev.guesses) set(g.pid, fmt(g.value, rev.unit), g.best ? 'r' : 'm'); if (rev.allIn) break; for (const b of rev.bets) { const s = `${b.won ? '+' : '−'}${Math.abs(b.delta)} auf ${name(b.target)}`; if (out[b.pid]) out[b.pid].sub = s; else set(b.pid, s, b.won ? 'r' : 'w'); } break;
     case 'glitch': for (const r of rows) if (r.tap) set(r.pid, r.hit ? 'Treffer' : r.points ? 'knapp' : 'daneben', r.hit ? 'r' : r.points ? 'm' : 'w'); break;
     case 'codebreak': for (const r of rows) if (r.solved) set(r.pid, 'geknackt', 'r'); break;
     case 'match': for (const r of rows) if (r.submitted) set(r.pid, `${r.correct} von 6`, r.correct === 6 ? 'r' : r.correct ? 'm' : 'w', tempo(r, r.correct === 6)); break;

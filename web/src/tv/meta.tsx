@@ -10,7 +10,7 @@ export const META: Record<string, GameMeta> = {
   glitch: { name: 'Glitch', tint: '#123f3b', rules: ['Merk dir das Bild ganz genau.', 'Dann verändert sich etwas.', 'Tippe am Handy auf die Stelle.'], tell: 'Merk dir das Bild auf dem Fernseher.' },
   estimate: { name: 'Setz auf mich', tint: '#4b2416', rules: ['Schätze geheim eine Zahl.', 'Danach siehst du alle Tipps.', 'Setz Punkte auf den, dem du vertraust.'], tell: 'Schätze eine Zahl. Danach setzt du auf den besten Tipp.' },
   link: { name: 'Die Verbindung', tint: '#2a1f5c', rules: ['Vier Hinweise führen zu einer Lösung.', 'Je früher du sie nennst, desto mehr Punkte.', 'Du hast nur einen Versuch.'], tell: 'Vier Hinweise, eine Lösung. Je früher, desto besser.' },
-  bluff: { name: 'Lügen haben kurze Beine', tint: '#4a1730', rules: ['Erfinde eine glaubwürdige falsche Antwort.', 'Dann such die echte unter allen heraus.', 'Punkte fürs Erkennen und fürs Reinlegen.'], tell: 'Erfinde eine Antwort, auf die die anderen hereinfallen.' },
+  bluff: { name: 'Lügen haben kurze Beine', tint: '#4a1730', rules: ['Erfinde eine falsche Antwort, die echt klingt.', 'Danach stehen alle Antworten da. Wähle die echte.', 'Falsch gewählt? Das kostet nichts.'], tell: 'Erfinde eine Antwort, auf die die anderen hereinfallen.' },
   corridor: { name: 'Schätzkorridor', tint: '#143a55', rules: ['Gib einen Bereich an, in dem die Lösung liegt.', 'Je enger, desto mehr Punkte.', 'Liegt sie daneben, gibt es nichts.'], tell: 'Gib einen Bereich an. Je enger, desto besser.' },
   twist: { name: 'Verdrehte Welt', tint: '#41205f', rules: ['Ein bekannter Titel steht auf dem Kopf.', 'Finde das Original.', 'Je schneller, desto mehr Punkte.'], tell: 'Finde das Original zum verdrehten Titel.' },
   pixel: { name: 'Pixelpanik', tint: '#1b3a2a', rules: ['Ein Bild wird Stufe für Stufe schärfer.', 'Erkenne, was es zeigt.', 'Je früher, desto mehr Punkte.'], tell: 'Erkenne das Bild auf dem Fernseher.' },
@@ -21,16 +21,22 @@ export const META: Record<string, GameMeta> = {
   panic: { name: 'Panik', tint: '#55161a', rules: ['Jeder kennt nur einen Teil der Hinweise.', 'Sprecht euch laut ab.', 'Einer von euch gibt den Code ein.'], tell: 'Sprecht euch ab und knackt gemeinsam den Code.' },
   impostor: { name: 'Hochstapler', tint: '#25304f', rules: ['Alle kennen ein geheimes Wort, nur einer nicht.', 'Jeder gibt einen Hinweis.', 'Enttarnt den Hochstapler!'], tell: 'Einer kennt das Wort nicht. Gib einen Hinweis.' },
   hilo: { name: 'Higher or Lower', tint: '#174040', rules: ['Ist das Nächste höher oder niedriger?', 'Alle tippen gleichzeitig.', '100 Punkte für jede richtige Karte.'], tell: 'Höher oder niedriger?' },
-  lineup: { name: 'Aus der Reihe', tint: '#1d3560', rules: ['Such dir reihum eine Karte aus.', 'Leg sie an die richtige Stelle.', 'Ein Fehler kostet ein Leben, die Punkte behältst du.'], tell: 'Such dir eine Karte aus und ordne sie ein.' },
+  lineup: { name: 'Aus der Reihe', tint: '#1d3560', rules: ['Such dir reihum eine Karte aus und ordne sie ein.', 'Richtig: Die Karte bleibt liegen.', 'Falsch: Ein Leben weg, die Karte geht zurück in die Auswahl.'], tell: 'Such dir eine Karte aus und ordne sie ein.' },
   vote: { name: 'Konsens', tint: '#4a2a52', rules: ['Wer von euch passt am besten?', 'Wählt geheim, auch euch selbst.', 'Punkte für alle, die mit der Mehrheit tippen.'], tell: 'Wähle geheim eine Person.' },
   codebreak: { name: 'Codebreak', tint: '#1f3550', rules: ['Knack das Rätsel.', 'Hinweise helfen, kosten aber Punkte.', 'Du hast drei Versuche.'], tell: 'Knack das Rätsel. Hinweise kosten Punkte.' },
 };
 const PLACE = ['Reihum legt jeder eine Karte an die richtige Stelle.', '100 Punkte, wenn sie passt.', 'Nach zwei Fehlern bist du raus.'];
-type R = Pick<RoundView, 'mode' | 'data' | 'buzzer'> & { title?: string };
+type R = Pick<RoundView, 'mode' | 'data' | 'buzzer' | 'facts'> & { title?: string };
 export const gameName = (r: R) => (r.mode === 'vote' && r.title && r.title !== 'Vorschau-Kategorie' ? r.title : r.mode === 'rank' && r.data?.variant === 'sequence' ? 'Blind Rank' : META[r.mode]?.name ?? r.mode);
 export const nameOf = (mode: string) => META[mode]?.name ?? mode;
 export function rulesOf(r: R): string[] {
-  const m = META[r.mode] ?? META.link;
+  const m = META[r.mode] ?? META.link, f = r.facts;
+  if (f) switch (r.mode) {
+    case 'bluff': return [m.rules[0], m.rules[1], `${f.points} Punkte für die echte Antwort. ${f.fool} Punkte für jeden, der auf deine Lüge hereinfällt.`, `Schreibst du gleich zu Beginn die echte Antwort, bekommst du die ${f.points} Punkte dafür, aber nur einmal.`, m.rules[2]];
+    case 'lineup': return [m.rules[0], `Richtig: Die Karte bleibt liegen, ${f.points} Punkte für dich.`, m.rules[2], `${f.lives === 2 ? 'Zwei' : f.lives} Leben verloren? Dann bist du raus. Deine Punkte behältst du.`, ...(f.bonus ? [`Bis zum Schluss dabei: ${f.bonus} Punkte extra.`] : [])];
+    case 'estimate': if (f.allIn) return ['Alle schätzen geheim. Danach sind alle Schätzungen zu sehen.', `Die beste Schätzung bringt ${f.points} Punkte.`, 'Wette, wer am nächsten liegt. Auch auf dich selbst.', 'Richtig gewettet: Dein Einsatz kommt als Gewinn dazu. Falsch: Er ist weg.', 'Du kannst höchstens so viel setzen, wie du Punkte hast.']; break;
+    case 'vote': return ['Wer kennt die Gruppe am besten? Stimmt geheim für eine Person.', `Wählbar sind alle${f.host ? `, auch du selbst und ${f.host}` : ', auch du selbst'}.`, ...(f.host ? [`${f.host} moderiert und stimmt nicht mit ab.`] : []), `${f.points} Punkte für alle, die die meistgewählte Person gewählt haben.`, ...(f.clear ? ['Gleichstand auf Platz eins? Dann gibt es keine Punkte.'] : [])];
+  }
   if (r.mode === 'hilo' && r.data?.variant === 'place') return PLACE;
   if (r.buzzer?.on) return [m.rules[0], 'Wer es weiß, buzzert und antwortet laut.', m.rules[r.mode === 'link' ? 1 : 2]];
   return m.rules;

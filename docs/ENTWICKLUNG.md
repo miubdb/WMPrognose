@@ -100,3 +100,11 @@ Das mitgelieferte Paket „Standardpaket – Spieleabend“ (`standard-2`) ist b
 - Regeln je Abend (`PackRules`): `geoOwnTime`, `matchPoints`/`matchBonus`, `pixelPoints`, `voteClear`, `betsFixed`. Ohne Eintrag gilt überall das bisherige Verhalten. Im Admin nicht einstellbar, sie bleiben beim Speichern aber erhalten.
 - `server/patch.ts`: einmalige, gesicherte Anpassung eines Abends aus `app/anpassung.json`. Die Datei liegt lokal in `release/privat/` (nicht im Repository) und kommt nur mit `--test` ins ZIP.
 - Der Moderator sieht bei Die Verbindung und Pixelpanik auch die weiteren gültigen Antworten.
+
+## Seit 1.0.0-rc2
+
+- Neue Regeln je Abend: `allIn` (freie Einsätze bis zum Punktestand, beste Schätzung zählt allein), `finalCard` (eigener Bildschirm vor dem Finale), `hostPhoto` (Bild des Showmasters als wählbare Person, nur in der lokalen Datenbank).
+- Auflösung in Schritten: `RoundView.show` = `{n, of}`, Aktion `h.more`. Die Punkte stehen vorher fest, die Schritte sind reine Anzeige. Karte läuft alle zwei Sekunden selbst weiter, Verbindung und Pixelpanik nur auf Klick.
+- `ModeImpl.confirm`: Der Modus (Einzigartig) löst nie automatisch auf. `h.review` kennt zusätzlich `split`.
+- Aus der Reihe: Falsche Karten gehen ohne Wert zurück in die Auswahl; Ende erst, wenn alle Karten liegen oder niemand mehr Leben hat.
+- `app/anpassung-2.json` läuft nach `app/anpassung.json`, beide je genau einmal. `update.mjs` legt vor jeder Änderung eine startbare Rückfallkopie (Programm und Daten) neben die Installation.

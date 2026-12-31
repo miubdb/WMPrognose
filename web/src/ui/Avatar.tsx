@@ -1,6 +1,7 @@
 // Spielfiguren: gleiche Merkmale wie bisher (gespeicherte Avatare bleiben gültig), neu gezeichnet und mit Stimmungen.
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { Avatar as AvatarT } from '../../../shared/types';
+import { Icon } from './Icon';
 
 export type Mood = 'ruhig' | 'wach' | 'jubel' | 'mist' | 'staun';
 export const SKINS = ['#ffdbb4', '#f6cfae', '#e7b083', '#c98a5b', '#9a6240', '#6f432b'];
@@ -85,6 +86,11 @@ function Shirt({ n, c }: { n: number; c: string }) {
 }
 
 /** rounded (Standard) = Kreis mit Akzentfarbe; bust = freigestellte Figur für Pulte und Bühne. */
+/** Bild des Showmasters als wählbare Person (sonst neutrales Symbol). */
+export function HostFace({ photo }: { photo?: string | null }) {
+  const [bad, setBad] = useState(false);
+  return photo && !bad ? <img className="hostface" src={photo} alt="" onError={() => setBad(true)} /> : <Icon n="users" size="60%" />;
+}
 export function Avatar({ a, size = 96, rounded = true, bust = false, mood = 'ruhig', className = '' }: { a: AvatarT; size?: number | string; rounded?: boolean; bust?: boolean; mood?: Mood; className?: string }) {
   const id = useId(), c = accent(a), skin = SKINS[a.skin] ?? SKINS[0], hair = HAIR_COLORS[a.hairColor] ?? HAIR_COLORS[0], hat = SHIRT_COLORS[a.shirtColor] ?? c;
   if (a.photo) return (

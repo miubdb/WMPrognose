@@ -5,7 +5,7 @@ import { MapPins, type Pt } from './MapPins';
 import { HEIGHTS, MAX_ZOOM, W, layoutLabels, prepareMap, type Prepared, type LabelItem } from './mapGeo';
 
 export interface LL { lat: number; lon: number }
-export interface MapPin { id: string; ll: LL; avatar?: AvatarT; label?: string; color?: string; delay?: number }
+export interface MapPin { id: string; ll: LL; avatar?: AvatarT; label?: string; color?: string; delay?: number; /** zählt schon für den Ausschnitt, ist aber noch nicht zu sehen */ hide?: boolean; best?: boolean }
 interface Props {
   kind: MapKind;
   /** pick: Antippen setzt den Pin, Pin lässt sich verschieben. show: nur Anzeige. */

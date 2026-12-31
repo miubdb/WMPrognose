@@ -1,13 +1,13 @@
 // Spielflächen: je Spiel eine eigene Bühne. Antworten, Treffer und Punkte stehen immer an den Pulten – hier steht nur, was das Spiel ausmacht.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PlayerPublic, RoundView, View } from '../../../shared/types';
-import { Avatar, accent } from '../ui/Avatar';
+import { Avatar, accent, HostFace } from '../ui/Avatar';
 import { Icon } from '../ui/Icon';
 import { MapView } from '../ui/MapView';
 import { SceneView } from '../ui/SceneView';
 import { useTick } from '../ui/widgets';
 import { Fit, useCanvas } from './Canvas';
-import { fmt, slotLabel } from './marks';
+import { fmt, notYet, slotLabel } from './marks';
 import { One } from './Pods';
 
 export interface SP { view: View; round: RoundView; serverNow: () => number; /** ohne Inszenierung: alles sofort zeigen */ still?: boolean }
@@ -44,10 +44,10 @@ function Worth(p: SP & { pts: number }) {
 const Two = ({ children, cols = '1fr minmax(300px, 24%)' }: { children: ReactNode; cols?: string }) => <div className="two" style={{ gridTemplateColumns: cols }}>{children}</div>;
 const Options = ({ opts, state }: { opts: string[]; state?: (i: number) => string }) => <div className={`opts n${opts.length}`}>{opts.map((o, i) => <div key={i} className={`opt2 ${state?.(i) ?? ''}`}><b className="show">{LET(i)}</b><Fit base={42} max={1} align="center"><span>{o}</span></Fit></div>)}</div>;
 
-function Geo({ view, round }: SP) {
+function Geo({ view, round, still }: SP) {
   const d = round.data, rev = round.reveal, { k, W } = useCanvas(), show = round.stage === 'locked' || !!rev;
-  const src: any[] = rev ? rev.guesses : d.pins ?? [];
-  const pins = src.filter(g => pl(view, g.pid)).map((g, i) => { const p = pl(view, g.pid)!; return { id: g.pid, ll: { lat: g.lat, lon: g.lon }, avatar: p.avatar, label: rev ? `${fmt(g.km)} km` : undefined, delay: rev ? 0.8 + (src.length - 1 - i) * 0.4 : i * 0.25, color: accent(p.avatar) }; });
+  const src: any[] = rev ? rev.guesses : d.pins ?? [], wait = new Set(still ? [] : notYet(round)), all = !!rev && !wait.size;
+  const pins = src.filter(g => pl(view, g.pid)).map((g, i) => { const p = pl(view, g.pid)!; return { id: g.pid, ll: { lat: g.lat, lon: g.lon }, avatar: p.avatar, label: rev ? `${fmt(g.km)} km` : undefined, delay: rev ? 0 : i * 0.25, hide: wait.has(g.pid), best: all && g.place === 1, color: accent(p.avatar) }; });
   return <Two cols={W > 1700 ? '27% 1fr' : '26% 1fr'}>{rev ? <Solve pre={d.prompt} sol={rev.answer.label ?? 'Hier war’s'} fact={rev.explain} /> : <Q t={d.prompt} />}
     <div className="mapbox"><MapView kind={d.map} mode="show" uiScale={1.7} renderScale={k} pins={show ? pins : []} answer={rev ? { lat: rev.answer.lat, lon: rev.answer.lon } : undefined} fit={show} className="fill" /></div></Two>;
 }
@@ -66,8 +66,18 @@ function Axis({ view, marks, answer, unit }: { view: View; marks: { pid: string;
   return <div className="axis2"><i className="al" /><div className="ans2" style={{ left: `${pos(answer)}%` }}><b className="show">{fmt(answer, unit)}</b></div>
     {rows.map((m, i) => { const p = pl(view, m.pid)!, l = pos(m.lo), r = pos(m.hi); return <div key={m.pid} className={`am ${m.best ? 'best' : ''}`} style={{ left: `${l}%`, width: `${r - l}%`, top: `calc(92px + (100% - 92px) * ${((i * 0.62) / n).toFixed(3)})`, ['--c' as any]: accent(p.avatar), animationDelay: `${0.2 + i * 0.2}s` }}>{m.hi !== m.lo ? <i /> : null}<span><Avatar a={p.avatar} size="100%" /></span></div>; })}</div>;
 }
+/** Schätzpunkte, Wette und Summe getrennt – damit jeder sieht, woher seine Punkte kommen. */
+function EstTable({ view, round }: { view: View; round: RoundView }) {
+  const rev = round.reveal, sg = (n: number) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0'), fs = view.players.length > 5 ? 38 : 50;
+  const rows = view.players.map(p => ({ p, g: rev.guesses.find((x: any) => x.pid === p.id), b: rev.bets.find((x: any) => x.pid === p.id), sum: round.results?.[p.id] ?? 0 }));
+  return <div className="two" style={{ gridTemplateColumns: '30% 1fr' }}><Fit base={40} max={1.2} className="solve"><small>{round.data.prompt}</small><h2 className="sol show">{fmt(rev.answer, rev.unit)} <small>{rev.unit}</small></h2></Fit>
+    <div className="est" style={{ fontSize: fs }}><div className="eh"><span /><span>Schätzpunkte</span><span>Wette</span><span>Gesamt</span></div>
+      {rows.map(({ p, g, b, sum }) => <div key={p.id} className={g?.best ? 'best' : ''} style={{ ['--c' as any]: accent(p.avatar) }}><span className="en"><i><Avatar a={p.avatar} size="100%" /></i><One className="show" size={fs}>{p.name}</One></span><b className="show">{sg(g?.points ?? 0)}</b>
+        <span className="ew"><b className={`show ${b ? (b.won ? 'pos' : 'neg') : 'none'}`}>{b ? sg(b.delta) : '–'}</b><small>{b ? `${b.won ? 'Wettgewinn' : 'Wettverlust'}, auf ${pl(view, b.target)?.name ?? ''}` : 'kein Einsatz'}</small></span><b className={`show ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}`}>{sg(sum)}</b></div>)}</div></div>;
+}
 function Estimate({ view, round }: SP) {
   const d = round.data, rev = round.reveal;
+  if (rev?.allIn) return <EstTable view={view} round={round} />;
   if (rev) return <div className="col"><div className="f5"><SolveWide pre={d.prompt} sol={<>{fmt(rev.answer, rev.unit)} <small>{rev.unit}</small></>} fact={rev.explain} /></div><div className="f4"><Axis view={view} answer={rev.answer} unit={rev.unit} marks={rev.guesses.map((g: any) => ({ pid: g.pid, lo: g.value, hi: g.value, best: g.best }))} /></div></div>;
   return <Q t={d.prompt}>{round.stage === 'open' ? <p className="mut">Antwort in {d.unit}</p> : <p className="gold">{round.stage === 'bet' ? 'Wem vertraust du? Setz deine Punkte am Handy.' : 'Die Einsätze stehen.'}</p>}</Q>;
 }
@@ -95,10 +105,12 @@ function Match({ view, round }: SP) {
   const d = round.data, rev = round.reveal, tok = d.media ?? rev?.media, cell = (t: string, img: string | null) => img ? <div className={`mi ${t ? '' : 'solo'}`}><img src={media(view, tok, img)} alt="" />{t && <Fit base={42} max={1}>{t}</Fit>}</div> : <Fit base={42} max={1}>{t}</Fit>;
   return <div className="col"><div className="f2"><Q t={d.prompt} small /></div><div className={`f8 mm ${rev ? 'rev' : ''}`}>{Array.from({ length: d.left?.length ?? rev.pairs.length }, (_, i) => <div key={i} className="mr" style={{ animationDelay: `${i * 0.2}s` }}><div>{rev ? cell(rev.pairs[i].left, rev.pairs[i].li ? 'L' + i : null) : cell(d.left[i], d.leftImg?.[i] ? 'L' + i : null)}</div><i /><div>{rev ? cell(rev.pairs[i].right, rev.pairs[i].ri ? 'R' + rev.order.indexOf(i) : null) : cell(d.right[i], d.rightImg?.[i] ? 'R' + i : null)}</div></div>)}</div></div>;
 }
+const Clues = ({ clues, n, now, pre }: { clues: string[]; n: number; now: number; pre: string }) => <Fit className="left" base={46} max={1.2}><p className="mut lp">{pre}</p><div className={`tclues ${now < 0 ? 'full' : ''}`}>{Array.from({ length: 4 }, (_, i) => i < n ? <div key={i + (i === now ? 'n' : '')} className={`tclue ${i === now ? 'now' : ''}`}><b className="show">{i + 1}</b><p>{clues[i]}</p></div> : <div key={i} className="tclue wait"><b /><i /></div>)}</div></Fit>;
 function Link(p: SP) {
-  const { round } = p, d = round.data, rev = round.reveal; if (rev) { const sol = <Solve pre="Gesucht war" sol={rev.answer} fact={rev.explain} />; return rev.media ? <Two cols="1fr 42%"><div className="pix"><img className="clear" src={media(p.view, rev.media, 'solution')} alt="" /></div>{sol}</Two> : sol; }
+  const { round } = p, d = round.data, rev = round.reveal; if (rev) { const sol = <Solve pre="Gesucht war" sol={rev.answer} fact={rev.explain} />, n = p.still ? 4 : round.show?.n ?? 4;
+    return <Two><Clues clues={rev.clues} n={n} now={n < 4 ? n - 1 : -1} pre={d.prompt} />{rev.media ? <div className="col"><div className="f6"><div className="pix"><img className="clear" src={media(p.view, rev.media, 'solution')} alt="" /></div></div><div className="f4">{sol}</div></div> : sol}</Two>; }
   const clues: string[] = d.clues ?? [];
-  return <Two><Fit className="left" base={46} max={1.2}><p className="mut lp">{d.prompt}</p><div className="tclues">{Array.from({ length: 4 }, (_, i) => i < clues.length ? <div key={i + (i === clues.length - 1 ? 'n' : '')} className={`tclue ${i === clues.length - 1 ? 'now' : ''}`}><b className="show">{i + 1}</b><p>{clues[i]}</p></div> : <div key={i} className="tclue wait"><b /><i /></div>)}</div></Fit><Worth {...p} pts={d.points[d.level]} /></Two>;
+  return <Two><Clues clues={clues} n={clues.length} now={clues.length - 1} pre={d.prompt} /><Worth {...p} pts={d.points[d.level]} /></Two>;
 }
 function Twist(p: SP) {
   const { round } = p, d = round.data, rev = round.reveal; useTick(500); if (rev) return <Solve pre={`Aus „${rev.twisted}“ wird`} sol={rev.answer} fact={rev.explain} />;
@@ -107,8 +119,8 @@ function Twist(p: SP) {
   return <Two><Fit base={56} max={1.5}><small className="mut">{d.prompt}</small><h2 className="flip show">{d.twisted}</h2></Fit><Worth {...p} round={live} pts={Math.round(round.points * (0.5 + 0.5 * q))} /></Two>;
 }
 function Pixel(p: SP) {
-  const { round, view } = p, d = round.data, rev = round.reveal, token = rev ? rev.media : d.media;
-  return <Two cols={rev ? '1fr 30%' : '1fr 22%'}><div className="pix"><img key={rev ? 'c' : d.level} className={rev ? 'clear' : ''} src={media(view, token, `l${rev ? 4 : d.level}`)} alt="" /></div>
+  const { round, view } = p, d = round.data, rev = round.reveal, token = rev ? rev.media : d.media, lv = rev ? (p.still ? 5 : round.show?.n ?? 5) - 1 : d.level;
+  return <Two cols={rev ? '1fr 30%' : '1fr 22%'}><div className="pix"><img key={lv} className={rev && lv === 4 ? 'clear' : ''} src={media(view, token, `l${lv}`)} alt="" /></div>
     {rev ? <Solve pre="Das war" sol={rev.answer} fact={rev.explain} /> : <div className="col"><div className="f3"><Q t={d.prompt} small /></div><div className="f6"><Worth {...p} pts={d.points[d.level]} /></div></div>}</Two>;
 }
 function Sound(p: SP) {
@@ -126,7 +138,7 @@ function Vote({ view, round }: SP) {
   const d = round.data, rev = round.reveal; if (!rev) return <Q t={d.prompt} />;
   const list = rev.counts.filter((c: any) => c.votes > 0), max = Math.max(1, rev.max);
   return <Two cols="38% 1fr"><Fit><h2 className="q">{rev.prompt}</h2><p className="gold">{rev.tie ? 'Gleichstand an der Spitze, keine Punkte.' : rev.noConsensus ? 'Kein Konsens, keine Punkte.' : rev.winners.length > 1 ? 'Gleichstand an der Spitze, beide zählen.' : 'Konsens gefunden!'}</p></Fit>
-    <div className="vb">{list.map((c: any, i: number) => { const p = pl(view, c.pid); return <div key={c.pid} className={rev.winners.includes(c.pid) ? 'win' : ''} style={{ ['--c' as any]: p ? accent(p.avatar) : '#d9d6e3', animationDelay: `${(list.length - 1 - i) * 0.5}s` }}><span className="fa">{p ? <Avatar a={p.avatar} size="100%" /> : <Icon n="users" size="100%" />}</span><One className="show vn" size={48}>{(c.host ? c.name : p?.name) ?? ''}</One><div><i style={{ width: `${(c.votes / max) * 100}%` }} /></div><em className="show">{c.votes}</em></div>; })}</div></Two>;
+    <div className="vb">{list.map((c: any, i: number) => { const p = pl(view, c.pid); return <div key={c.pid} className={rev.winners.includes(c.pid) ? 'win' : ''} style={{ ['--c' as any]: p ? accent(p.avatar) : '#d9d6e3', animationDelay: `${(list.length - 1 - i) * 0.5}s` }}><span className="fa">{p ? <Avatar a={p.avatar} size="100%" /> : <HostFace photo={rev.photo} />}</span><One className="show vn" size={48}>{(c.host ? c.name : p?.name) ?? ''}</One><div><i style={{ width: `${(c.votes / max) * 100}%` }} /></div><em className="show">{c.votes}</em></div>; })}</div></Two>;
 }
 /** Reihenfolge der Auflösung: erst die Wahrheit, dann jede Lüge, auf die jemand hereingefallen ist (die erfolgreichste zuletzt). */
 const lies = (rev: any): any[] => rev.options.filter((o: any) => !o.truth && o.pickers.length).sort((a: any, b: any) => a.pickers.length - b.pickers.length);
@@ -184,29 +196,22 @@ function Hilo({ view, round, serverNow }: SP) {
   return <div className="col"><div className="f2"><Fit base={38} max={1}><p>{d.prompt}</p></Fit></div><div className="f8 cmps">{side(d.left, false)}<div className="hlq show">{open ? <><span>{d.highLabel}</span><Icon n="up" /><Icon n="down" /><span>{d.lowLabel}</span></> : <Icon n={d.res?.dir === 'eq' ? 'swap' : d.res?.dir === 'hi' ? 'up' : 'down'} />}</div>{side(d.right, true)}</div></div>;
 }
 /** AUS DER REIHE: links Frage, aktiver Spieler und gewählte Karte, rechts die wachsende, nummerierte Reihe (spaltenweise von oben nach unten). */
-function Lineup({ view, round, still }: SP) {
-  const d = round.data, rev = round.reveal, { W } = useCanvas(), rank = d.variant === 'rank', tok = d.media ?? rev?.media, img = (i: number) => media(view, tok, 'i' + i), res = rev ? null : d.res, box = useRef<HTMLDivElement>(null), [ghost, setGhost] = useState<React.CSSProperties | null>(null);
+function Lineup({ view, round }: SP) {
+  const d = round.data, rev = round.reveal, { W } = useCanvas(), rank = d.variant === 'rank', tok = d.media ?? rev?.media, img = (i: number) => media(view, tok, 'i' + i), res = rev ? null : d.res;
   const val = (c: any) => rank ? `Platz ${c.value}` : `${fmt(c.value, d.unit)}${d.unit && !/jahr/i.test(d.unit) && d.unit.length <= 6 ? ' ' + d.unit : ''}`;
   const line: any[] = rev ? rev.items : d.line, n = rank && !rev ? d.total : line.length, at = (i: number) => rev || !rank ? line[i] : d.at[i] ?? null;
   const cols = n <= 7 ? (rev && n > 5 ? 2 : 1) : n <= 14 ? 2 : 3, rows = Math.ceil(n / cols), rowH = 640 / rows, listW = (rev ? W - 96 : (W - 132) * (cols === 3 ? 0.7 : cols === 2 ? 0.62 : 0.52)) / cols, pics = rowH >= 58 && listW > 340, tight = rowH >= 84 && !rev ? listW - 84 - (pics ? rowH : 0) < 440 : listW < 480, fs = Math.min(rowH * (tight ? 0.4 : 0.5), 62);
-  const turn = pl(view, res?.pid ?? d.turn), card = rev ? null : res ? line.find(x => x.i === res.card) ?? null : d.pick !== null ? d.pool.find((x: any) => x.i === d.pick) : null, placed = res && res.card !== null ? res.card : null;
-  const why = res && !res.ok && res.slot !== null && card ? Array.from({ length: n }, (_, i) => i).find(i => at(i)?.i === res.card) : undefined;
-  // Daneben: erst rot an der gewählten Stelle, dann wandert die Karte an die richtige.
-  useLayoutEffect(() => {
-    setGhost(null); if (why === undefined || still) return; const g = box.current, a = g?.children[Math.min(res.slot, n - 1)] as HTMLElement | undefined, b = g?.children[why] as HTMLElement | undefined; if (!g || !a || !b) return;
-    const x = a.offsetLeft - b.offsetLeft, y = a.offsetTop - b.offsetTop; if (!x && !y) return;
-    setGhost({ left: a.offsetLeft, top: a.offsetTop, width: a.offsetWidth, height: a.offsetHeight });
-    const an = b.animate([{ transform: `translate(${x}px,${y}px)`, background: '#ff5d6c', offset: 0 }, { transform: `translate(${x}px,${y}px)`, background: '#ff5d6c', offset: 0.6 }, { transform: 'none', background: '#f5b82e', offset: 1 }], { duration: 2800, easing: 'ease-in-out', fill: 'backwards' }); return () => an.cancel();
-  }, [d.k, why, still]); // eslint-disable-line react-hooks/exhaustive-deps
-  const list = <div className="lbox"><div className="lends"><span>{rank ? 'Platz 1' : d.lowLabel}</span><i />{cols > 1 && <span>↓ von oben nach unten →</span>}<i /><span>{rank ? `Platz ${rev ? n : d.total}` : d.highLabel}</span></div>
-    <div ref={box} className="lgrid" style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gridTemplateRows: `repeat(${Math.max(rows, n <= 4 ? 4 : rows)},minmax(0,1fr))`, ['--rn' as any]: `${Math.min(rowH * 0.5, 52)}px` }}>{Array.from({ length: n }, (_, i) => { const c = at(i), note = rank ? c?.note : c && val(c); return <div key={c ? 'c' + c.i : i} className={`${c ? (c.open ? 'miss' : 'set') : ''} ${c && c.i === placed ? (res.ok ? 'good' : 'right') : ''}`}><b className="show">{rank && c ? c.value : i + 1}</b>{c?.img && pics && <img src={img(c.i)} alt="" />}{c && <div className={`lt ${tight ? 'two2' : ''}`}><One className="show nm" size={fs}>{c.name}</One>{note && <One className="show va" size={tight ? fs * 0.72 : fs * 0.9}>{note}</One>}</div>}</div>; })}
-    </div>{ghost && <div className="lghost" style={{ ...ghost }} />}</div>;
+  const turn = pl(view, res?.pid ?? d.turn), card = rev ? null : res ? [...line, ...d.pool].find((x: any) => x?.i === res.card) ?? null : d.pick !== null ? d.pool.find((x: any) => x.i === d.pick) : null, placed = res && res.card !== null ? res.card : null;
+  const list = <div className="lbox"><div className="lends"><span>{rank ? 'Platz 1' : d.lowLabel}</span><i className="arr" /><span>{rank ? `Platz ${rev ? n : d.total}` : d.highLabel}</span></div>
+    <div className="lread">↓ Von oben nach unten{cols > 1 ? ', dann in der nächsten Spalte weiter →' : ''}</div>
+    <div className="lgrid" style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gridTemplateRows: `repeat(${Math.max(rows, n <= 4 ? 4 : rows)},minmax(0,1fr))`, ['--rn' as any]: `${Math.min(rowH * 0.5, 52)}px` }}>{Array.from({ length: n }, (_, i) => { const c = at(i), note = rank ? c?.note : c && val(c); return <div key={c ? 'c' + c.i : i} className={`${c ? (c.open ? 'miss' : 'set') : ''} ${c && c.i === placed ? 'good' : ''}`}><b className="show">{rank && c ? c.value : i + 1}</b>{c?.img && pics && <img src={img(c.i)} alt="" />}{c && <div className={`lt ${tight ? 'two2' : ''}`}><One className="show nm" size={fs}>{c.name}</One>{note && <One className="show va" size={tight ? fs * 0.72 : fs * 0.9}>{note}</One>}</div>}</div>; })}
+    </div></div>;
   if (rev) return <div className="col"><div className="f2"><Fit base={44} max={1.1}><h2 className="q qs">{d.prompt}</h2>{d.asof && <p className="mut sm">Stand: {d.asof}</p>}</Fit></div><div className="f8">{list}</div></div>;
   const left = turn ? d.lives[turn.id] ?? 0 : 0;
   return <div className="lu" style={{ gridTemplateColumns: cols === 3 ? '30% 1fr' : cols === 2 ? '38% 1fr' : '48% 1fr' }}><div className="lul"><div className="lq"><Fit base={56} max={1.15} className="left"><h2 className="q">{d.prompt}</h2></Fit></div>
     <div className="lc">{turn && <div className="lwho" style={{ ['--c' as any]: accent(turn.avatar) }}><span className="la"><Avatar a={turn.avatar} bust size={92} mood={res ? (res.ok ? 'jubel' : 'mist') : 'wach'} /></span><One className="show nm" size={64}>{turn.name}</One><span className="lv">{Array.from({ length: d.maxLives }, (_, i) => <i key={i} className={i < left ? '' : res && !res.ok && i === left ? 'lost' : 'x'} />)}</span></div>}
       {!turn ? <div className="lcard idle"><Fit base={60}><span className="show">Alle Karten sind gespielt</span></Fit></div>
-        : <div key={`${d.k}.${card?.i ?? '-'}${res ? 'r' : ''}`} className={`lcard ${res && card?.img ? 'side' : ''} ${res ? (res.ok ? 'good' : 'bad') : card ? '' : 'idle'}`}>{card?.img && <img src={img(card.i)} alt="" />}<Fit base={72} max={1.1}><span className="show">{card ? card.name : res ? 'Zeit vorbei!' : 'Welche Karte?'}</span>{res && card && <p><b>{val(card)}{card.note ? ` (${card.note})` : ''}</b></p>}{res && (res.out ? <p>{turn.name} scheidet aus</p> : !res.ok ? <p>{card ? 'Daneben! ' : ''}Ein Leben weg</p> : <p>Passt!</p>)}</Fit></div>}</div></div>{list}</div>;
+        : <div key={`${d.k}.${card?.i ?? '-'}${res ? 'r' : ''}`} className={`lcard ${res && card?.img ? 'side' : ''} ${res ? (res.ok ? 'good' : 'bad') : card ? '' : 'idle'}`}>{card?.img && <img src={img(card.i)} alt="" />}<Fit base={72} max={1.1}><span className="show">{res && !res.ok ? (card ? `${turn.name} hat ${card.name} falsch eingeordnet.` : 'Zeit vorbei!') : card ? card.name : 'Welche Karte?'}</span>{res?.ok && card && <p><b>{val(card)}{card.note ? ` (${card.note})` : ''}</b></p>}{res && (res.out ? <p>{turn.name} scheidet aus</p> : !res.ok ? <p>Ein Leben weg</p> : <p>Passt!</p>)}</Fit></div>}</div></div>{list}</div>;
 }
 const HCard = ({ c, img, v }: { c: any; img: (i: number) => string; v: string }) => <>{c.img && <img src={img(c.i)} alt="" />}<div className="hn"><Fit base={54} max={1}><span className="show">{c.name}</span></Fit></div><em className="show"><Fit base={62} max={1}>{v}</Fit></em></>;
 

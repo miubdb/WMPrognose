@@ -33566,6 +33566,10 @@ function estimateError(guess, answer) {
   const base = Math.abs(guess - answer) / scale;
   return guess > 0 && answer > 0 ? base : 50 + base;
 }
+function scoreClosest(guesses, answer, budget) {
+  const errs = Object.entries(guesses).map(([pid, g]) => ({ pid, value: Math.abs(g - answer) })), ranked = rankAscending(errs, 1e-9 * Math.max(1, Math.abs(answer)));
+  return Object.fromEntries(ranked.map((r2) => [r2.pid, { err: r2.value, place: r2.place, points: r2.place === 1 ? budget : 0, best: r2.place === 1 }]));
+}
 function scoreEstimate(guesses, answer, budget, nPlayers) {
   const errs = Object.entries(guesses).map(([pid, g]) => ({ pid, value: estimateError(g, answer) }));
   const ranked = rankAscending(errs, 1e-9);
@@ -33698,6 +33702,7 @@ function groupUnique(answers, valid, overrides = {}, closed3 = false) {
     if (raw === void 0) return null;
     const ov = overrides["a:" + pid];
     if (!ov) return base(pid, raw);
+    if (ov === "split") return { key: "s:" + pid, label: raw.trim(), state: "valid", autoTypo: false, autoInvalid: false };
     if (ov === "invalid") return { key: "x:" + pid, label: raw.trim(), state: "invalid", autoTypo: false, autoInvalid: false };
     if (ov === "valid") {
       const b2 = base(pid, raw);
@@ -34554,6 +34559,9 @@ function normalizePack(raw) {
       ...r2.rules?.geoOwnTime === true ? { geoOwnTime: true } : {},
       ...r2.rules?.voteClear === true ? { voteClear: true } : {},
       ...r2.rules?.betsFixed === true ? { betsFixed: true } : {},
+      ...r2.rules?.allIn === true ? { allIn: true } : {},
+      ...r2.rules?.finalCard === true ? { finalCard: true } : {},
+      ...typeof r2.rules?.hostPhoto === "string" && r2.rules.hostPhoto.length <= 6e4 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(r2.rules.hostPhoto) ? { hostPhoto: r2.rules.hostPhoto } : {},
       ...n(r2.rules?.matchPoints, 0, 0, 1e3) ? { matchPoints: n(r2.rules.matchPoints, 0, 0, 1e3) } : {},
       ...pts(r2.rules?.matchBonus, 3) ? { matchBonus: r2.rules.matchBonus } : {},
       ...pts(r2.rules?.pixelPoints, 5) ? { pixelPoints: r2.rules.pixelPoints } : {}
@@ -35585,6 +35593,7 @@ var countRot = (c, kind, pids) => {
 var answerText = (v2, max2 = 80) => String(v2 ?? "").trim().replace(/\s+/g, " ").slice(0, max2);
 var pixel = {
   maxPoints: (_2, r2) => pixelPts(r2)[0],
+  steps: (c) => ({ n: Math.min(5, (c.round.m?.level ?? 4) + 1), of: 5 }),
   begin(c) {
     c.round.m = { ...c.round.m ?? {}, level: 0 };
     c.setStage("open", c.task.levelSeconds);
@@ -36228,7 +36237,7 @@ function hiloImage(t, m, done, name) {
 // server/lineup.ts
 var err4 = (e) => ({ ok: false, err: e });
 var SHOW2 = 4;
-var SHOW_MISS = 6;
+var SHOW_MISS = 2.5;
 var T5 = (c) => c.task;
 var sorted = (t) => t.items.map((_2, i2) => i2).sort((a, b2) => t.items[a].value - t.items[b2].value || a - b2);
 function rankPlaces(t, i2) {
@@ -36250,13 +36259,21 @@ function put(c, i2, slot) {
   } else m.line.splice(slot, 0, i2);
   m.pool = m.pool.filter((x3) => x3 !== i2);
 }
+function takeBack(c, i2) {
+  const m = c.round.m;
+  if (T5(c).variant === "rank") {
+    for (const p of Object.keys(m.at)) if (m.at[p] === i2) delete m.at[p];
+  }
+  m.line = m.line.filter((x3) => x3 !== i2);
+  if (!m.pool.includes(i2)) m.pool.push(i2);
+}
 function nextTurn2(c) {
   const m = c.round.m, left = m.order.filter((id) => alive(c, id));
   m.k++;
   m.pick = null;
   m.slot = null;
   m.res = null;
-  if (!m.pool.length || !left.length || left.length === 1 && m.order.length > 1) return false;
+  if (!m.pool.length || !left.length) return false;
   for (let s = 1; s <= m.order.length; s++) {
     const i2 = (m.ti + s) % m.order.length;
     if (alive(c, m.order[i2])) {
@@ -36268,6 +36285,7 @@ function nextTurn2(c) {
 }
 var lineup = {
   maxPoints: (t) => t.points,
+  facts: (c) => ({ points: T5(c).points, bonus: T5(c).bonus, lives: T5(c).lives }),
   begin(c) {
     const t = T5(c), start = Math.min(t.start, t.items.length - 1);
     const order = c.players.slice().sort((a, b2) => a.score - b2.score || a.joinedOrder - b2.joinedOrder).map((p) => p.id);
@@ -36279,15 +36297,13 @@ var lineup = {
     if (c.round.stage === "open") {
       const pid = m.order[m.ti], s = m.stat[pid] ??= { n: 0, ok: 0 }, ok = m.pick !== null && m.slot !== null && goodSlots(c, m.pick).includes(m.slot);
       s.n++;
-      const card = m.slot === null ? null : m.pick, wrongAt = m.slot, before = m.line.length;
+      const card = m.slot === null ? null : m.pick;
       if (ok) {
         s.ok++;
         put(c, m.pick, m.slot);
-      } else {
-        m.lives[pid]--;
-        if (card !== null) put(c, card, goodSlots(c, card)[0]);
-      }
-      m.res = { pid, ok, card, slot: wrongAt, before, out: m.lives[pid] <= 0 };
+      } else m.lives[pid]--;
+      m.res = { pid, ok, card, late: m.slot === null, out: m.lives[pid] <= 0 };
+      if (!ok) m.slot = null;
       c.setStage("bet", ok ? SHOW2 : SHOW_MISS);
       return;
     }
@@ -36384,13 +36400,16 @@ function lineupHost(c, op) {
     s.ok++;
     m.lives[r2.pid]++;
     r2.ok = true;
+    put(c, r2.card, goodSlots(c, r2.card)[0]);
   } else {
     s.ok--;
     m.lives[r2.pid]--;
     r2.ok = false;
+    m.slot = null;
+    takeBack(c, r2.card);
   }
   r2.out = m.lives[r2.pid] <= 0;
-  c.setStage("bet", SHOW2);
+  c.setStage("bet", r2.ok ? SHOW2 : SHOW_MISS);
   return true;
 }
 var lineupImage = (t, name) => {
@@ -36456,6 +36475,7 @@ function buildBluffOptions(c) {
 }
 var bluff = {
   maxPoints: (t) => t.points + 2 * t.bluffPoints,
+  facts: (c) => ({ points: c.task.points, fool: c.task.bluffPoints }),
   begin(c) {
     c.round.m = {};
     c.setStage("open", c.task.seconds);
@@ -37257,6 +37277,8 @@ var geo = {
   },
   answered: (c, pid) => !!c.round.pm[pid],
   complete: (c) => c.round.stage === "open" && c.players.length > 0 && c.players.every((p) => !!c.round.pm[p.id]),
+  steps: (_2, rev2) => ({ n: 0, of: rev2.guesses.length, every: 2e3 }),
+  // weitester Tipp zuerst, bester zuletzt
   score(c) {
     const t = c.task;
     const res = scoreGeo(c.round.pm, t.answer, t.points, c.players.length, t.map);
@@ -37417,7 +37439,8 @@ var maxBetOf = (balance) => Math.max(0, Math.floor(balance / 2));
 var betsOf = (c) => c.rules?.estimateBets?.length ? c.rules.estimateBets : c.task.bets;
 var bonusOf = (c) => Math.max(0, c.rules?.estimateBonus ?? 0);
 var estimate = {
-  maxPoints: (t, r2) => t.points + Math.max(...r2?.estimateBets?.length ? r2.estimateBets : t.bets),
+  facts: (c) => ({ allIn: !!c.rules?.allIn, points: c.task.points }),
+  maxPoints: (t, r2) => t.points + (r2?.allIn ? 0 : 1) * Math.max(...r2?.estimateBets?.length ? r2.estimateBets : t.bets),
   begin(c) {
     c.setStage("open", c.task.seconds);
   },
@@ -37441,7 +37464,9 @@ var estimate = {
       const target = String(payload?.target ?? "");
       if (!Number.isInteger(amount) || amount < 0) return err6("invalid_bet");
       if (amount > 0) {
-        if (c.rules?.betsFixed ? !betsOf(c).includes(amount) : amount > maxBetOf(balanceOf(c, pid))) return err6(c.rules?.betsFixed ? "invalid_bet" : "not_enough_points");
+        if (c.rules?.allIn) {
+          if (amount > Math.max(0, balanceOf(c, pid))) return err6("not_enough_points");
+        } else if (c.rules?.betsFixed ? !betsOf(c).includes(amount) : amount > maxBetOf(balanceOf(c, pid))) return err6(c.rules?.betsFixed ? "invalid_bet" : "not_enough_points");
         if (c.round.pm[target]?.guess === void 0) return err6("invalid_target");
       }
       const val = { amount, target: amount > 0 ? target : null };
@@ -37462,17 +37487,18 @@ var estimate = {
     const t = c.task;
     const guesses = {};
     for (const [pid, pm] of Object.entries(c.round.pm)) if (pm.guess !== void 0 && c.players.some((p) => p.id === pid)) guesses[pid] = pm.guess;
-    const res = scoreEstimate(guesses, t.answer, t.points, c.players.length);
+    const allIn = !!c.rules?.allIn, res = allIn ? scoreClosest(guesses, t.answer, t.points) : scoreEstimate(guesses, t.answer, t.points, c.players.length);
     const winners = Object.entries(res).filter(([, r2]) => r2.best).map(([pid]) => pid);
-    const bonus = bonusOf(c);
+    const bonus = allIn ? 0 : bonusOf(c);
     const entries = Object.entries(res).map(([pid, r2]) => ({ pid, delta: r2.points + (r2.best ? bonus : 0), label: `Sch\xE4tzung Platz ${r2.place}${r2.best && bonus ? ` \xB7 Bonus +${bonus}` : ""}` }));
     const bets = [];
     for (const p of c.players) {
-      const b2 = c.round.pm[p.id]?.bet;
+      let b2 = c.round.pm[p.id]?.bet;
+      if (b2 && allIn) b2 = { ...b2, amount: Math.min(b2.amount, Math.max(0, balanceOf(c, p.id))) };
       if (!b2 || b2.amount <= 0) continue;
       const have = balanceOf(c, p.id) + (res[p.id]?.points ?? 0) + (res[p.id]?.best ? bonus : 0);
       const won = winners.includes(b2.target);
-      const delta = won ? b2.amount : c.rules?.betsFixed ? -b2.amount : -Math.min(b2.amount, Math.max(0, have));
+      const delta = won ? b2.amount : allIn || c.rules?.betsFixed ? -b2.amount : -Math.min(b2.amount, Math.max(0, have));
       entries.push({ pid: p.id, delta, label: `${won ? "Einsatz gewonnen" : "Einsatz verloren"} (${b2.amount} auf ${nm2(c, b2.target)})` });
       bets.push({ pid: p.id, target: b2.target, amount: b2.amount, won, delta });
     }
@@ -37483,6 +37509,7 @@ var estimate = {
         unit: t.unit,
         explain: t.explain,
         winners,
+        ...allIn ? { allIn: true } : {},
         guesses: Object.entries(res).map(([pid, r2]) => ({ pid, value: guesses[pid], place: r2.place, points: r2.points, bonus: r2.best ? bonus : 0, best: r2.best })).sort((a, b2) => a.place - b2.place),
         bets,
         // Klartext-Erklärung für TV und Handys: wer lag am besten, welche Wetten gewonnen/verloren
@@ -37497,7 +37524,7 @@ var estimate = {
   view(c, a) {
     const t = c.task;
     const st = c.round.stage;
-    const base = { prompt: t.prompt, unit: t.unit, bets: betsOf(c), bonus: bonusOf(c) };
+    const base = { prompt: t.prompt, unit: t.unit, bets: betsOf(c), bonus: bonusOf(c), ...c.rules?.allIn ? { allIn: true, points: t.points } : {} };
     base.guessedCount = c.players.filter((p) => c.round.pm[p.id]?.guess !== void 0).length;
     base.betCount = c.players.filter((p) => !!c.round.pm[p.id]?.bet).length;
     base.total = c.players.length;
@@ -37511,8 +37538,8 @@ var estimate = {
       base.mine = c.round.pm[a.pid] ?? {};
       base.balance = balanceOf(c, a.pid);
       base.allowance = base.balance;
-      base.maxBet = c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance);
-      if (c.rules?.betsFixed) base.steps = betsOf(c);
+      base.maxBet = c.rules?.allIn ? Math.max(0, base.balance) : c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance);
+      if (c.rules?.betsFixed && !c.rules.allIn) base.steps = betsOf(c);
     }
     if (a.role === "host") base.solution = `${t.answer} ${t.unit}`;
     return base;
@@ -37655,6 +37682,7 @@ function uniqueGroups(c) {
 var uniquePts = (c) => c.rules?.uniquePoints ? c.rules.uniquePoints : c.task.pointsUnique;
 var unique = {
   maxPoints: (t) => t.pointsUnique,
+  confirm: true,
   begin(c) {
     c.round.m = { overrides: {} };
     c.setStage("open", c.task.seconds);
@@ -37695,7 +37723,7 @@ var unique = {
     const t = c.task;
     const st = c.round.stage;
     const base = { prompt: t.prompt, placeholder: t.placeholder, pointsUnique: uniquePts(c), pointsShared: 0 };
-    if (st === "review" || st === "locked" || st === "reveal") base.groups = uniqueGroups(c);
+    if (st === "reveal" || a.role === "host" && st !== "open") base.groups = uniqueGroups(c);
     if (a.role === "player" && a.pid) base.mine = c.round.pm[a.pid] ?? null;
     if (a.role === "host") {
       base.validNames = t.valid.map((v2) => v2.name);
@@ -37805,6 +37833,7 @@ function linkGroups(c) {
 }
 var link = {
   maxPoints: () => LINK_POINTS[0],
+  steps: (c) => ({ n: Math.min(4, (c.round.m?.level ?? 3) + 1), of: 4 }),
   begin(c) {
     c.round.m = { level: 0, overrides: {} };
     c.setStage("open", clueSecs(c.task));
@@ -37869,6 +37898,7 @@ var link = {
 };
 var HOST_CANDIDATE = "host:candidate";
 var candOf = (c) => c.task.candidate || c.rules?.hostName || void 0;
+var candPhoto = (c) => c.rules?.hostPhoto ? `/api/photo/${c.room.code}/host?v=${c.rules.hostPhoto.length}` : void 0;
 var validTarget = (c, tg) => c.players.some((x3) => x3.id === tg) || tg === HOST_CANDIDATE && !!candOf(c);
 var voteVotes = (c) => {
   const counts = {};
@@ -37879,6 +37909,7 @@ var voteVotes = (c) => {
   return counts;
 };
 var vote = {
+  facts: (c) => ({ points: c.task.points, host: candOf(c) ?? null, clear: !!c.rules?.voteClear }),
   maxPoints: (t) => t.points,
   begin(c) {
     c.setStage("open", c.task.seconds);
@@ -37921,6 +37952,7 @@ var vote = {
         noConsensus: winners.length === 0,
         ...tie ? { tie } : {},
         candidate: cn ?? null,
+        photo: candPhoto(c) ?? null,
         counts: [...c.players.map((p) => ({ pid: p.id, votes: (counts[p.id] ?? []).length, voters: counts[p.id] ?? [] })), ...cand.map((x3) => ({ pid: x3.pid, name: x3.name, host: true, votes: (counts[x3.pid] ?? []).length, voters: counts[x3.pid] ?? [] }))].sort((a, b2) => b2.votes - a.votes),
         rows
       }
@@ -37928,7 +37960,7 @@ var vote = {
   },
   view(c, a) {
     const t = c.task;
-    const base = { prompt: t.prompt, points: t.points, answeredCount: c.players.filter((p) => !!c.round.pm[p.id]?.target).length, playerCount: c.players.length, candidate: candOf(c) ? { id: HOST_CANDIDATE, name: candOf(c) } : null };
+    const base = { prompt: t.prompt, points: t.points, answeredCount: c.players.filter((p) => !!c.round.pm[p.id]?.target).length, playerCount: c.players.length, candidate: candOf(c) ? { id: HOST_CANDIDATE, name: candOf(c), photo: candPhoto(c) ?? null } : null };
     if (a.role === "player" && a.pid) base.mine = c.round.pm[a.pid]?.target ?? null;
     return base;
   }
@@ -38060,7 +38092,8 @@ var UNDO_LABEL = {
   "h.startShow": "Show gestartet",
   "h.scoreboard": "Zwischenstand gezeigt",
   "h.skipPractice": "Proberunde \xFCbersprungen",
-  "h.turn": "Zug ge\xE4ndert"
+  "h.turn": "Zug ge\xE4ndert",
+  "h.more": "Aufl\xF6sung weiter"
 };
 var UNDO_MAX = 25;
 var SNAP_SKIP = /* @__PURE__ */ new Set(["players", "processed", "processedOrder", "log", "seq", "code", "hostKeyHash", "hostPin", "hostPinHash", "deskKeys", "mix", "sound", "music", "reduced", "teams", "auto", "soundTest", "nextPlayerNo", "showPaused", "frozen"]);
@@ -38405,12 +38438,12 @@ var Engine = class _Engine {
         return room.ceremonyStep < done ? { wait: 7, a: { k: "h.ceremonyNext" } } : null;
       case "round":
         if (!r2) return null;
-        if (r2.stage === "intro") return r2.goAt || r2.waitUntil ? null : { wait: r2.quick ? 5 : 15, a: { k: "h.begin" } };
+        if (r2.stage === "intro") return r2.goAt || r2.waitUntil || r2.card ? null : { wait: r2.quick ? 5 : 15, a: { k: "h.begin" } };
         if (r2.stage === "locked") {
           const c = this.ctx(room, 0);
           return c && MODES2[c.task.mode].blockReveal?.(c) ? null : { wait: 3, a: { k: "h.reveal" } };
         }
-        if (r2.stage === "reveal") return { wait: 14, a: { k: "h.next" } };
+        if (r2.stage === "reveal") return { wait: 14 + (r2.m?.show?.every ? 2 * r2.m.show.of : 0), a: { k: "h.next" } };
     }
     return null;
   }
@@ -38519,7 +38552,14 @@ var Engine = class _Engine {
         this.bump(room);
         return true;
       }
-      if ((q2.stage === "locked" || q2.stage === "review") && !q2.hold && now - q2.stageStartedAt >= AUTO_REVEAL && !MODES2[c.task.mode].blockReveal?.(c)) {
+      const sh = q2.stage === "reveal" ? q2.m?.show : null;
+      if (sh?.next && now >= sh.next) {
+        sh.n++;
+        sh.next = sh.n < sh.of ? now + sh.every : null;
+        this.bump(room);
+        return true;
+      }
+      if ((q2.stage === "locked" || q2.stage === "review") && !q2.hold && !MODES2[c.task.mode].confirm && now - q2.stageStartedAt >= AUTO_REVEAL && !MODES2[c.task.mode].blockReveal?.(c)) {
         this.remember(room, { k: "h.reveal" }, now);
         const res = this.doReveal(room, c, now);
         if (res.ok) {
@@ -38690,6 +38730,7 @@ var Engine = class _Engine {
     room.tileStartedAt = now;
     room.round = this.freshRound(t.id, Math.max(0, this.nextTask(room, t, 0)), now);
     room.scoreboard = null;
+    if (t.kind === "final" && this.bk(room).rules?.finalCard) room.round.card = true;
   }
   /** Nächste zu spielende Aufgabe ab Index i (−1 = Runde zu Ende); überspringt Proberunden, wenn der Abend ohne Proben läuft. */
   nextTask(room, t, i2) {
@@ -38848,6 +38889,8 @@ var Engine = class _Engine {
       this.recompute(room);
     }
     if (c.task.image && c.task.mode !== "link") r2.result.reveal.solimg = mediaToken(room, r2);
+    const st = MODES2[c.task.mode].steps?.(c, r2.result.reveal);
+    if (st?.of) (r2.m ??= {}).show = { ...st, next: st.every && st.n < st.of ? now + 1500 : null };
     c.setStage("reveal", null);
     if (!room.test) this.onPlayed?.(room, this.curTile(room), r2.taskIndex, now);
     this.log(room, now, `Aufl\xF6sung: ${this.curTile(room).title} \xB7 Aufgabe ${r2.taskIndex + 1}`);
@@ -39037,7 +39080,11 @@ var Engine = class _Engine {
         return ok;
       }
       case "h.begin": {
-        if (r2.stage !== "intro") return { ok: true, dup: true };
+        if (r2.stage !== "intro" || a.card && !r2.card) return { ok: true, dup: true };
+        if (r2.card) {
+          delete r2.card;
+          return ok;
+        }
         if (!r2.waitUntil && this.waiting(room, c).length) {
           r2.waitUntil = now + MAP_WAIT;
           return ok;
@@ -39106,6 +39153,14 @@ var Engine = class _Engine {
         else this.finishTile(room, now);
         return ok;
       }
+      case "h.more": {
+        const sh = r2.stage === "reveal" ? r2.m?.show : null;
+        if (!sh) return bad("not_revealed");
+        if (sh.n >= sh.of || Number(a.n) !== sh.n && !a.all) return { ok: true, dup: true };
+        sh.n = a.all ? sh.of : sh.n + 1;
+        sh.next = sh.every && sh.n < sh.of ? now + sh.every : null;
+        return ok;
+      }
       case "h.next": {
         if (r2.stage !== "reveal") return bad("not_revealed");
         const tile = this.curTile(room);
@@ -39150,8 +39205,11 @@ var Engine = class _Engine {
         r2.m.overrides ??= {};
         const dec = a.decision;
         const key = String(a.groupKey ?? "").slice(0, 120);
-        const okDec = dec === "valid" || dec === "invalid" || dec === "auto" || dec && typeof dec === "object" && (typeof dec.mapTo === "string" || typeof dec.sameAs === "string");
+        const okDec = dec === "valid" || dec === "invalid" || dec === "auto" || dec === "split" && key.startsWith("a:") || dec && typeof dec === "object" && (typeof dec.mapTo === "string" || typeof dec.sameAs === "string");
         if (!key || !okDec) return bad("invalid");
+        if (dec === "split") {
+          for (const [k2, v2] of Object.entries(r2.m.overrides)) if (v2?.sameAs === key.slice(2)) delete r2.m.overrides[k2];
+        }
         if (dec === "auto") delete r2.m.overrides[key];
         else r2.m.overrides[key] = dec;
         return ok;
@@ -39403,6 +39461,7 @@ var Engine = class _Engine {
     const mode = MODES2[c.task.mode];
     const data = r2.stage === "intro" ? { preview: true, ...c.task.mode === "geo" ? { map: c.task.map, wait: r2.waitUntil ? this.waiting(room, c) : null } : {} } : mode.view(c, aud);
     const reveal = r2.stage === "reveal" ? this.revealView(r2.result?.reveal, aud) : null;
+    const facts = r2.stage === "intro" || room.rulesOpen ? mode.facts?.(c) : void 0, sh = r2.stage === "reveal" ? r2.m?.show : null;
     const buzzer = buzzView(c, aud);
     let results;
     if (r2.stage === "reveal") {
@@ -39415,6 +39474,9 @@ var Engine = class _Engine {
       ...r2.quick ? { quick: true } : {},
       ...r2.goAt ? { goAt: r2.goAt } : {},
       ...room.rulesOpen ? { rules: true } : {},
+      ...r2.card ? { card: true } : {},
+      ...facts ? { facts } : {},
+      ...sh ? { show: { n: sh.n, of: sh.of } } : {},
       tileId: tile.id,
       title: tile.title,
       topic: tile.topic,
