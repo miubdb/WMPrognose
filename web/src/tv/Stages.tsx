@@ -128,7 +128,7 @@ function Vote({ view, round }: SP) {
 function Bluff({ view, round }: SP) {
   const d = round.data, rev = round.reveal, opts: any[] | null = rev?.options ?? d.options ?? null;
   if (!opts || round.stage === 'open') return <Q t={d.prompt}><p className="gold">Erfinde eine Antwort, die echt klingt.</p></Q>;
-  return <div className="col"><div className="f3"><Q t={d.prompt} small /></div><div className={`f8 opts n${opts.length}`}>{opts.map((o, i) => <div key={o.id} className={`opt2 ${rev ? (o.truth ? 'good' : 'gone') : ''}`}><b className="show">{LET(i)}</b><Fit base={42} max={1}><span>{o.text}</span>{rev && !o.truth && o.authors.length > 0 && <small>von {who(view, o.authors)}</small>}</Fit></div>)}</div>{rev && expl(rev.explain) && <div className="f2"><Fit base={34} max={1}><p className="fact">{expl(rev.explain)}</p></Fit></div>}</div>;
+  return <div className="col"><div className="f3"><Q t={d.prompt} small /></div><div className={`f8 opts n${opts.length} ${rev && opts.length > 4 ? 'line' : ''}`}>{opts.map((o, i) => <div key={o.id} className={`opt2 ${rev ? (o.truth ? 'good' : 'gone') : ''}`}><b className="show">{LET(i)}</b><Fit base={42} max={1}><span>{o.text}</span>{rev && !o.truth && o.authors.length > 0 && <small>von {who(view, o.authors)}</small>}</Fit></div>)}</div>{rev && expl(rev.explain) && <div className="f2"><Fit base={34} max={1}><p className="fact">{expl(rev.explain)}</p></Fit></div>}</div>;
 }
 function Duel({ view, round }: SP) {
   const d = round.data, rev = round.reveal, [a, b] = d.duelists.map((x: string) => pl(view, x)) as (PlayerPublic | undefined)[];

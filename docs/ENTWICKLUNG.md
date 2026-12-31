@@ -49,8 +49,8 @@ Windows: `JANIQUIZITION-STARTEN.bat` (prüft Node, installiert/baut bei Bedarf, 
 ## Spielerplatz wiederherstellen
 Gleicher Browser: automatisch. Anderes Gerät: `/play/CODE` → „Platz wiederherstellen“ → 6-stelliger Code (unten im Controller; der Host sieht alle) – oder der Host gibt den Platz frei (📱).
 
-## Admin (`/admin`)
-Fragenbibliothek (7 Modus-Editoren, Suche, Filter, Duplizieren, Archiv), Kategorien, Spielepakete (Prüfung, Analyse Spielzeit erwartet/maximal, Fußballanteil, Veröffentlichen als unveränderliche Version, Rollback), Szenen-Vorlagen für Glitch, **👀 Vorschau** (echte Engine, TV + Handy + Auflösung + Punkteberechnung), Import/Export, Backup. Ein laufender Raum behält seinen Paketstand (`bookId`), egal was im Admin geändert wird.
+## Vorbereitung (`/admin`)
+Spieleabend starten, Spieleabend erstellen (Schnellstart, Vorlage kopieren, leer beginnen), Meine Spieleabende, Fragenbibliothek, Einstellungen. Der Editor hat vier Schritte: Grundlagen, Spiele, Fragen, Übersicht. Alles speichert sich von selbst und wird im Hintergrund als neue Fassung übernommen. Ein laufender Raum behält seine Fassung. Gemeinsam genutzte Runden werden beim Ändern kopiert, das Original bleibt.
 
 ### Sicherheit
 Serverseitig geprüfte Anmeldung (Passwort nur als Hash bzw. Konstantzeit-Vergleich), zufällige Sitzungstoken in **HttpOnly + SameSite=Strict (+ Secure bei HTTPS)** Cookies, CSRF-Header + Herkunftsprüfung für alle Schreib-APIs, Fehlversuch-Sperre (8 / 10 min, in der Datenbank), Pakete sind erst nach Veröffentlichung für Räume sichtbar; die öffentliche Paketliste enthält keine Lösungen. Keine Zugangsdaten im Repository; `data/`, `.env` und Backups sind gitignoriert und werden nie ausgeliefert (Tests).
@@ -64,7 +64,13 @@ Serverseitig geprüfte Anmeldung (Passwort nur als Hash bzw. Konstantzeit-Vergle
 Lokal: keine. Online-Admin: Vercel Hobby (kostenlos) + Vercel Blob (im Hobby-Tarif enthaltenes Kontingent). Details und Einrichtung: **docs/ONLINE-SETUP.md**. Es gibt keine kostenpflichtige Konfiguration im Repository (die frühere `render.yaml` mit bezahltem Tarif wurde entfernt; das `Dockerfile` ist optional und kostenlos nutzbar). Cloudflare-Alternative: `docs/cloudflare.md`.
 
 ## Tests
-`npm test` (Wertungen, Multiplayer über echte WebSockets, komplette Show mit Bots, Admin-API, Online-Adapter, Transfer, Backup, Netzwerk). Browser-E2E (Playwright; Server vorher starten bzw. Skript startet selbst): `tests/e2e/play.mjs`, `modes.mjs`, `admin.mjs`, `transfer.mjs` und für die komplette Show `node --import tsx tests/e2e/show.mjs` (startet den Server selbst). Ehrlicher Stand: siehe `docs/TESTBERICHT.md`.
+`npm test` (Wertungen, Multiplayer über echte WebSockets, komplette Show mit Bots, Admin-API, Online-Adapter, Transfer, Backup, Netzwerk). Browser-Prüfungen (Playwright, vorher `npx vite build`; jedes Skript startet alles Nötige selbst):
+- `tests/e2e/verwaltung.mjs`: Vorbereitung komplett, inklusive neuer Frage für jedes Spiel
+- `tests/e2e/abend.mjs`: ganzer Abend mit Showmaster, TV und N Handys (`N`, `FORMAT`, `TEAMS`, `GAMES`, `MAXQ`)
+- `tests/e2e/tv-layout.mjs`, `tv-motion.mjs`, `tv-screens.mjs`, `phone-layout.mjs`: Darstellung
+- `tests/e2e/prototyp.mjs`: Prototyp
+
+Die übrigen Skripte in `tests/e2e` stammen aus der Zeit vor dem Redesign und bedienen die alte Oberfläche; sie laufen nicht mehr durch.
 
 ## Karte
 Vektorkarte auf OpenStreetMap-Basis, offline-fähig: siehe [docs/KARTE.md](docs/KARTE.md). Vorbereitung einmalig mit `JANIQUIZITION-KARTE-LADEN.bat`. Ohne diese Datei läuft eine einfache SVG-Karte (Natural Earth, gemeinfrei; GeoNames CC BY 4.0).

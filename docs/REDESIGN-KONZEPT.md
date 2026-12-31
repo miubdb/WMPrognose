@@ -56,7 +56,7 @@ Stand: 31.12.2026, Grundlage Commit `d15c142`. Prototyp: `prototype/`. Die App s
 1. Jedes Handy gleicht seine Uhr laufend mit dem Server ab (mehrere kurze Messungen, die schnellste zählt). Daraus ergibt sich je Handy eine **Unsicherheit** (halbe Laufzeit).
 2. Beim Drücken schickt das Handy den Zeitpunkt mit. Der Server rechnet in Serverzeit um und begrenzt den Wert: nie vor der Freigabe, nie weiter zurück als die gemessene Laufzeit erlaubt.
 3. Nach dem ersten Buzz wartet der Server ein kurzes Fenster (Vorschlag 150 ms), dann entscheidet er. Doppeltes Drücken und Wiederholungen zählen einmal.
-4. Liegen zwei näher beisammen als ihre Unsicherheit, gilt das als **Gleichstand**. Vorschlag: wer weniger Punkte hat, darf zuerst; bei gleichem Stand entscheidet das Los. TV zeigt „Gleichzeitig!“ statt erfundener Hundertstel.
+4. Liegen zwei näher beisammen als ihre Unsicherheit, gilt das als **Gleichstand**. **Entschieden: Es entscheidet das Los**, ohne Blick auf den Punktestand. Der Showmaster kann immer übersteuern. TV zeigt „Gleichzeitig!“ statt erfundener Hundertstel.
 5. Zeiten erscheinen nur bei knappen Entscheidungen und nur, wenn alle beteiligten Messungen genau genug sind. Fehlt der Abgleich, zählt der Eingang beim Server, ohne Zeitanzeige.
 6. Jede Entscheidung steht mit Messwerten im Protokoll. Der Moderator kann jederzeit umentscheiden.
 
@@ -70,7 +70,9 @@ Stand: 31.12.2026, Grundlage Commit `d15c142`. Prototyp: `prototype/`. Die App s
 
 Navigation: Spieleabend starten, erstellen, Meine Spieleabende, Fragenbibliothek, Einstellungen. Vier Schritte (Grundlagen, Spiele, Fragen, Übersicht), rechts immer der Abend mit Gesamtdauer. Intern bleibt alles wie heute: Starten veröffentlicht bei Änderungen still eine neue Version, laufende Räume behalten ihre. Das vorhandene automatische Speichern, die Wiederherstellung und die Kopien geteilter Runden werden weiterverwendet.
 
-## 7. Umsetzung nach Freigabe (Vorschlag)
+> **Stand:** Designrichtung freigegeben, Name bleibt JANIQUIZITION, Teams kamen als letzter Baustein.
+
+## 7. Umsetzung nach Freigabe
 
 1. Designsystem, Avatare, Pulte, TV-Rahmen; alle bestehenden Modi umziehen
 2. Moderator-Handy, Rückgängig, Punktekorrektur mit Vorschau
