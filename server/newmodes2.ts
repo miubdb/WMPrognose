@@ -2,7 +2,7 @@
 // Der Server ist maßgeblich für Timer, Rollen, Antworten und Wertung; Lösungen/Geheimnisse gehen erst zum richtigen Zeitpunkt an die richtigen Geräte.
 import { createHash } from 'node:crypto';
 import type { PixelTask, DuelTask, ArenaTask, SoundTask, TimelineTask, PanicTask, ImpostorTask } from '../shared/types';
-import { linkMatch, PIXEL_POINTS, SOUND_POINTS, DUEL_WIN, DUEL_DRAW, DUEL_PREDICT, ARENA_STEP, ARENA_BONUS, timelineSlot, timelinePoints, PANIC_PER_PLAYER, PANIC_FAST_BONUS, IMPOSTOR_SURVIVE, IMPOSTOR_GUESS, IMPOSTOR_CATCH } from '../shared/scoring';
+import { linkMatch, pixelPts, SOUND_POINTS, DUEL_WIN, DUEL_DRAW, DUEL_PREDICT, ARENA_STEP, ARENA_BONUS, timelineSlot, timelinePoints, PANIC_PER_PLAYER, PANIC_FAST_BONUS, IMPOSTOR_SURVIVE, IMPOSTOR_GUESS, IMPOSTOR_CATCH } from '../shared/scoring';
 import { normText } from '../shared/util';
 import type { Ctx, ModeImpl, SubmitResult, Draft } from './modes';
 import type { Room, RoundState } from './model';
@@ -36,7 +36,7 @@ const answerText = (v: unknown, max = 80) => String(v ?? '').trim().replace(/\s+
 // PIXELPANIK
 // =====================================================================
 const pixel: ModeImpl = {
-  maxPoints: () => PIXEL_POINTS[0],
+  maxPoints: (_, r) => pixelPts(r)[0],
   begin(c) { c.round.m = { ...(c.round.m ?? {}), level: 0 }; c.setStage('open', (c.task as PixelTask).levelSeconds); },
   advance(c) {
     const t = c.task as PixelTask; const lvl = c.round.m.level as number;
@@ -53,15 +53,15 @@ const pixel: ModeImpl = {
   complete: c => c.round.stage === 'open' && c.players.length > 0 && c.players.every(p => !!c.round.pm[p.id]?.answer),
   score(c) {
     const t = c.task as PixelTask;
-    const rows = c.players.map(p => { const pm = c.round.pm[p.id]; const ok = !!pm && linkMatch(pm.answer, t.answer, t.accept) !== 'none'; return { pid: p.id, answer: pm?.answer ?? null, level: pm?.level ?? null, correct: ok, points: ok ? PIXEL_POINTS[pm.level] : 0 }; });
-    return { entries: rows.filter(r => r.answer).map(r => ({ pid: r.pid, delta: r.points, label: r.correct ? `Erkannt auf Stufe ${r.level + 1}` : 'Falsch' })), reveal: { answer: t.answer, explain: t.explain, rows, points: PIXEL_POINTS, media: mediaToken(c.room, c.round), clearLevel: 4 } };
+    const rows = c.players.map(p => { const pm = c.round.pm[p.id]; const ok = !!pm && linkMatch(pm.answer, t.answer, t.accept) !== 'none'; return { pid: p.id, answer: pm?.answer ?? null, level: pm?.level ?? null, correct: ok, points: ok ? pixelPts(c.rules)[pm.level] : 0 }; });
+    return { entries: rows.filter(r => r.answer).map(r => ({ pid: r.pid, delta: r.points, label: r.correct ? `Erkannt auf Stufe ${r.level + 1}` : 'Falsch' })), reveal: { answer: t.answer, explain: t.explain, rows, points: pixelPts(c.rules), media: mediaToken(c.room, c.round), clearLevel: 4 } };
   },
   view(c, a) {
     const t = c.task as PixelTask; const lvl = c.round.m.level as number;
-    const base: any = { prompt: t.prompt, level: lvl, levels: 5, points: PIXEL_POINTS, levelSeconds: t.levelSeconds, answeredCount: c.players.filter(p => !!c.round.pm[p.id]?.answer).length, playerCount: c.players.length };
+    const base: any = { prompt: t.prompt, level: lvl, levels: 5, points: pixelPts(c.rules), levelSeconds: t.levelSeconds, answeredCount: c.players.filter(p => !!c.round.pm[p.id]?.answer).length, playerCount: c.players.length };
     if (a.role !== 'player') base.media = mediaToken(c.room, c.round);       // Bild nur für TV/Showmaster – die Handys bekommen es nie
     if (a.role === 'player' && a.pid) base.mine = c.round.pm[a.pid] ? { answer: c.round.pm[a.pid].answer, level: c.round.pm[a.pid].level } : null;
-    if (a.role === 'host') base.solution = t.answer;
+    if (a.role === 'host') { base.solution = t.answer; base.also = t.accept; }
     return base;
   },
 };

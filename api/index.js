@@ -33481,6 +33481,9 @@ function speedBonus(solved, players, budget = 300) {
   });
   return out;
 }
+function placeBonus(solved, steps) {
+  return Object.fromEntries(rankAscending(solved.map((x3) => ({ pid: x3.pid, value: x3.ms }))).map((r2) => [r2.pid, { place: r2.place, bonus: steps[r2.place - 1] ?? 0 }]));
+}
 function placeFactor(table, place, n) {
   if (n <= 1) return table[0];
   const pos = (place - 1) * (table.length - 1) / (n - 1);
@@ -33607,7 +33610,7 @@ function codeMatches(input, answers) {
 }
 var MATCH_PAIR_POINTS = 50;
 var MATCH_PAIRS = 6;
-function scoreMatch(pairs, order) {
+function scoreMatch(pairs, order, total = MATCH_PAIRS * MATCH_PAIR_POINTS) {
   const rows = [];
   let correct = 0;
   for (let i2 = 0; i2 < MATCH_PAIRS; i2++) {
@@ -33616,7 +33619,7 @@ function scoreMatch(pairs, order) {
     rows.push(ok);
     if (ok) correct++;
   }
-  return { correct, points: correct * MATCH_PAIR_POINTS, rows };
+  return { correct, points: Math.round(total * correct / MATCH_PAIRS), rows };
 }
 function validMatching(pairs, n = MATCH_PAIRS) {
   if (!Array.isArray(pairs) || pairs.length !== n) return false;
@@ -33755,6 +33758,7 @@ function twistPoints(points, elapsedMs, seconds) {
   return Math.round(points * (1 - 0.5 * f));
 }
 var PIXEL_POINTS = [300, 240, 180, 120, 60];
+var pixelPts = (r2) => r2?.pixelPoints?.length === 5 ? r2.pixelPoints : PIXEL_POINTS;
 var SOUND_POINTS = [300, 200, 100];
 var DUEL_WIN = 250;
 var DUEL_DRAW = 75;
@@ -34515,6 +34519,7 @@ var DEFAULT_RULES = { startCredit: 200, maxFootball: 2, maxPerMode: 2, rankVaria
 function normalizePack(raw) {
   const r2 = raw ?? {};
   const s = (v2, m) => typeof v2 === "string" ? v2.trim().slice(0, m) : "";
+  const pts = (v2, len) => Array.isArray(v2) && v2.length === len && v2.every((x3) => Number.isInteger(x3) && x3 >= 0 && x3 <= 1e3) ? v2 : null;
   const n = (v2, d2, lo, hi) => {
     const x3 = Math.trunc(Number(v2));
     return Number.isFinite(x3) ? Math.max(lo, Math.min(hi, x3)) : d2;
@@ -34545,7 +34550,13 @@ function normalizePack(raw) {
       winnerLine: s(r2.rules?.winnerLine, 80),
       boardTitle: s(r2.rules?.boardTitle, 30),
       uniquePoints: n(r2.rules?.uniquePoints, 0, 0, 1e3),
-      boardEveryRound: r2.rules?.boardEveryRound === true
+      boardEveryRound: r2.rules?.boardEveryRound === true,
+      ...r2.rules?.geoOwnTime === true ? { geoOwnTime: true } : {},
+      ...r2.rules?.voteClear === true ? { voteClear: true } : {},
+      ...r2.rules?.betsFixed === true ? { betsFixed: true } : {},
+      ...n(r2.rules?.matchPoints, 0, 0, 1e3) ? { matchPoints: n(r2.rules.matchPoints, 0, 0, 1e3) } : {},
+      ...pts(r2.rules?.matchBonus, 3) ? { matchBonus: r2.rules.matchBonus } : {},
+      ...pts(r2.rules?.pixelPoints, 5) ? { pixelPoints: r2.rules.pixelPoints } : {}
     }
   };
 }
@@ -34575,6 +34586,11 @@ var ContentService = class _ContentService {
   }
   setSetting(k2, v2) {
     this.db.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(k2, v2);
+  }
+  /** Dauerhafter Merker „schon erledigt“ (lesen oder setzen). */
+  flag(k2, v2) {
+    if (v2 !== void 0) this.setSetting(k2, v2);
+    return this.setting(k2);
   }
   depth = 0;
   tx(fn) {
@@ -35568,7 +35584,7 @@ var countRot = (c, kind, pids) => {
 };
 var answerText = (v2, max2 = 80) => String(v2 ?? "").trim().replace(/\s+/g, " ").slice(0, max2);
 var pixel = {
-  maxPoints: () => PIXEL_POINTS[0],
+  maxPoints: (_2, r2) => pixelPts(r2)[0],
   begin(c) {
     c.round.m = { ...c.round.m ?? {}, level: 0 };
     c.setStage("open", c.task.levelSeconds);
@@ -35599,17 +35615,20 @@ var pixel = {
     const rows = c.players.map((p) => {
       const pm = c.round.pm[p.id];
       const ok = !!pm && linkMatch(pm.answer, t.answer, t.accept) !== "none";
-      return { pid: p.id, answer: pm?.answer ?? null, level: pm?.level ?? null, correct: ok, points: ok ? PIXEL_POINTS[pm.level] : 0 };
+      return { pid: p.id, answer: pm?.answer ?? null, level: pm?.level ?? null, correct: ok, points: ok ? pixelPts(c.rules)[pm.level] : 0 };
     });
-    return { entries: rows.filter((r2) => r2.answer).map((r2) => ({ pid: r2.pid, delta: r2.points, label: r2.correct ? `Erkannt auf Stufe ${r2.level + 1}` : "Falsch" })), reveal: { answer: t.answer, explain: t.explain, rows, points: PIXEL_POINTS, media: mediaToken(c.room, c.round), clearLevel: 4 } };
+    return { entries: rows.filter((r2) => r2.answer).map((r2) => ({ pid: r2.pid, delta: r2.points, label: r2.correct ? `Erkannt auf Stufe ${r2.level + 1}` : "Falsch" })), reveal: { answer: t.answer, explain: t.explain, rows, points: pixelPts(c.rules), media: mediaToken(c.room, c.round), clearLevel: 4 } };
   },
   view(c, a) {
     const t = c.task;
     const lvl = c.round.m.level;
-    const base = { prompt: t.prompt, level: lvl, levels: 5, points: PIXEL_POINTS, levelSeconds: t.levelSeconds, answeredCount: c.players.filter((p) => !!c.round.pm[p.id]?.answer).length, playerCount: c.players.length };
+    const base = { prompt: t.prompt, level: lvl, levels: 5, points: pixelPts(c.rules), levelSeconds: t.levelSeconds, answeredCount: c.players.filter((p) => !!c.round.pm[p.id]?.answer).length, playerCount: c.players.length };
     if (a.role !== "player") base.media = mediaToken(c.room, c.round);
     if (a.role === "player" && a.pid) base.mine = c.round.pm[a.pid] ? { answer: c.round.pm[a.pid].answer, level: c.round.pm[a.pid].level } : null;
-    if (a.role === "host") base.solution = t.answer;
+    if (a.role === "host") {
+      base.solution = t.answer;
+      base.also = t.accept;
+    }
     return base;
   }
 };
@@ -36614,7 +36633,7 @@ var levelOf = (c) => c.task.mode === "link" || c.task.mode === "pixel" ? c.round
 function worthNow(c, at = c.now) {
   const t = c.task, l = levelOf(c) ?? 0;
   if (t.mode === "link") return LINK_POINTS[l];
-  if (t.mode === "pixel") return PIXEL_POINTS[l];
+  if (t.mode === "pixel") return pixelPts(c.rules)[l];
   if (t.mode === "sound") return SOUND_POINTS[l];
   if (t.mode === "twist") {
     const left = bzOf(c)?.left ?? (c.round.deadline !== null ? c.round.deadline - at : c.round.pausedLeft ?? 0);
@@ -37217,7 +37236,7 @@ var sameJson = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
 var nm2 = (c, pid) => c.players.find((p) => p.id === pid)?.name ?? "?";
 var balanceOf = (c, pid) => c.room.players.find((p) => p.id === pid)?.score ?? 0;
 var GEO_SECONDS = 60;
-var geoSeconds = (c) => c.task.practice ? c.task.seconds : Math.max(GEO_SECONDS, c.task.seconds);
+var geoSeconds = (c) => c.task.practice ? c.task.seconds : Math.max(c.rules?.geoOwnTime ? 0 : GEO_SECONDS, c.task.seconds);
 var geo = {
   maxPoints: (t) => t.points,
   begin(c) {
@@ -37398,7 +37417,7 @@ var maxBetOf = (balance) => Math.max(0, Math.floor(balance / 2));
 var betsOf = (c) => c.rules?.estimateBets?.length ? c.rules.estimateBets : c.task.bets;
 var bonusOf = (c) => Math.max(0, c.rules?.estimateBonus ?? 0);
 var estimate = {
-  maxPoints: (t) => t.points + Math.max(...t.bets),
+  maxPoints: (t, r2) => t.points + Math.max(...r2?.estimateBets?.length ? r2.estimateBets : t.bets),
   begin(c) {
     c.setStage("open", c.task.seconds);
   },
@@ -37422,7 +37441,7 @@ var estimate = {
       const target = String(payload?.target ?? "");
       if (!Number.isInteger(amount) || amount < 0) return err6("invalid_bet");
       if (amount > 0) {
-        if (amount > maxBetOf(balanceOf(c, pid))) return err6("not_enough_points");
+        if (c.rules?.betsFixed ? !betsOf(c).includes(amount) : amount > maxBetOf(balanceOf(c, pid))) return err6(c.rules?.betsFixed ? "invalid_bet" : "not_enough_points");
         if (c.round.pm[target]?.guess === void 0) return err6("invalid_target");
       }
       const val = { amount, target: amount > 0 ? target : null };
@@ -37453,7 +37472,7 @@ var estimate = {
       if (!b2 || b2.amount <= 0) continue;
       const have = balanceOf(c, p.id) + (res[p.id]?.points ?? 0) + (res[p.id]?.best ? bonus : 0);
       const won = winners.includes(b2.target);
-      const delta = won ? b2.amount : -Math.min(b2.amount, Math.max(0, have));
+      const delta = won ? b2.amount : c.rules?.betsFixed ? -b2.amount : -Math.min(b2.amount, Math.max(0, have));
       entries.push({ pid: p.id, delta, label: `${won ? "Einsatz gewonnen" : "Einsatz verloren"} (${b2.amount} auf ${nm2(c, b2.target)})` });
       bets.push({ pid: p.id, target: b2.target, amount: b2.amount, won, delta });
     }
@@ -37492,7 +37511,8 @@ var estimate = {
       base.mine = c.round.pm[a.pid] ?? {};
       base.balance = balanceOf(c, a.pid);
       base.allowance = base.balance;
-      base.maxBet = maxBetOf(base.balance);
+      base.maxBet = c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance);
+      if (c.rules?.betsFixed) base.steps = betsOf(c);
     }
     if (a.role === "host") base.solution = `${t.answer} ${t.unit}`;
     return base;
@@ -37689,7 +37709,7 @@ var blankPairs = () => new Array(MATCH_PAIRS).fill(-1);
 var matchKey = (m) => m.R.map((i2) => m.L.indexOf(i2));
 var matchMix = (c) => c.round.m?.L ? c.round.m : { L: Array.from({ length: MATCH_PAIRS }, (_2, i2) => i2), R: c.task.order };
 var match = {
-  maxPoints: () => MATCH_PAIRS * MATCH_PAIR_POINTS + 100,
+  maxPoints: (_2, r2) => (r2?.matchPoints ?? MATCH_PAIRS * MATCH_PAIR_POINTS) + (r2?.matchBonus?.[0] ?? 100),
   begin(c) {
     c.round.m = mixFresh(c, () => ({ L: mixed(MATCH_PAIRS), R: mixed(MATCH_PAIRS) }), (x3) => matchKey(x3).join(), (x3) => {
       const k2 = matchKey(x3);
@@ -37721,13 +37741,13 @@ var match = {
   },
   score(c) {
     const t = c.task, mx = matchMix(c), key = matchKey(mx), full = (c.round.stageSeconds ?? t.seconds) * 1e3;
-    const fast = speedBonus(c.players.flatMap((p) => {
+    const all = c.players.flatMap((p) => {
       const pm = c.round.pm[p.id];
       return scoreMatch(pm?.pairs, key).correct === MATCH_PAIRS ? [{ pid: p.id, ms: pm.ms ?? full }] : [];
-    }), c.players.length);
+    }), fast = c.rules?.matchBonus ? placeBonus(all, c.rules.matchBonus) : speedBonus(all, c.players.length);
     const rows = c.players.map((p) => {
       const pm = c.round.pm[p.id];
-      const r2 = scoreMatch(pm?.pairs, key);
+      const r2 = scoreMatch(pm?.pairs, key, c.rules?.matchPoints);
       return { pid: p.id, submitted: !!pm && pm.pairs.some((x3) => x3 >= 0), final: !!pm?.final, pairs: pm?.pairs ?? blankPairs(), marks: r2.rows, correct: r2.correct, ms: pm?.ms ?? null, bonus: fast[p.id]?.bonus ?? 0, speed: fast[p.id]?.place ?? null, points: r2.points + (fast[p.id]?.bonus ?? 0) };
     });
     return {
@@ -37841,6 +37861,7 @@ var link = {
     if ((st === "review" || st === "locked") && a.role === "host") base.groups = linkGroups(c);
     if (a.role === "host") {
       base.solution = t.answer;
+      base.also = t.accept;
       base.validNames = [t.answer];
     }
     return base;
@@ -37882,7 +37903,7 @@ var vote = {
     const t = c.task;
     const counts = voteVotes(c);
     const max2 = Math.max(0, ...Object.values(counts).map((v2) => v2.length));
-    const winners = max2 >= 2 ? Object.entries(counts).filter(([, v2]) => v2.length === max2).map(([k2]) => k2) : [];
+    const top = max2 >= 2 ? Object.entries(counts).filter(([, v2]) => v2.length === max2).map(([k2]) => k2) : [], tie = !!c.rules?.voteClear && top.length > 1, winners = tie ? [] : top;
     const rows = c.players.map((p) => {
       const tg = c.round.pm[p.id]?.target ?? null;
       const ok = !!tg && winners.includes(tg);
@@ -37898,6 +37919,7 @@ var vote = {
         winners,
         max: max2,
         noConsensus: winners.length === 0,
+        ...tie ? { tie } : {},
         candidate: cn ?? null,
         counts: [...c.players.map((p) => ({ pid: p.id, votes: (counts[p.id] ?? []).length, voters: counts[p.id] ?? [] })), ...cand.map((x3) => ({ pid: x3.pid, name: x3.name, host: true, votes: (counts[x3.pid] ?? []).length, voters: counts[x3.pid] ?? [] }))].sort((a, b2) => b2.votes - a.votes),
         rows
@@ -39410,7 +39432,7 @@ var Engine = class _Engine {
       deadline: r2.deadline,
       pausedLeft: r2.pausedLeft,
       stageSeconds: r2.stageSeconds,
-      points: c.task.mode === "unique" && c.rules?.uniquePoints ? c.rules.uniquePoints : mode.maxPoints(c.task),
+      points: c.task.mode === "unique" && c.rules?.uniquePoints ? c.rules.uniquePoints : mode.maxPoints(c.task, c.rules),
       data,
       reveal,
       ...buzzer ? { buzzer } : {},

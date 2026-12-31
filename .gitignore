@@ -7,3 +7,4 @@ data/
 .env
 .env.local
 release-out/
+release/privat/

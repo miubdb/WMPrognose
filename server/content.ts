@@ -28,12 +28,14 @@ const J = <T>(s: string) => JSON.parse(s) as T;
 
 export interface PackData { name: string; description: string; categoryIds: string[]; surprise: string; final: string; rules: FullRules; /** fester Showablauf (optional) */ show?: ShowStep[]; /** Spielgruppe, für die der Abend gedacht ist */ group?: string; /** Vorlage: taucht nur beim Erstellen auf, nicht beim Starten */ template?: boolean }
 export interface Play { group: string | null; name: string | null; at: number; who: string[]; practice?: boolean }
-export type FullRules = Required<Omit<PackRules, 'format' | 'teams' | 'hostName'>> & Pick<PackRules, 'format' | 'teams' | 'hostName'>;
+type OptRule = 'format' | 'teams' | 'hostName' | 'geoOwnTime' | 'matchPoints' | 'matchBonus' | 'pixelPoints' | 'voteClear' | 'betsFixed';
+export type FullRules = Required<Omit<PackRules, OptRule>> & Pick<PackRules, OptRule>;
 export const DEFAULT_RULES: FullRules = { startCredit: 200, maxFootball: 2, maxPerMode: 2, rankVariant: 'task', showTitle: 'JANIQUIZITION', winnerTitle: 'JANIQUIZITION-Champion', tasksPerMode: 4, estimateBets: [], estimateBonus: 0, tagline: '', winnerLine: '', boardTitle: '', uniquePoints: 0, boardEveryRound: false };
 
 export function normalizePack(raw: any): PackData {
   const r = raw ?? {};
   const s = (v: unknown, m: number) => (typeof v === 'string' ? v.trim().slice(0, m) : '');
+  const pts = (v: unknown, len: number) => (Array.isArray(v) && v.length === len && v.every(x => Number.isInteger(x) && x >= 0 && x <= 1000) ? (v as number[]) : null);
   const n = (v: unknown, d: number, lo: number, hi: number) => { const x = Math.trunc(Number(v)); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
   return {
     name: s(r.name, 60), description: s(r.description, 300), categoryIds: Array.isArray(r.categoryIds) ? [...new Set<string>(r.categoryIds.map((x: unknown) => s(x, 80)).filter(Boolean))].slice(0, 20) : [],
@@ -41,7 +43,9 @@ export function normalizePack(raw: any): PackData {
     ...(Array.isArray(r.show) && r.show.length ? { show: r.show.slice(0, 40).map((x: any): ShowStep | null => (x?.k === 'board' ? { k: 'board' } : (x?.k === 'round' || x?.k === 'surprise' || x?.k === 'final') && s(x.cat, 80) ? { k: x.k, cat: s(x.cat, 80) } : null)).filter((x: ShowStep | null): x is ShowStep => !!x) } : {}),
     rules: { startCredit: n(r.rules?.startCredit, DEFAULT_RULES.startCredit, 0, 1000), maxFootball: n(r.rules?.maxFootball, DEFAULT_RULES.maxFootball, 0, 20), maxPerMode: n(r.rules?.maxPerMode, DEFAULT_RULES.maxPerMode, 1, 10), rankVariant: ['task', 'sequence', 'sort'].includes(r.rules?.rankVariant) ? r.rules.rankVariant : DEFAULT_RULES.rankVariant, showTitle: s(r.rules?.showTitle, 40) || DEFAULT_RULES.showTitle, winnerTitle: s(r.rules?.winnerTitle, 40) || DEFAULT_RULES.winnerTitle, tasksPerMode: n(r.rules?.tasksPerMode, DEFAULT_RULES.tasksPerMode, 3, 12), ...(['wall', 'random'].includes(r.rules?.format) ? { format: r.rules.format } : {}), ...(n(r.rules?.teams, 0, 0, 4) > 1 ? { teams: n(r.rules.teams, 0, 0, 4) } : {}), ...(s(r.rules?.hostName, 40) ? { hostName: s(r.rules.hostName, 40) } : {}),
       estimateBets: Array.isArray(r.rules?.estimateBets) ? [...new Set<number>(r.rules.estimateBets.map((x: unknown) => Math.trunc(Number(x))).filter((x: number) => Number.isFinite(x) && x >= 0 && x <= 1000))].sort((a: number, b: number) => a - b).slice(0, 5) : [],
-      estimateBonus: n(r.rules?.estimateBonus, 0, 0, 500), tagline: s(r.rules?.tagline, 80), winnerLine: s(r.rules?.winnerLine, 80), boardTitle: s(r.rules?.boardTitle, 30), uniquePoints: n(r.rules?.uniquePoints, 0, 0, 1000), boardEveryRound: r.rules?.boardEveryRound === true },
+      estimateBonus: n(r.rules?.estimateBonus, 0, 0, 500), tagline: s(r.rules?.tagline, 80), winnerLine: s(r.rules?.winnerLine, 80), boardTitle: s(r.rules?.boardTitle, 30), uniquePoints: n(r.rules?.uniquePoints, 0, 0, 1000), boardEveryRound: r.rules?.boardEveryRound === true,
+      ...(r.rules?.geoOwnTime === true ? { geoOwnTime: true } : {}), ...(r.rules?.voteClear === true ? { voteClear: true } : {}), ...(r.rules?.betsFixed === true ? { betsFixed: true } : {}),
+      ...(n(r.rules?.matchPoints, 0, 0, 1000) ? { matchPoints: n(r.rules.matchPoints, 0, 0, 1000) } : {}), ...(pts(r.rules?.matchBonus, 3) ? { matchBonus: r.rules.matchBonus } : {}), ...(pts(r.rules?.pixelPoints, 5) ? { pixelPoints: r.rules.pixelPoints } : {}) },
   };
 }
 
@@ -66,6 +70,8 @@ export class ContentService {
   private get db() { return this.store.db; }
   private setting(k: string): string | null { return (this.db.prepare('SELECT value FROM settings WHERE key=?').get(k) as any)?.value ?? null; }
   private setSetting(k: string, v: string) { this.db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, v); }
+  /** Dauerhafter Merker „schon erledigt“ (lesen oder setzen). */
+  flag(k: string, v?: string): string | null { if (v !== undefined) this.setSetting(k, v); return this.setting(k); }
   private depth = 0;
   tx<T>(fn: () => T): T {
     if (this.depth++ > 0) { try { return fn(); } finally { this.depth--; } }

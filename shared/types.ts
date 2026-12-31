@@ -181,6 +181,16 @@ export interface PackRules {
   tagline?: string; winnerLine?: string; boardTitle?: string;
   /** EINZIGARTIG: Punkte für eine einmalige gültige Antwort (0 = je Frage) */
   uniquePoints?: number;
+  /** WO ZUR HÖLLE: die Zeit der Frage gilt auch unter 60 Sekunden */
+  geoOwnTime?: boolean;
+  /** MATCHMAKER: Punkte für alle Paare (anteilig je Paar) und fester Tempo-Bonus nach Platz, nur für vollständig richtige Lösungen */
+  matchPoints?: number; matchBonus?: number[];
+  /** PIXELPANIK: Punkte je Bildstufe (fünf Werte) */
+  pixelPoints?: number[];
+  /** KONSENS: Punkte nur bei einer eindeutig meistgewählten Person, Gleichstand an der Spitze bringt nichts */
+  voteClear?: boolean;
+  /** SETZ AUF MICH: nur die festen Einsatzstufen, dafür unabhängig vom Punktestand (auch ins Minus) */
+  betsFixed?: boolean;
   /** Fester Ablauf: nach jeder Runde automatisch ein Zwischenstand („Marktwert-Update“) */
   boardEveryRound?: boolean;
   /** KONSENS: Name des Showmasters, wenn er zur Wahl stehen soll (spielt nicht mit, bekommt keine Punkte) */

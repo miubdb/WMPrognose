@@ -94,3 +94,9 @@ Das mitgelieferte Paket „Standardpaket – Spieleabend“ (`standard-2`) ist b
 - Neue Tabellen `groups` (Spielgruppen) und `plays` (wirklich aufgelöste Fragen). Beide entstehen beim Start per `CREATE TABLE IF NOT EXISTS`, vorhandene Zeilen werden nicht angefasst. Testshows schreiben nichts in `plays`.
 - `CategoryData.probes` legt Proben je Runde fest. Fehlt das Feld, gilt weiter `practice` an der Frage.
 - Neue mitgelieferte Fragen: `LIBRARY.rev` erhöhen und die IDs in `since` eintragen, sonst kämen gelöschte Fragen zurück.
+
+## Seit 1.0.0-rc1
+
+- Regeln je Abend (`PackRules`): `geoOwnTime`, `matchPoints`/`matchBonus`, `pixelPoints`, `voteClear`, `betsFixed`. Ohne Eintrag gilt überall das bisherige Verhalten. Im Admin nicht einstellbar, sie bleiben beim Speichern aber erhalten.
+- `server/patch.ts`: einmalige, gesicherte Anpassung eines Abends aus `app/anpassung.json`. Die Datei liegt lokal in `release/privat/` (nicht im Repository) und kommt nur mit `--test` ins ZIP.
+- Der Moderator sieht bei Die Verbindung und Pixelpanik auch die weiteren gültigen Antworten.

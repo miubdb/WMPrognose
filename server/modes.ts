@@ -4,7 +4,7 @@ import { randomInt } from 'node:crypto';
 import type { PlayerRec, Room, RoundState } from './model';
 import {
   scoreGeo, scoreRank, scoreRankExact, rankVariantOf, rankSortSeconds, rankPairDetail, scoreEstimate, scoreGlitch, scoreCode, codeMatches, groupUnique, scoreUnique, rankPairs,
-  scoreMatch, speedBonus, clueSecs, validMatching, MATCH_PAIRS, MATCH_PAIR_POINTS, LINK_POINTS, linkMatch,
+  scoreMatch, speedBonus, placeBonus, clueSecs, validMatching, MATCH_PAIRS, MATCH_PAIR_POINTS, LINK_POINTS, linkMatch,
 } from '../shared/scoring';
 import { normText } from '../shared/util';
 import { NEW_MODES } from './newmodes';
@@ -40,7 +40,7 @@ export interface ModeImpl {
   score(c: Ctx): { entries: Draft[]; reveal: any };
   view(c: Ctx, a: Audience): any;
   /** Budget der Aufgabe (Maximalpunkte) */
-  maxPoints(t: TaskDef): number;
+  maxPoints(t: TaskDef, rules?: Ctx['rules']): number;
   /** Vorschlag für Sonderrollen (Duellanten, Entschärfer, Hochstapler) – der Showmaster kann ihn vor dem Start ändern */
   propose?(c: Ctx): { kind: string; need: number; pids: string[] } | null;
   /** wird auf allen Spielern erwartet, damit "alle fertig" gilt */
@@ -60,7 +60,7 @@ const balanceOf = (c: Ctx, pid: string) => c.room.players.find(p => p.id === pid
 // =====================================================================
 /** Alle regulären Geo-Fragen: 60 Sekunden (Finale behält die hinterlegte Zeit, mindestens 60). */
 export const GEO_SECONDS = 60;
-const geoSeconds = (c: Ctx) => c.task.practice ? (c.task as GeoTask).seconds : Math.max(GEO_SECONDS, (c.task as GeoTask).seconds);
+const geoSeconds = (c: Ctx) => c.task.practice ? (c.task as GeoTask).seconds : Math.max(c.rules?.geoOwnTime ? 0 : GEO_SECONDS, (c.task as GeoTask).seconds);
 const geo: ModeImpl = {
   maxPoints: t => (t as GeoTask).points,
   begin(c) { c.setStage('open', geoSeconds(c)); },
@@ -228,7 +228,7 @@ export const maxBetOf = (balance: number) => Math.max(0, Math.floor(balance / 2)
 const betsOf = (c: Ctx) => (c.rules?.estimateBets?.length ? c.rules.estimateBets : (c.task as EstimateTask).bets);
 const bonusOf = (c: Ctx) => Math.max(0, c.rules?.estimateBonus ?? 0);
 const estimate: ModeImpl = {
-  maxPoints: t => (t as EstimateTask).points + Math.max(...(t as EstimateTask).bets),
+  maxPoints: (t, r) => (t as EstimateTask).points + Math.max(...(r?.estimateBets?.length ? r.estimateBets : (t as EstimateTask).bets)),
   begin(c) { c.setStage('open', (c.task as EstimateTask).seconds); },
   advance(c) {
     const t = c.task as EstimateTask;
@@ -250,7 +250,7 @@ const estimate: ModeImpl = {
       const target = String(payload?.target ?? '');
       if (!Number.isInteger(amount) || amount < 0) return err('invalid_bet');
       if (amount > 0) {
-        if (amount > maxBetOf(balanceOf(c, pid))) return err('not_enough_points');   // Limit: 50 % des aktuellen Punktestands (abgerundet)
+        if (c.rules?.betsFixed ? !betsOf(c).includes(amount) : amount > maxBetOf(balanceOf(c, pid))) return err(c.rules?.betsFixed ? 'invalid_bet' : 'not_enough_points');   // sonst höchstens 50 % des aktuellen Punktestands (abgerundet)
         if (c.round.pm[target]?.guess === undefined) return err('invalid_target');
       }
       const val = { amount, target: amount > 0 ? target : null };
@@ -281,7 +281,7 @@ const estimate: ModeImpl = {
       if (!b || b.amount <= 0) continue;
       const have = balanceOf(c, p.id) + (res[p.id]?.points ?? 0) + (res[p.id]?.best ? bonus : 0);
       const won = winners.includes(b.target);
-      const delta = won ? b.amount : -Math.min(b.amount, Math.max(0, have));
+      const delta = won ? b.amount : c.rules?.betsFixed ? -b.amount : -Math.min(b.amount, Math.max(0, have));
       entries.push({ pid: p.id, delta, label: `${won ? 'Einsatz gewonnen' : 'Einsatz verloren'} (${b.amount} auf ${nm(c, b.target)})` });
       bets.push({ pid: p.id, target: b.target, amount: b.amount, won, delta });
     }
@@ -321,7 +321,7 @@ const estimate: ModeImpl = {
     if (a.role === 'player' && a.pid) {
       base.mine = c.round.pm[a.pid] ?? {};
       base.balance = balanceOf(c, a.pid);
-      base.allowance = base.balance; base.maxBet = maxBetOf(base.balance);
+      base.allowance = base.balance; base.maxBet = c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance); if (c.rules?.betsFixed) base.steps = betsOf(c);
     }
     if (a.role === 'host') base.solution = `${t.answer} ${t.unit}`;
     return base;
@@ -506,7 +506,7 @@ const blankPairs = () => new Array(MATCH_PAIRS).fill(-1) as number[];
 const matchKey = (m: { L: number[]; R: number[] }) => m.R.map(i => m.L.indexOf(i));
 export const matchMix = (c: { round: RoundState; task: TaskDef }): { L: number[]; R: number[] } => c.round.m?.L ? c.round.m : { L: Array.from({ length: MATCH_PAIRS }, (_, i) => i), R: (c.task as MatchTask).order };
 const match: ModeImpl = {
-  maxPoints: () => MATCH_PAIRS * MATCH_PAIR_POINTS + 100,
+  maxPoints: (_, r) => (r?.matchPoints ?? MATCH_PAIRS * MATCH_PAIR_POINTS) + (r?.matchBonus?.[0] ?? 100),
   begin(c) {
     // Beide Spalten unabhängig gemischt; höchstens ein Paar liegt zufällig auf gleicher Höhe
     c.round.m = mixFresh(c, () => ({ L: mixed(MATCH_PAIRS), R: mixed(MATCH_PAIRS) }), x => matchKey(x).join(), x => { const k = matchKey(x); return k.filter((v, i) => v === i).length <= 1 && k.some((v, i) => v !== MATCH_PAIRS - 1 - i); }); c.setStage('open', (c.task as MatchTask).seconds); },
@@ -527,10 +527,10 @@ const match: ModeImpl = {
   complete(c) { return c.round.stage === 'open' && c.players.length > 0 && c.players.every(p => !!c.round.pm[p.id]?.final); },
   score(c) {
     const t = c.task as MatchTask, mx = matchMix(c), key = matchKey(mx), full = (c.round.stageSeconds ?? t.seconds) * 1000;
-    const fast = speedBonus(c.players.flatMap(p => { const pm = c.round.pm[p.id]; return scoreMatch(pm?.pairs, key).correct === MATCH_PAIRS ? [{ pid: p.id, ms: pm.ms ?? full }] : []; }), c.players.length);
+    const all = c.players.flatMap(p => { const pm = c.round.pm[p.id]; return scoreMatch(pm?.pairs, key).correct === MATCH_PAIRS ? [{ pid: p.id, ms: pm.ms ?? full }] : []; }), fast = c.rules?.matchBonus ? placeBonus(all, c.rules.matchBonus) : speedBonus(all, c.players.length);
     const rows = c.players.map(p => {
       const pm = c.round.pm[p.id];
-      const r = scoreMatch(pm?.pairs, key);
+      const r = scoreMatch(pm?.pairs, key, c.rules?.matchPoints);
       return { pid: p.id, submitted: !!pm && pm.pairs.some((x: number) => x >= 0), final: !!pm?.final, pairs: (pm?.pairs ?? blankPairs()) as number[], marks: r.rows, correct: r.correct, ms: pm?.ms ?? null, bonus: fast[p.id]?.bonus ?? 0, speed: fast[p.id]?.place ?? null, points: r.points + (fast[p.id]?.bonus ?? 0) };
     });
     return {
@@ -624,7 +624,7 @@ const link: ModeImpl = {
     if (a.role === 'player' && a.pid) base.mine = c.round.pm[a.pid] ? { answer: c.round.pm[a.pid].answer, level: c.round.pm[a.pid].level } : null;
     // Antworten bleiben bis zur Auflösung verborgen – nur der Showmaster sieht sie zur Prüfung
     if ((st === 'review' || st === 'locked') && a.role === 'host') base.groups = linkGroups(c);
-    if (a.role === 'host') { base.solution = t.answer; base.validNames = [t.answer]; }
+    if (a.role === 'host') { base.solution = t.answer; base.also = t.accept; base.validNames = [t.answer]; }
     return base;
   },
 };
@@ -661,12 +661,12 @@ const vote: ModeImpl = {
     const counts = voteVotes(c);
     const max = Math.max(0, ...Object.values(counts).map(v => v.length));
     // Konsens nur ab zwei Stimmen; bei Gleichstand zählen alle Spitzenwahlen (jede hat dann mindestens zwei Stimmen). Einzelstimmen für alle = 0 Punkte.
-    const winners = max >= 2 ? Object.entries(counts).filter(([, v]) => v.length === max).map(([k]) => k) : [];
+    const top = max >= 2 ? Object.entries(counts).filter(([, v]) => v.length === max).map(([k]) => k) : [], tie = !!c.rules?.voteClear && top.length > 1, winners = tie ? [] : top;
     const rows = c.players.map(p => { const tg = c.round.pm[p.id]?.target ?? null; const ok = !!tg && winners.includes(tg); return { pid: p.id, target: tg, correct: ok, points: ok ? t.points : 0 }; });
     const cn = candOf(c), cand = cn ? [{ pid: HOST_CANDIDATE, name: cn, host: true }] : [];
     return {
       entries: rows.filter(r => r.target).map(r => ({ pid: r.pid, delta: r.points, label: r.correct ? `Konsens: ${r.target === HOST_CANDIDATE ? cn : nm(c, r.target!)}` : 'kein Konsens' })),
-      reveal: { prompt: t.prompt, explain: t.explain, points: t.points, winners, max, noConsensus: winners.length === 0, candidate: cn ?? null,
+      reveal: { prompt: t.prompt, explain: t.explain, points: t.points, winners, max, noConsensus: winners.length === 0, ...(tie ? { tie } : {}), candidate: cn ?? null,
         counts: [...c.players.map(p => ({ pid: p.id, votes: (counts[p.id] ?? []).length, voters: counts[p.id] ?? [] })), ...cand.map(x => ({ pid: x.pid, name: x.name, host: true, votes: (counts[x.pid] ?? []).length, voters: counts[x.pid] ?? [] }))].sort((a, b) => b.votes - a.votes), rows },
     };
   },

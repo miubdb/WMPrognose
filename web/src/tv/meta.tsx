@@ -4,7 +4,7 @@ import type { RoundView } from '../../../shared/types';
 export interface GameMeta { name: string; tint: string; rules: string[]; tell: string }
 export const META: Record<string, GameMeta> = {
   geo: { name: 'Wo zur Hölle?', tint: '#12384a', rules: ['Setz deinen Pin auf die Karte.', 'Bis zum Absenden darfst du ihn verschieben.', 'Je näher dran, desto mehr Punkte.'], tell: 'Setz deinen Pin auf die Karte.' },
-  match: { name: 'Matchmaker', tint: '#3d1d4c', rules: ['Sechs links, sechs rechts.', 'Verbinde, was zusammengehört.', '50 Punkte je Paar. Alles richtig? Dann gibt es Bonus für Tempo.'], tell: 'Verbinde, was zusammengehört.' },
+  match: { name: 'Matchmaker', tint: '#3d1d4c', rules: ['Sechs links, sechs rechts.', 'Verbinde, was zusammengehört.', 'Punkte gibt es für jedes Paar. Alles richtig? Dann gibt es Bonus für Tempo.'], tell: 'Verbinde, was zusammengehört.' },
   rank: { name: 'Sortier’s!', tint: '#1c2f58', rules: ['Fünf Karten liegen durcheinander.', 'Bring sie in die richtige Reihenfolge.', 'Jeder richtige Platz zählt. Alles richtig? Dann gibt es Bonus für Tempo.'], tell: 'Bring die Karten in die richtige Reihenfolge.' },
   unique: { name: 'Einzigartig', tint: '#4a3310', rules: ['Nenne eine richtige Antwort.', 'Punkte gibt es nur, wenn kein anderer sie nennt.', 'Doppelt oder falsch: leer ausgegangen.'], tell: 'Nenne eine richtige Antwort, auf die sonst keiner kommt.' },
   glitch: { name: 'Glitch', tint: '#123f3b', rules: ['Merk dir das Bild ganz genau.', 'Dann verändert sich etwas.', 'Tippe am Handy auf die Stelle.'], tell: 'Merk dir das Bild auf dem Fernseher.' },

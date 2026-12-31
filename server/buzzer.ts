@@ -6,7 +6,7 @@
 // Liegen Drücke näher beieinander, als sich messen lässt, entscheidet das Los – nie der Punktestand.
 import { randomInt } from 'node:crypto';
 import type { BuzzerOpts, BuzzerView, TaskDef } from '../shared/types';
-import { LINK_POINTS, PIXEL_POINTS, SOUND_POINTS, twistPoints } from '../shared/scoring';
+import { LINK_POINTS, pixelPts, SOUND_POINTS, twistPoints } from '../shared/scoring';
 import { DEFAULT_BUZZER } from '../shared/validate';
 import type { Audience, Ctx, ModeImpl, SubmitResult } from './modes';
 
@@ -33,7 +33,7 @@ const levelOf = (c: Ctx): number | null => c.task.mode === 'link' || c.task.mode
 export function worthNow(c: Ctx, at = c.now): number {
   const t = c.task as TaskDef, l = levelOf(c) ?? 0;
   if (t.mode === 'link') return LINK_POINTS[l];
-  if (t.mode === 'pixel') return PIXEL_POINTS[l];
+  if (t.mode === 'pixel') return pixelPts(c.rules)[l];
   if (t.mode === 'sound') return SOUND_POINTS[l];
   if (t.mode === 'twist') { const left = bzOf(c)?.left ?? (c.round.deadline !== null ? c.round.deadline - at : c.round.pausedLeft ?? 0); return twistPoints(t.points, Math.max(0, t.seconds * 1000 - left), t.seconds); }
   return 0;

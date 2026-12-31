@@ -11,7 +11,7 @@ import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const NODE_VERSION = process.env.NODE_VERSION || (await (await fetch('https://nodejs.org/dist/index.json')).json()).find(x => x.lts).version;   // neueste LTS
 // --test: eigener Ordner und Dateiname, damit eine Testversion nie eine bestehende Installation überschreibt
-const TEST = process.argv.includes('--test'), DIR = TEST ? 'JANIQUIZITION-Testversion' : 'JANIQUIZITION', ZIP = TEST ? 'JANIQUIZITION-Testversion-Windows.zip' : 'JANIQUIZITION-Windows.zip', VERSION = pkg.version + (TEST ? '-test4' : '');
+const TEST = process.argv.includes('--test'), VERSION = pkg.version + (TEST ? '-rc1' : ''), DIR = TEST ? `JANIQUIZITION-${VERSION}` : 'JANIQUIZITION', ZIP = DIR + '-Windows.zip';
 const OUT = 'release-out', STAGE = join(OUT, DIR), CACHE = join(OUT, '.cache');
 rmSync(STAGE, { recursive: true, force: true }); mkdirSync(STAGE, { recursive: true }); mkdirSync(CACHE, { recursive: true });
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { stdio: 'inherit' }); if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} fehlgeschlagen`); };
@@ -30,6 +30,8 @@ await build({ ...common, entryPoints: ['scripts/build-maps.mjs'], outfile: join(
 for (const f of ['reset-admin.mjs', 'restore-backup.mjs', 'update.mjs']) cpSync(join('scripts', f), join(STAGE, 'app', f));
 // Kartenprogramm außerhalb des Projekts starten: Hier darf kein node_modules in der Nähe aushelfen.
 { const t = mkdtempSync(join(tmpdir(), 'jq-karte-')); cpSync(join(STAGE, 'app/karte-laden.mjs'), join(t, 'karte-laden.mjs')); const r = spawnSync(process.execPath, [join(t, 'karte-laden.mjs'), '--pruefen'], { cwd: t, stdio: 'inherit' }); rmSync(t, { recursive: true, force: true }); if (r.status !== 0) throw new Error('Kartenprogramm ist unvollständig gebündelt'); }
+// Persönliche Anpassung eines Abends: liegt nur lokal (release/privat, nicht im Repository) und kommt nie in ein öffentliches Release
+if (TEST && existsSync('release/privat/anpassung.json')) { cpSync('release/privat/anpassung.json', join(STAGE, 'app/anpassung.json')); console.log('• enthält die persönliche Anpassung: nicht öffentlich weitergeben'); }
 mkdirSync(join(STAGE, 'app/mapdata')); cpSync('web/src/mapdata/detail.json', join(STAGE, 'app/mapdata/detail.json'));
 
 // 3) Node-Laufzeit für Windows (x64), Prüfsumme gegen nodejs.org

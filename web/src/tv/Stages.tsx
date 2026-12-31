@@ -125,7 +125,7 @@ function Sound(p: SP) {
 function Vote({ view, round }: SP) {
   const d = round.data, rev = round.reveal; if (!rev) return <Q t={d.prompt} />;
   const list = rev.counts.filter((c: any) => c.votes > 0), max = Math.max(1, rev.max);
-  return <Two cols="38% 1fr"><Fit><h2 className="q">{rev.prompt}</h2><p className="gold">{rev.noConsensus ? 'Kein Konsens, keine Punkte.' : rev.winners.length > 1 ? 'Gleichstand an der Spitze, beide zählen.' : 'Konsens gefunden!'}</p></Fit>
+  return <Two cols="38% 1fr"><Fit><h2 className="q">{rev.prompt}</h2><p className="gold">{rev.tie ? 'Gleichstand an der Spitze, keine Punkte.' : rev.noConsensus ? 'Kein Konsens, keine Punkte.' : rev.winners.length > 1 ? 'Gleichstand an der Spitze, beide zählen.' : 'Konsens gefunden!'}</p></Fit>
     <div className="vb">{list.map((c: any, i: number) => { const p = pl(view, c.pid); return <div key={c.pid} className={rev.winners.includes(c.pid) ? 'win' : ''} style={{ ['--c' as any]: p ? accent(p.avatar) : '#d9d6e3', animationDelay: `${(list.length - 1 - i) * 0.5}s` }}><span className="fa">{p ? <Avatar a={p.avatar} size="100%" /> : <Icon n="users" size="100%" />}</span><One className="show vn" size={48}>{(c.host ? c.name : p?.name) ?? ''}</One><div><i style={{ width: `${(c.votes / max) * 100}%` }} /></div><em className="show">{c.votes}</em></div>; })}</div></Two>;
 }
 /** Reihenfolge der Auflösung: erst die Wahrheit, dann jede Lüge, auf die jemand hereingefallen ist (die erfolgreichste zuletzt). */

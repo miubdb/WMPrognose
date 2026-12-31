@@ -1,6 +1,6 @@
 // Reine Wertungsfunktionen – serverseitig verwendet und einzeln getestet.
 import { haversineKm, normText, levenshtein, fuzzyLimit } from './util';
-import type { GlitchZone, UniqueTask } from './types';
+import type { GlitchZone, PackRules, UniqueTask } from './types';
 
 /** Basistabelle für 7 Spieler (Platz 1..7). */
 export const GEO_TABLE = [1, 0.8, 0.65, 0.5, 0.35, 0.2, 0.1];
@@ -15,6 +15,10 @@ export function speedBonus(solved: { pid: string; ms: number }[], players: numbe
   let first = 0, place = 1;
   s.forEach((x, i) => { if (i === 0 || x.ms - first > TIE_MS) { first = x.ms; place = i + 1; } out[x.pid] = { place, bonus: Math.max(0, Math.round(step * (players - place))) }; });
   return out;
+}
+/** Fester Bonus nach Platz (z. B. 50/30/15). Exakt gleiche Zeit = gleicher Platz und gleicher Bonus, der nächste Platz entfällt. */
+export function placeBonus(solved: { pid: string; ms: number }[], steps: number[]): Record<string, { bonus: number; place: number }> {
+  return Object.fromEntries(rankAscending(solved.map(x => ({ pid: x.pid, value: x.ms }))).map(r => [r.pid, { place: r.place, bonus: steps[r.place - 1] ?? 0 }]));
 }
 export function placeFactor(table: number[], place: number, n: number): number {
   if (n <= 1) return table[0];
@@ -167,7 +171,7 @@ export function codeMatches(input: string, answers: string[]): boolean {
 export const MATCH_PAIR_POINTS = 50;
 export const MATCH_PAIRS = 6;
 /** pairs[i] = Anzeigeposition in der rechten Spalte, die der Spieler dem linken Begriff i zugeordnet hat (-1 = keine). order[pos] = Index des richtigen linken Begriffs. */
-export function scoreMatch(pairs: number[] | undefined, order: number[]) {
+export function scoreMatch(pairs: number[] | undefined, order: number[], total = MATCH_PAIRS * MATCH_PAIR_POINTS) {
   const rows: boolean[] = [];
   let correct = 0;
   for (let i = 0; i < MATCH_PAIRS; i++) {
@@ -175,7 +179,7 @@ export function scoreMatch(pairs: number[] | undefined, order: number[]) {
     const ok = Number.isInteger(pos) && pos >= 0 && pos < order.length && order[pos] === i;
     rows.push(ok); if (ok) correct++;
   }
-  return { correct, points: correct * MATCH_PAIR_POINTS, rows };
+  return { correct, points: Math.round(total * correct / MATCH_PAIRS), rows };
 }
 /** Prüft Form und Eindeutigkeit (1:1) einer Zuordnung. */
 export function validMatching(pairs: unknown, n = MATCH_PAIRS): pairs is number[] {
@@ -347,6 +351,7 @@ export function twistPoints(points: number, elapsedMs: number, seconds: number):
 
 // ---------- Neue Spiele (Punktetabellen, eine Quelle für Server, Anzeige und Tests)
 export const PIXEL_POINTS = [300, 240, 180, 120, 60];
+export const pixelPts = (r?: PackRules) => (r?.pixelPoints?.length === 5 ? r.pixelPoints : PIXEL_POINTS);
 export const SOUND_POINTS = [300, 200, 100];
 export const DUEL_WIN = 250, DUEL_DRAW = 75, DUEL_PREDICT = 100;
 export const ARENA_STEP = 50, ARENA_BONUS = 150;

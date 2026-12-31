@@ -8,6 +8,7 @@ import { Engine, type Actor, type Book } from './engine';
 import type { Room } from './model';
 import { Store } from './store';
 import { ContentService, ApiError } from './content';
+import { applyPatch, type PatchReport } from './patch';
 import { AdminAuth } from './auth';
 import { handleAdmin, type AdminCtx } from './admin';
 import { mkdirSync, mkdtempSync, readFileSync as rf, readdirSync, rmSync } from 'node:fs';
@@ -90,6 +91,8 @@ export class App {
     const dir = this.opts?.backupDir; if (!dir) return null;
     try { mkdirSync(dir, { recursive: true }); const f = pjoin(dir, `outplay-vor-installation-${new Date(this.clock()).toISOString().replace(/[:T]/g, '-').slice(0, 19)}.db`); this.store.backupTo(f); return f; } catch { return null; }
   }
+  /** Mitgelieferte Anpassung eines Spieleabends (nur im Download): einmalig, mit Sicherung, ganz oder gar nicht. */
+  applyPatchFile(file: string): PatchReport | null { return existsSync(file) ? applyPatch(this.content, JSON.parse(readFileSync(file, 'utf8')), () => !!this.preInstallBackup()) : null; }
   /** Automatische Sicherung nach <backupDir> (konsistent per VACUUM INTO), die letzten 30 bleiben erhalten. */
   autoBackup(dir: string, keep = 30): string {
     const stamp = new Date(this.clock()).toISOString().replace(/[:T]/g, '-').slice(0, 19);
