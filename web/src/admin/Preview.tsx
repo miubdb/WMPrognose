@@ -1,28 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { View } from '../../../shared/types';
-import { RoundTv } from '../pages/Tv';
+import { TvStill } from '../tv/Tv';
 import { PhoneRound } from '../pages/PhoneModes';
 import { adm, errText } from './api';
 
 export interface PreviewMeta { title?: string; topic?: string; icon?: string; color?: string; blurb?: string; kind?: 'tile' | 'surprise' | 'final' }
 interface Frame { label: string; tv: View; player: View; host: View }
 
-export function TvFrame({ view }: { view: View }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [k, setK] = useState(0.4);
-  useEffect(() => {
-    const fit = () => { if (ref.current) setK(ref.current.clientWidth / 1920); };
-    fit(); const ro = new ResizeObserver(fit); if (ref.current) ro.observe(ref.current); return () => ro.disconnect();
-  }, []);
-  return (
-    <div className="tvframe" ref={ref} style={{ height: 1080 * k }}>
-      <div className="tv tvstatic" style={{ transform: `scale(${k})` }}>
-        <div className="tvbg" />
-        {view.round && <RoundTv view={view} round={view.round} serverNow={() => view.now} />}
-      </div>
-    </div>
-  );
-}
+export function TvFrame({ view }: { view: View }) { return <TvStill view={view} />; }
 
 export function Preview({ task, meta, onClose }: { task: any; meta?: PreviewMeta; onClose: () => void }) {
   const [res, setRes] = useState<any>(null);

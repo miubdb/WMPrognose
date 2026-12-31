@@ -14,7 +14,7 @@ import type { LL, MapPin } from './MapView';
 
 interface Props {
   kind: MapKind; mode: 'pick' | 'show'; pin?: LL | null; onPin?: (ll: LL) => void; pins?: MapPin[]; answer?: LL & { label?: string };
-  fit?: boolean; disabled?: boolean; className?: string; uiScale?: number; maxzoom: number; aspect: string; onFail: () => void;
+  fit?: boolean; disabled?: boolean; className?: string; uiScale?: number; renderScale?: number; maxzoom: number; aspect: string; onFail: () => void;
 }
 const BOUNDS: Record<MapKind, LngLatBoundsLike> = { germany: [[5.6, 47.0], [15.6, 55.3]], europe: [[-12, 34], [42, 71.5]], world: [[-170, -58], [180, 78]] };
 const MAXB: Partial<Record<MapKind, LngLatBoundsLike>> = { germany: [[2.5, 44.5], [18.7, 57.8]], europe: [[-40, 25], [65, 78]] };
@@ -26,7 +26,7 @@ function pinSvg() {
   return '<svg width="34" height="53" viewBox="-17 -47 34 53"><path d="M0 0 C-10 -14 -15 -22 -15 -30 A15 15 0 1 1 15 -30 C15 -22 10 -14 0 0Z" fill="#14d9c0" stroke="#fff" stroke-width="2.5"/><circle cy="-30" r="5.5" fill="#0a0820"/></svg>';
 }
 
-export default function MapGL({ kind, mode, pin, onPin, pins = [], answer, fit, disabled, className, uiScale = 1, maxzoom, aspect, onFail }: Props) {
+export default function MapGL({ kind, mode, pin, onPin, pins = [], answer, fit, disabled, className, uiScale = 1, renderScale = 1, maxzoom, aspect, onFail }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
@@ -47,6 +47,7 @@ export default function MapGL({ kind, mode, pin, onPin, pins = [], answer, fit, 
           layers: layers('protomaps', FLAVOR, { lang: 'de' }) as any,
         },
         bounds: BOUNDS[kind], fitBoundsOptions: { padding: 6 }, maxBounds: MAXB[kind], maxZoom: 17.5,
+        pixelRatio: Math.max(1, Math.min(3, (window.devicePixelRatio || 1) * renderScale)),
         attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, renderWorldCopies: false, fadeDuration: 150, cooperativeGestures: false, canvasContextAttributes: { preserveDrawingBuffer: true },
       });
     } catch { onFail(); return; }
@@ -107,6 +108,7 @@ export default function MapGL({ kind, mode, pin, onPin, pins = [], answer, fit, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, sig, fit]);
 
+  useEffect(() => { mapRef.current?.setPixelRatio(Math.max(1, Math.min(3, (window.devicePixelRatio || 1) * renderScale))); }, [renderScale]);
   const reset = () => mapRef.current?.fitBounds(BOUNDS[kind], { padding: 6, duration: 400 });
   return (
     <div className={`mapwrap gl ${className ?? ''}`} style={{ aspectRatio: aspect, ['--ui' as any]: uiScale }}>

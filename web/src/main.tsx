@@ -3,7 +3,8 @@ import { Brand } from './ui/Brand';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { Play } from './pages/Play';
-import { Tv } from './pages/Tv';
+import './tv/tv.css';
+import { Tv, TvSetupPage } from './tv/Tv';
 import { Host } from './pages/Host';
 import { Admin } from './admin/Admin';
 
@@ -28,7 +29,7 @@ function App() {
   const parts = location.pathname.split('/').filter(Boolean);
   const code = (parts[1] ?? '').toUpperCase();
   if (parts[0] === 'play' && code) return <Play code={code} />;
-  if (parts[0] === 'tv' && code) return <Tv code={code} />;
+  if (parts[0] === 'tv') return code ? <Tv code={code} /> : <TvSetupPage />;
   if (parts[0] === 'host') return <Host code={code || undefined} />;
   if (parts[0] === 'admin') return <Admin />;
   return <Landing />;

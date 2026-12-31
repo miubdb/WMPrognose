@@ -1,8 +1,8 @@
 // Vorschau: spielt eine einzelne Aufgabe mit der ECHTEN Engine in einem flüchtigen Raum (nie gespeichert, nie mit echten Räumen verbunden).
-import type { Avatar, TaskDef, TileDef, View } from '../shared/types';
+import type { Avatar, BuzzerOpts, TaskDef, TileDef, View } from '../shared/types';
 import { clueSecs } from '../shared/scoring';
 import { timelineSlot } from '../shared/scoring';
-import { normalizeTask, validateTask } from '../shared/validate';
+import { BUZZER_MODES, normalizeBuzzer, normalizeTask, validateTask } from '../shared/validate';
 import type { Scene } from '../shared/scenes';
 import { Engine } from './engine';
 import { glitchZones } from './modes';
@@ -33,23 +33,24 @@ export const FORMULAS: Record<string, string> = {
   unique: 'Nur eine gültige, einmalige Antwort bringt Punkte. Mehrfach genannte gültige Antworten und ungültige Antworten = 0. Bei „vollständiger Antwortliste“ wird Unbekanntes automatisch ungültig, sonst prüft der Showmaster.',
 };
 
-export interface PreviewMeta { title?: string; topic?: string; icon?: string; color?: string; blurb?: string; kind?: 'tile' | 'surprise' | 'final' }
+export interface PreviewMeta { title?: string; topic?: string; icon?: string; color?: string; blurb?: string; kind?: 'tile' | 'surprise' | 'final'; buzzer?: BuzzerOpts }
 export interface PreviewFrame { label: string; tv: View; player: View; host: View }
 
-export function buildPreview(rawTask: unknown, scenes: Record<string, Scene>, meta: PreviewMeta = {}) {
+export function buildPreview(rawTask: unknown, scenes: Record<string, Scene>, meta: PreviewMeta = {}, NAMES: string[] = SAMPLE_NAMES) {
   const task = normalizeTask(rawTask);
   const problems = validateTask(task, id => !!scenes[id]);
   if (problems.length) return { ok: false as const, problems, frames: [], scores: [], formula: FORMULAS[task.mode] ?? '' };
   const kind = meta.kind ?? 'tile';
-  const tile: TileDef = { id: 'preview', title: meta.title || 'Vorschau-Kategorie', topic: meta.topic || 'Vorschau', icon: meta.icon || '👀', color: meta.color || '#8b5cf6', mode: task.mode, kind: 'tile', football: false,
+  const bz = BUZZER_MODES.includes(task.mode) ? normalizeBuzzer(meta.buzzer) : undefined;
+  const tile: TileDef = { ...(bz?.on ? { buzzer: bz } : {}), id: 'preview', title: meta.title || 'Vorschau-Kategorie', topic: meta.topic || 'Vorschau', icon: meta.icon || '👀', color: meta.color || '#8b5cf6', mode: task.mode, kind: 'tile', football: false,
     blurb: meta.blurb || 'Vorschau der Regelkarte', tasks: [task] };
   const eng = new Engine({ tiles: [tile], scenes, rules: { startCredit: 200 } });
   let now = 1_900_000_000_000;
   const { room } = eng.newRoom('PREV', now);
   const ids: string[] = [];
-  SAMPLE_NAMES.forEach((n, i) => { const r = eng.join(room, n, av(i + 1), now); if (r.ok) ids.push(r.player.id); });
+  NAMES.forEach((n, i) => { const r = eng.join(room, n, av(i + 1), now); if (r.ok) ids.push(r.player.id); });
   const H = (a: any) => eng.act(room, { role: 'host' }, '', a, now);
-  const P = (i: number, a: any) => eng.act(room, { role: 'player', pid: ids[i] }, '', a, now);
+  const P = (i: number, a: any) => { for (let j = i; j < ids.length; j += 4) eng.act(room, { role: 'player', pid: ids[j] }, '', a, now); };      // mehr als vier Mitspieler (Prüfungen) verhalten sich wie die ersten vier
   H({ k: 'h.startShow' }); H({ k: 'h.introDone' }); H({ k: 'h.pick', tileId: 'preview' });
   const frames: PreviewFrame[] = [];
   const snap = (label: string) => {
@@ -61,7 +62,11 @@ export function buildPreview(rawTask: unknown, scenes: Record<string, Scene>, me
   snap('Regelkarte');
   H({ k: 'h.begin' });
   const t = task as TaskDef;
-  switch (t.mode) {
+  if (bz?.on) {
+    const press = (i: number) => { const v = eng.buildView(room, { role: 'player', pid: ids[i] }, now).round!.buzzer!; eng.act(room, { role: 'player', pid: ids[i] }, '', { k: 'submit', payload: { buzz: true, at: now, u: 2, gen: v.gen } }, now); now += 24; };
+    const settle = () => { now += 300; eng.tick(room, now); };
+    now += 4000; eng.tick(room, now); snap('Buzzer frei'); press(1); if (ids.length > 2) press(2); settle(); snap('Gebuzzert'); H({ k: 'h.judge', ok: false }); if (room.round!.stage === 'open') { snap('Falsch, wieder frei'); press(0); settle(); H({ k: 'h.judge', ok: true }); }
+  } else switch (t.mode) {
     case 'geo': {
       snap('Aufgabe läuft');
       const a = t.answer; const off = [[0.4, -0.5], [6, 5], [-25, 30]];
@@ -203,8 +208,8 @@ export function buildPreview(rawTask: unknown, scenes: Record<string, Scene>, me
   H({ k: 'h.reveal' });
   snap('Auflösung');
   const result = room.round!.result!;
-  const scores = SAMPLE_NAMES.map((name, i) => {
-    const es = result.entries.filter(e => e.pid === ids[i]);
+  const scores = NAMES.map((name, i) => {
+    const es = (result.shown ?? result.entries).filter(e => e.pid === ids[i]);
     return { name, points: es.reduce((a, e) => a + e.delta, 0), label: es.map(e => e.label).join(' + ') || 'keine Abgabe' };
   });
   return { ok: true as const, problems: [], frames, scores, formula: FORMULAS[task.mode], sampleNames: SAMPLE_NAMES };

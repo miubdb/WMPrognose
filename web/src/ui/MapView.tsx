@@ -18,6 +18,8 @@ interface Props {
   className?: string;
   /** Skalierung aller Beschriftungen/Symbole (Fernseher: größer) */
   uiScale?: number;
+  /** Zusätzliche Skalierung der Bühne: die Karte wird entsprechend feiner gezeichnet, damit sie auf 4K scharf bleibt */
+  renderScale?: number;
 }
 
 // OSM-ähnliche Farbwelt (hell, gut lesbar auf Handy und TV)

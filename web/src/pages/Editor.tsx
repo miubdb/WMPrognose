@@ -10,8 +10,8 @@ const TABS: { id: Tab; label: string }[] = [
 
 export function AvatarEditor({ value, onChange }: { value: AvatarT; onChange: (a: AvatarT) => void }) {
   const [tab, setTab] = useState<Tab>('color');
-  const set = (k: keyof AvatarT, v: number) => onChange({ ...value, [k]: v });
-  const opts = (k: keyof AvatarT, names: string[]) => (
+  const set = (k: keyof typeof AVATAR_LIMITS, v: number) => onChange({ ...value, [k]: v });
+  const opts = (k: keyof typeof AVATAR_LIMITS, names: string[]) => (
     <div className="optgrid">
       {Array.from({ length: AVATAR_LIMITS[k] }, (_, i) => (
         <button type="button" key={i} className={`opt ${value[k] === i ? 'sel' : ''}`} onClick={() => set(k, i)} aria-label={names[i]}>
@@ -20,7 +20,7 @@ export function AvatarEditor({ value, onChange }: { value: AvatarT; onChange: (a
       ))}
     </div>
   );
-  const swatches = (k: keyof AvatarT, colors: string[], label: string) => (
+  const swatches = (k: keyof typeof AVATAR_LIMITS, colors: string[], label: string) => (
     <div className="swrow"><b>{label}</b><div>{colors.map((c, i) => <button type="button" key={i} className={`sw ${value[k] === i ? 'sel' : ''}`} style={{ background: c }} onClick={() => set(k, i)} aria-label={`${label} ${i + 1}`} />)}</div></div>
   );
   return (

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, store, useGame } from '../net';
 import { Avatar } from '../ui/Avatar';
 import { ConnBadge, Countdown, QR, useBaseUrl } from '../ui/widgets';
-import { modeName } from './Tv';
+import { gameName as modeName } from '../tv/meta';
 import type { Action, PlayerPublic, RoundView, View } from '../../../shared/types';
 
 interface HostSession { code: string; key: string; pin?: string }

@@ -20,7 +20,7 @@ function game(n: number, tiles: TileDef[], opts: RoomOpts = {}, start = true) {
   const eng = new Engine({ tiles: [...tiles, FINAL], show: [...tiles.map(t => ({ k: 'round' as const, cat: t.id })), { k: 'board' as const }, { k: 'final' as const, cat: 'fin' }], rules: { startCredit: 0 } });
   const g = { now: 1_800_000_000_000 }; const { room } = eng.newRoom('TEST', g.now, 'x', 'show', opts); const ids: string[] = [];
   for (let i = 0; i < n; i++) { const r = eng.join(room, 'P' + i, { ...AV, bg: 0 }, g.now); assert.ok(r.ok); ids.push(r.player.id); }
-  const host = (a: any) => eng.act(room, { role: 'host' }, '', a, g.now), pl = (i: number, a: any) => eng.act(room, { role: 'player', pid: ids[i] }, '', a, g.now);
+  const host = (a: any) => eng.act(room, { role: 'host' }, '', a, g.now) as { ok: boolean; err?: string }, pl = (i: number, a: any) => eng.act(room, { role: 'player', pid: ids[i] }, '', a, g.now) as { ok: boolean; err?: string };
   const adv = (ms: number, step = 100) => { for (let t = 0; t < ms; t += step) { g.now += step; eng.tick(room, g.now); } };
   const view = (w: 'host' | 'tv' | number) => eng.buildView(room, typeof w === 'number' ? { role: 'player', pid: ids[w] } : { role: w }, g.now);
   const buzz = (i: number, back = 5, u = 2) => pl(i, { k: 'submit', payload: { buzz: true, at: g.now - back, u, gen: view(i).round!.buzzer!.gen } });
