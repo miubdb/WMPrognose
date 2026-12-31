@@ -178,6 +178,8 @@ export interface PackRules {
   uniquePoints?: number;
   /** Fester Ablauf: nach jeder Runde automatisch ein Zwischenstand („Marktwert-Update“) */
   boardEveryRound?: boolean;
+  /** Vorauswahl beim Öffnen des Raums: Showformat und Zahl der Teams (fehlt = klassisch, Einzelwertung) */
+  format?: 'fixed' | 'wall' | 'random'; teams?: number;
 }
 /** Ablaufmodell eines Raums: fester Showablauf (Standard) oder klassische Kategorienwand. */
 export type Flow = 'show' | 'classic';

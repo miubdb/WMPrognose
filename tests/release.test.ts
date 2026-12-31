@@ -1,4 +1,5 @@
 // Release für Freunde: frische Installation (genau zwei Standardpakete), Update bestehender Installationen, Admin-Passwort-Einrichtung.
+import { PLAN_MODES, stock } from '../shared/plan';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
@@ -8,7 +9,7 @@ import { ContentService } from '../server/content';
 import { AdminAuth } from '../server/auth';
 import { Store } from '../server/store';
 import { SCENES } from '../shared/scenes';
-import { STANDARD_SHOWS, STANDARD_MAIN, STANDARD_SECOND, TILES, SEED_PACK, SEED_SHOW, EXTRA_SHOWS } from '../content';
+import { STANDARD_SHOWS, STANDARD_MAIN, STANDARD_SECOND, TILES, SEED_PACK, SEED_SHOW, EXTRA_SHOWS, LIBRARY } from '../content';
 
 const tmp = () => join(mkdtempSync(join(tmpdir(), 'outplay-rel-')), 'x.db');
 const standard = (file: string) => new ContentService(new Store(file), { tiles: [], scenes: SCENES, extraShows: STANDARD_SHOWS, standard: { main: STANDARD_MAIN, second: STANDARD_SECOND } });
@@ -110,4 +111,22 @@ test('Fragenprüfung: alle Fragen des Pools sind technisch gültig; korrigierte 
   const mou: any = qs.find(q => q.id === 'after2-link-mourinho')!.task; assert.ok(!mou.clues.some((x: string) => /Mourinho/.test(x)), 'Hinweise nennen die Lösung nicht');
   const twist: any = qs.find(q => q.id === 'ng-twist-1')!.task; assert.match(twist.twisted, /Gelassene/);
   void scoreRank;
+});
+
+test('Fragenvorrat: deckt jedes Spiel ab, ist vollständig, ergänzt nur und legt nichts doppelt an', () => {
+  const seed = { tiles: [], scenes: SCENES, extraShows: STANDARD_SHOWS, standard: { main: STANDARD_MAIN, second: STANDARD_SECOND } }, file = tmp(), alt = new ContentService(new Store(file), seed), before = JSON.stringify(alt.listQuestions());
+  assert.equal(alt.seedStatus().installed, true);
+  const neu = new ContentService(new Store(file), { ...seed, library: LIBRARY }); assert.equal(JSON.stringify(neu.listQuestions()), before, 'ohne Zustimmung ändert sich nichts'); assert.equal(neu.seedStatus().installed, false);
+  const own = neu.createQuestion({ task: LIBRARY.pool.find(q => q.id === 'hl-berge')!.task, topic: 'Eigene' }); neu.installSeed(); assert.equal(neu.seedStatus().installed, true);
+  const qs = neu.listQuestions(), old = new Map(JSON.parse(before).map((q: any) => [q.id, JSON.stringify(q.task)]));
+  for (const q of qs) { assert.deepEqual(q.problems, [], q.id); if (old.has(q.id)) assert.equal(JSON.stringify(q.task), old.get(q.id)); }
+  assert.ok(!qs.some(q => q.id === 'hl-berge') && qs.some(q => q.id === own.id), 'eigene gleiche Frage bleibt die einzige');
+  const s = stock(qs as any).main; for (const m of PLAN_MODES) assert.ok((s.get(m) ?? []).length >= 3, m);
+  neu.deleteQuestion('hl-marken'); assert.equal(neu.seedStatus().installed, true, 'Gelöschtes wird nicht wieder angeboten'); neu.installSeed(); assert.ok(!neu.listQuestions().some(q => q.id === 'hl-marken'));
+});
+
+test('Eigene Sicherung wieder einlesen legt nichts doppelt an', () => {
+  const c = new ContentService(new Store(tmp()), { tiles: [], scenes: SCENES, extraShows: STANDARD_SHOWS, library: LIBRARY, standard: { main: STANDARD_MAIN, second: STANDARD_SECOND } });
+  const n = [c.listQuestions().length, c.listCategories().length, (c as any).listPacks().length], r = c.import(JSON.parse(JSON.stringify(c.export('all'))), 'rename', { publish: true });
+  assert.deepEqual([r.questions.renamed, r.categories.renamed, r.packs.renamed], [0, 0, 0]); assert.deepEqual([c.listQuestions().length, c.listCategories().length, (c as any).listPacks().length], n);
 });

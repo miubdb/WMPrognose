@@ -1,4 +1,5 @@
 // Inhaltsverwaltung: Fragen-Bibliothek, Kategorien, Spielepakete (Entwurf -> Veröffentlichung -> unveränderliche Version), Szenen, Import/Export.
+import { signature } from '../shared/plan';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Book, Flow, PackRules, ShowStep, TaskDef, TileDef } from '../shared/types';
 import { ACTIVE_MODES, FINAL_ONLY_MODES, BUDGET, MODES, normalizeCategory, normalizeTask, taskMax, validateCategory, validateTask, type CategoryData } from '../shared/validate';
@@ -25,8 +26,9 @@ export function bookHash(book: Book): string {
 }
 const J = <T>(s: string) => JSON.parse(s) as T;
 
-export interface PackData { name: string; description: string; categoryIds: string[]; surprise: string; final: string; rules: Required<PackRules>; /** fester Showablauf (optional) */ show?: ShowStep[] }
-export const DEFAULT_RULES: Required<PackRules> = { startCredit: 200, maxFootball: 2, maxPerMode: 2, rankVariant: 'task', showTitle: 'JANIQUIZITION', winnerTitle: 'JANIQUIZITION-Champion', tasksPerMode: 4, estimateBets: [], estimateBonus: 0, tagline: '', winnerLine: '', boardTitle: '', uniquePoints: 0, boardEveryRound: false };
+export interface PackData { name: string; description: string; categoryIds: string[]; surprise: string; final: string; rules: FullRules; /** fester Showablauf (optional) */ show?: ShowStep[] }
+export type FullRules = Required<Omit<PackRules, 'format' | 'teams'>> & Pick<PackRules, 'format' | 'teams'>;
+export const DEFAULT_RULES: FullRules = { startCredit: 200, maxFootball: 2, maxPerMode: 2, rankVariant: 'task', showTitle: 'JANIQUIZITION', winnerTitle: 'JANIQUIZITION-Champion', tasksPerMode: 4, estimateBets: [], estimateBonus: 0, tagline: '', winnerLine: '', boardTitle: '', uniquePoints: 0, boardEveryRound: false };
 
 export function normalizePack(raw: any): PackData {
   const r = raw ?? {};
@@ -36,7 +38,7 @@ export function normalizePack(raw: any): PackData {
     name: s(r.name, 60), description: s(r.description, 300), categoryIds: Array.isArray(r.categoryIds) ? [...new Set<string>(r.categoryIds.map((x: unknown) => s(x, 80)).filter(Boolean))].slice(0, 20) : [],
     surprise: s(r.surprise, 80), final: s(r.final, 80),
     ...(Array.isArray(r.show) && r.show.length ? { show: r.show.slice(0, 40).map((x: any): ShowStep | null => (x?.k === 'board' ? { k: 'board' } : (x?.k === 'round' || x?.k === 'surprise' || x?.k === 'final') && s(x.cat, 80) ? { k: x.k, cat: s(x.cat, 80) } : null)).filter((x: ShowStep | null): x is ShowStep => !!x) } : {}),
-    rules: { startCredit: n(r.rules?.startCredit, DEFAULT_RULES.startCredit, 0, 1000), maxFootball: n(r.rules?.maxFootball, DEFAULT_RULES.maxFootball, 0, 20), maxPerMode: n(r.rules?.maxPerMode, DEFAULT_RULES.maxPerMode, 1, 10), rankVariant: ['task', 'sequence', 'sort'].includes(r.rules?.rankVariant) ? r.rules.rankVariant : DEFAULT_RULES.rankVariant, showTitle: s(r.rules?.showTitle, 40) || DEFAULT_RULES.showTitle, winnerTitle: s(r.rules?.winnerTitle, 40) || DEFAULT_RULES.winnerTitle, tasksPerMode: n(r.rules?.tasksPerMode, DEFAULT_RULES.tasksPerMode, 3, 6),
+    rules: { startCredit: n(r.rules?.startCredit, DEFAULT_RULES.startCredit, 0, 1000), maxFootball: n(r.rules?.maxFootball, DEFAULT_RULES.maxFootball, 0, 20), maxPerMode: n(r.rules?.maxPerMode, DEFAULT_RULES.maxPerMode, 1, 10), rankVariant: ['task', 'sequence', 'sort'].includes(r.rules?.rankVariant) ? r.rules.rankVariant : DEFAULT_RULES.rankVariant, showTitle: s(r.rules?.showTitle, 40) || DEFAULT_RULES.showTitle, winnerTitle: s(r.rules?.winnerTitle, 40) || DEFAULT_RULES.winnerTitle, tasksPerMode: n(r.rules?.tasksPerMode, DEFAULT_RULES.tasksPerMode, 3, 12), ...(['wall', 'random'].includes(r.rules?.format) ? { format: r.rules.format } : {}), ...(n(r.rules?.teams, 0, 0, 4) > 1 ? { teams: n(r.rules.teams, 0, 0, 4) } : {}),
       estimateBets: Array.isArray(r.rules?.estimateBets) ? [...new Set<number>(r.rules.estimateBets.map((x: unknown) => Math.trunc(Number(x))).filter((x: number) => Number.isFinite(x) && x >= 0 && x <= 1000))].sort((a: number, b: number) => a - b).slice(0, 5) : [],
       estimateBonus: n(r.rules?.estimateBonus, 0, 0, 500), tagline: s(r.rules?.tagline, 80), winnerLine: s(r.rules?.winnerLine, 80), boardTitle: s(r.rules?.boardTitle, 30), uniquePoints: n(r.rules?.uniquePoints, 0, 0, 1000), boardEveryRound: r.rules?.boardEveryRound === true },
   };
@@ -51,9 +53,13 @@ export interface SeedShow {
   steps: ShowStep[];
 }
 
+const showHash = (b: Book) => bookHash(b) + canonical(b.show ?? []);
+/** Vermerk automatisch übernommener Fassungen */
+export const AUTO_NOTE = 'automatisch übernommen';
+
 export class ContentService {
   private cache = new Map<string, Book>();
-  constructor(private store: Store, private seed: { tiles: TileDef[]; scenes: Record<string, Scene>; pack?: { id: string; name: string; description: string }; show?: SeedShow; /** weitere mitgelieferte Showpakete (z. B. „Reus 65 Mio“) */ extraShows?: SeedShow[]; /** Neuinstallation mit genau zwei Standardpaketen: wird beim ersten Start als dauerhafte Kuratierung gespeichert */ standard?: { main: string; second: string } }, private now: () => number = Date.now) {
+  constructor(private store: Store, private seed: { tiles: TileDef[]; scenes: Record<string, Scene>; pack?: { id: string; name: string; description: string }; show?: SeedShow; /** weitere mitgelieferte Showpakete (z. B. „Reus 65 Mio“) */ extraShows?: SeedShow[]; /** Fragen ohne eigenen Abend; eine höhere Fassungsnummer bietet sie bestehenden Installationen an */ library?: { rev: number; pool: SeedShow['pool'] }; /** Neuinstallation mit genau zwei Standardpaketen: wird beim ersten Start als dauerhafte Kuratierung gespeichert */ standard?: { main: string; second: string } }, private now: () => number = Date.now) {
     if (!this.setting('seeded')) { this.installSeed(); this.setSetting('seeded', '1'); this.wasSeeded = true; if (this.seed.standard && !this.setting('curated')) this.setSetting('curated', JSON.stringify({ ...this.seed.standard, at: this.now() })); }
   }
   private get db() { return this.store.db; }
@@ -123,6 +129,12 @@ export class ContentService {
           if (sh === this.seed.show) report.showRef = ref; else report.extraRefs.push(ref);
         } else { const row = this.listPacks().find(p => p.id === sh.pack.id); const ref = row?.currentVersion ? `${sh.pack.id}@${row.currentVersion}` : ''; if (sh === this.seed.show) report.showRef = ref; }
       }
+      const lib = this.seed.library;
+      if (lib && Number(this.setting('library') ?? 0) < lib.rev) {   // inhaltsgleiche Fragen (auch eigene) nicht doppelt anlegen
+        const have = new Set(this.listQuestions().map((q: any) => signature(q.task)));
+        for (const q of lib.pool) if (!have.has(signature(q.task))) report.created.questions += run('INSERT OR IGNORE INTO questions(id,mode,topic,data,archived,created,updated) VALUES(?,?,?,?,0,?,?)', q.id, q.task.mode, q.topic, JSON.stringify(q.task), t, t);
+        this.setSetting('library', String(lib.rev)); report.alreadyInstalled = false;
+      }
       if (report.showCreated) report.alreadyInstalled = false;
     });
     return report;
@@ -134,7 +146,7 @@ export class ContentService {
     const sh = this.seed.show; const shRow = sh ? this.listPacks().find(p => p.id === sh.pack.id) : undefined;
     const qMissing = (x: SeedShow) => x.pool.filter(q => !this.db.prepare('SELECT 1 FROM questions WHERE id=?').get(q.id)).length;
     const extras = (this.seed.extraShows ?? []).map(x => ({ id: x.pack.id, name: x.pack.name, installed: !!this.listPacks().find(p => p.id === x.pack.id) && qMissing(x) === 0 }));
-    return { extras, id: pk.id, name: pk.name, installed: (!this.seed.tiles.length || !!row) && (!sh || (!!shRow && !qMissing(sh))) && extras.every(e => e.installed), classicInstalled: !!row, show: sh ? { id: sh.pack.id, name: sh.pack.name, installed: !!shRow } : null, poolMissing: (sh ? qMissing(sh) : 0) + (this.seed.extraShows ?? []).reduce((a, x) => a + qMissing(x), 0), status: row?.status ?? null, olderPacks: this.listPacks().filter(p => p.id !== pk.id && /^standard-\d+$/.test(p.id) && p.status !== 'archived').map(p => ({ id: p.id, name: p.data.name })) };
+    return { extras, id: pk.id, name: pk.name, installed: (!this.seed.tiles.length || !!row) && (!sh || (!!shRow && !qMissing(sh))) && extras.every(e => e.installed) && !(this.seed.library && Number(this.setting('library') ?? 0) < this.seed.library.rev), classicInstalled: !!row, show: sh ? { id: sh.pack.id, name: sh.pack.name, installed: !!shRow } : null, poolMissing: (sh ? qMissing(sh) : 0) + (this.seed.extraShows ?? []).reduce((a, x) => a + qMissing(x), 0), status: row?.status ?? null, olderPacks: this.listPacks().filter(p => p.id !== pk.id && /^standard-\d+$/.test(p.id) && p.status !== 'archived').map(p => ({ id: p.id, name: p.data.name })) };
   }
 
   // ------------------------------------------------------------- Szenen
@@ -313,7 +325,8 @@ export class ContentService {
       const label = `„${c.title}“`;
       if (c.disabled) errors.push(`${label} ist deaktiviert`);
       if (c.kind !== kind) errors.push(`${label} hat den Typ „${c.kind}“, erwartet „${kind}“`);
-      for (const p of c.problems) errors.push(`${label}: ${p}`);
+      const onlyShow = !!pack.show?.length && !pack.categoryIds.includes(cid) && pack.surprise !== cid && pack.final !== cid;   // Das Punktebudget gilt nur für die klassische Kategorienwand
+      for (const p of c.problems) if (!(onlyShow && p.includes('Budget'))) errors.push(`${label}: ${p}`);
       const tasks: TaskDef[] = [];
       for (const id of c.taskIds) {
         const q = qs.get(id); if (!q) continue;
@@ -328,7 +341,7 @@ export class ContentService {
         tasks.length = 0; tasks.push(...keep);
       }
       for (const t of tasks) if (t.review) warnings.push(`${label} · „${('prompt' in t ? t.prompt : '').slice(0, 45)}“: Redaktion – ${t.review}`);
-      if (c.points < c.budget * 0.8 && !c.problems.length && c.mode !== 'estimate') warnings.push(`${label}: nur ${c.points} von ${c.budget} Punkten verteilt`);
+      if (!onlyShow && c.points < c.budget * 0.8 && !c.problems.length && c.mode !== 'estimate') warnings.push(`${label}: nur ${c.points} von ${c.budget} Punkten verteilt`);
       tiles.push({ id: c.id, title: c.title, topic: c.topic, icon: c.icon, color: c.color, mode: (tasks[0]?.mode ?? 'geo'), kind, football: c.football, blurb: c.blurb, ...(c.buzzer?.on ? { buzzer: c.buzzer } : {}), tasks: JSON.parse(JSON.stringify(tasks)) });
     };
     const hasShow = !!pack.show?.length;
@@ -393,6 +406,31 @@ export class ContentService {
     });
     return { ref, version, warnings };
   }
+  /** Unterscheidet sich der Entwurf vom Stand, den neue Räume bekommen? null = Entwurf ist noch nicht spielbar. */
+  private inSync(packId: string): boolean | null {
+    const cur = this.getPack(packId).currentVersion, { book } = this.buildBook(packId); if (!book) return null;
+    return cur !== null && showHash(book) === showHash(this.versionBook(`${packId}@${cur}`));
+  }
+  /**
+   * „Im Hintergrund veröffentlichen“: übernimmt den Entwurf für neue Räume, wenn er spielbar ist und sich etwas geändert hat.
+   * Bestehende Räume bleiben unberührt. Eine automatisch erzeugte Fassung, die noch in keinem Raum steckt, wird ersetzt statt gestapelt.
+   */
+  sync(packId: string): { ready: boolean; changed: boolean; errors: string[]; warnings: string[] } {
+    const { book, errors, warnings } = this.buildBook(packId); if (!book) return { ready: false, changed: false, errors, warnings };
+    const p = this.getPack(packId); if (p.status === 'archived') return { ready: false, changed: false, errors: ['Der Spieleabend ist archiviert'], warnings };
+    if (p.status === 'published' && p.currentVersion !== null && (this.inSync(packId) || this.setting('held:' + packId) === showHash(book))) return { ready: true, changed: false, errors, warnings };
+    const ref = `${packId}@${p.currentVersion}`, top = this.db.prepare('SELECT id, note FROM pack_versions WHERE pack_id=? ORDER BY version DESC LIMIT 1').get(packId) as any;
+    const inUse = top && !!this.db.prepare("SELECT 1 FROM rooms WHERE instr(json, ?) > 0 LIMIT 1").get(JSON.stringify(ref));
+    if (top?.id === ref && top.note === AUTO_NOTE && !inUse) { book.ref = ref; this.db.prepare('UPDATE pack_versions SET book=?, created=? WHERE id=?').run(JSON.stringify(book), this.now(), ref); this.db.prepare("UPDATE packs SET status='published' WHERE id=?").run(packId); this.cache.delete(ref); }
+    else this.publish(packId, AUTO_NOTE);
+    return { ready: true, changed: true, errors, warnings };
+  }
+  /** Führt eine Änderung an der Bibliothek aus und zieht die Spieleabende nach, die vorher auf dem neuesten Stand waren (bewusst zurückgehaltene Entwürfe bleiben Entwürfe). */
+  withSync<T>(packIds: string[], fn: () => T): T {
+    const live = packIds.filter(id => { const p = this.getPack(id); return p.status === 'published' && this.inSync(id) === true; });
+    const out = fn(); for (const id of live) this.sync(id); return out;
+  }
+  packsWithQuestion(qid: string): string[] { return [...new Set(this.listCategories().filter(c => c.taskIds.includes(qid)).flatMap(c => c.usedInPacks.map(p => p.id)))]; }
   versions(packId: string) {
     const p = this.getPack(packId);
     return (this.db.prepare('SELECT id,version,note,created,book FROM pack_versions WHERE pack_id=? ORDER BY version DESC').all(packId) as any[])
@@ -402,12 +440,13 @@ export class ContentService {
     this.getPack(packId);
     if (!this.db.prepare('SELECT 1 FROM pack_versions WHERE id=?').get(`${packId}@${version}`)) throw new ApiError(404, 'Version nicht gefunden');
     this.db.prepare("UPDATE packs SET current_version=?, status='published', updated=? WHERE id=?").run(version, this.now(), packId);
+    const { book } = this.buildBook(packId); this.setSetting('held:' + packId, book ? showHash(book) : '');      // bewusst gewählte ältere Fassung: gilt, bis der Entwurf sich ändert
     return this.getPack(packId);
   }
   /** Veröffentlichte, für neue Räume wählbare Pakete (öffentlich, ohne Lösungen). */
   listPublished() {
     const cur = this.curation(); const rank = (id: string) => (id === ContentService.MAIN_PACK ? 0 : id === cur?.second ? 1 : 2);   // Hauptversion zuerst, dann Zweite Version, dann eigene Pakete
-    return this.listPacks().filter(p => p.status === 'published' && p.currentVersion !== null).sort((a, b) => rank(a.id) - rank(b.id) || String(a.data.name).localeCompare(String(b.data.name), 'de')).map(p => ({ id: p.id, name: p.data.name, description: p.data.description, version: p.currentVersion!, ref: `${p.id}@${p.currentVersion}`, ...this.flowsOf(`${p.id}@${p.currentVersion}`) }));
+    return this.listPacks().filter(p => p.status === 'published' && p.currentVersion !== null).sort((a, b) => rank(a.id) - rank(b.id) || String(a.data.name).localeCompare(String(b.data.name), 'de')).map(p => ({ id: p.id, name: p.data.name, description: p.data.description, version: p.currentVersion!, ref: `${p.id}@${p.currentVersion}`, ...(p.data.rules.format ? { format: p.data.rules.format } : {}), ...(p.data.rules.teams ? { teams: p.data.rules.teams } : {}), ...this.flowsOf(`${p.id}@${p.currentVersion}`) }));
   }
   /**
    * Paketbereinigung: nur show-5 (Haupt), show-4z (Finale KICKBASE-KONSENS) und show-3 (Backup) bleiben aktiv.
@@ -572,8 +611,8 @@ export class ContentService {
     const sigOf = (kind: 's' | 'q' | 'c' | 'p', row: any): string => {
       if (!row) return '';
       if (kind === 's') { const sc = J<Scene>(row.data); return canonical({ bg: sc.bg, items: sc.items, changes: sc.changes }); }
-      if (kind === 'q') return canonical({ task: J(row.data), topic: row.topic });
-      if (kind === 'c') return canonical({ ...J<any>(row.data) });
+      if (kind === 'q') return canonical({ task: normalizeTask(J(row.data)), topic: row.topic })   /* mitgelieferte Fragen liegen ungeputzt in der Datenbank */;
+      if (kind === 'c') return canonical(normalizeCategory(J<any>(row.data)));
       return canonical(J<any>(row.data));
     };
     const place = (kind: 's' | 'q' | 'c' | 'p', tbl: string, prefix: string, id: string, sig: string, st: St): string | null => {

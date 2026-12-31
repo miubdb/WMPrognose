@@ -1,11 +1,11 @@
 import { App } from './app';
-import { STANDARD_MAIN, STANDARD_SECOND, STANDARD_SHOWS } from '../content';
+import { STANDARD_MAIN, STANDARD_SECOND, STANDARD_SHOWS, LIBRARY } from '../content';
 
 const port = Number(process.env.PORT ?? 8080);
 const dataDir = process.env.DATA_DIR ?? './data';
 const app = new App({
   book: { tiles: [] },   // frische Installation: keine Alt-Pakete, nur die zwei Standardpakete
-  extraShows: STANDARD_SHOWS,
+  extraShows: STANDARD_SHOWS, library: LIBRARY,
   standard: { main: STANDARD_MAIN, second: STANDARD_SECOND },
   dbFile: `${dataDir}/outplay.db`,
   backupDir: `${dataDir}/backups`,

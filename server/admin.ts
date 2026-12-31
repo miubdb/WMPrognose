@@ -97,7 +97,7 @@ export async function handleAdmin(app: AdminCtx, req: IncomingMessage, res: Serv
         const body = await readBody(4 * 1024 * 1024);
         if (method === 'POST' && !b) return json(201, C.createQuestion(body));
         if (method === 'POST' && c === 'duplicate') return json(201, C.duplicateQuestion(b));
-        if (method === 'PUT' && b) return json(200, C.updateQuestion(b, body));
+        if (method === 'PUT' && b) return json(200, q.get('sync') === '1' ? C.withSync(C.packsWithQuestion(b), () => C.updateQuestion(b, body)) : C.updateQuestion(b, body));
         if (method === 'DELETE' && b) { C.deleteQuestion(b); return json(200, { ok: true }); }
         break;
       }
@@ -121,6 +121,7 @@ export async function handleAdmin(app: AdminCtx, req: IncomingMessage, res: Serv
         if (method === 'POST' && !b) return json(201, C.createPack(body));
         if (method === 'POST' && c === 'duplicate') return json(201, C.duplicatePack(b));
         if (method === 'POST' && c === 'publish') return json(200, C.publish(b, body.note ?? ''));
+        if (method === 'POST' && c === 'sync') return json(200, C.sync(b));
         if (method === 'POST' && c === 'status') return json(200, C.setPackStatus(b, body.status === 'archived' ? 'archived' : body.status === 'draft' ? 'draft' : 'published'));
         if (method === 'POST' && c === 'rollback') return json(200, C.rollback(b, Number(body.version)));
         if (method === 'PUT' && b) return json(200, C.updatePack(b, body));

@@ -1,22 +1,10 @@
 import { Dialog } from './ui';
 
-/** „Erste Schritte“: kurz, ohne Fachjargon. Wird beim allerersten Start einmal angeboten und ist danach über „Hilfe“ erreichbar. */
+/** Erste Schritte: einmal beim allerersten Start, danach über die Einstellungen. */
 export function Help({ online, onClose }: { online: boolean; onClose: () => void }) {
-  return (
-    <Dialog title="Erste Schritte" wide onClose={onClose} actions={<button className="btn primary" onClick={onClose}>Verstanden</button>}>
-      <ol className="steps">
-        {!online && <li><b>Spieleabend starten.</b> Öffne das <a href="/host" target="_blank" rel="noreferrer">Showmaster-Pult</a>, wähle eines der beiden Pakete und tippe auf „Spielraum erstellen“.</li>}
-        <li><b>Fernseher verbinden.</b> Öffne auf dem Fernseher (oder einem zweiten Bildschirm) die TV-Adresse, die im Showmaster-Pult steht.</li>
-        <li><b>Mitspieler einladen.</b> Sie scannen mit dem Handy den QR-Code auf dem Fernseher oder geben den Raumcode ein. Alle müssen im selben WLAN sein – ein Passwort brauchen sie nicht.</li>
-        <li><b>Show starten.</b> Im Showmaster-Pult auf „Show starten“ – das Pult führt dich durch den Abend.</li>
-      </ol>
-      <h4>Eigene Fragen und Pakete</h4>
-      <ul className="small">
-        <li><b>Fragen:</b> Unter „Fragen“ neue Fragen anlegen, ändern und mit „Testen“ ausprobieren.</li>
-        <li><b>Pakete:</b> Unter „Pakete“ ein Paket duplizieren oder „Neues Paket erstellen“. Runden per Ziehen sortieren, Fragen hinzufügen, „Veröffentlichen“ – fertig.</li>
-        <li><b>Sicherung:</b> Unter „Sicherung &amp; Update“ lässt sich alles in eine Datei sichern.</li>
-      </ul>
-      <p className="small muted">Deine Daten liegen nur auf diesem Computer (Ordner <code>data</code>). Es gibt keine gemeinsame Datenbank mit anderen.</p>
-    </Dialog>
-  );
+  return <Dialog title="Erste Schritte" wide onClose={onClose} actions={<button className="btn primary" onClick={onClose}>Verstanden</button>}>
+    {online ? <ol className="helpsteps"><li><b>Abend vorbereiten.</b> Mit dem Schnellstart, aus einer Vorlage oder von Hand.</li><li><b>Herunterladen.</b> Auf der Startseite „Für den Laptop herunterladen“.</li><li><b>Am Laptop einlesen.</b> Dort unter Einstellungen, Sicherung, „Datei einlesen“.</li></ol>
+      : <ol className="helpsteps"><li><b>Fernseher anschließen.</b> Unter Einstellungen, „Fernseher einrichten“ steht, wie es geht. Ein Testbild zeigt, ob alles passt.</li><li><b>Spieleabend starten.</b> Auf der Startseite auf „Spieleabend starten“ tippen und den Raum öffnen.</li><li><b>Bild auf den Fernseher bringen.</b> Die Adresse dafür steht nach dem Öffnen des Raums beim Showmaster.</li><li><b>Mitspieler einladen.</b> Alle verbinden sich mit demselben WLAN und scannen den Code auf dem Fernseher. Ein Passwort brauchen sie nicht.</li><li><b>Loslegen.</b> Der goldene Knopf beim Showmaster führt Schritt für Schritt durch den Abend.</li></ol>}
+    <h3>Eigene Abende</h3><p>„Erstellen“ stellt aus den vorhandenen Fragen einen passenden Abend zusammen. Du kannst danach alles ändern. Gespeichert wird von selbst.</p>
+    {!online && <p className="mut">Alle Daten liegen nur auf diesem Computer.</p>}</Dialog>;
 }

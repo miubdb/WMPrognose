@@ -1,6 +1,7 @@
 // Sortierbare Liste per Ziehen (Maus & Touch über Pointer-Events, nur am Ziehgriff – Scrollen bleibt unberührt)
 // plus Tastatur-Alternative: Griff fokussieren, Leertaste greift, Pfeiltasten verschieben, Leertaste/Enter legt ab, Esc bricht ab.
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '../ui/Icon';
 
 export interface SortRenderState { dragging: boolean; dropBefore: boolean; dropAfter: boolean; index: number; grabbed: boolean }
 
@@ -25,7 +26,8 @@ export function Sortable<T>({ items, keyOf, onMove, render, locked, label = 'Ein
   const onDown = (e: React.PointerEvent, i: number) => {
     if (e.button !== undefined && e.button > 0) return; if (locked?.(items[i], i)) return;
     e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); start.current = e.clientY; lastY.current = e.clientY; setDrag({ from: i, dy: 0, to: i });
-    const tick = () => { const y = lastY.current; if (y < 70) window.scrollBy(0, -14); else if (y > window.innerHeight - 70) window.scrollBy(0, 14); raf.current = requestAnimationFrame(tick); };
+    let sc: HTMLElement | null = box.current; while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    const tick = () => { if (sc) { const y = lastY.current, r = sc.getBoundingClientRect(), was = sc.scrollTop; if (y < r.top + 50) sc.scrollTop -= 10; else if (y > r.bottom - 50) sc.scrollTop += 10; const d = sc.scrollTop - was; if (d) { start.current -= d; setDrag(g => g && { ...g, dy: g.dy + d, to: target(y, i) }); } } raf.current = requestAnimationFrame(tick); };
     raf.current = requestAnimationFrame(tick);
   };
   const onMoveP = (e: React.PointerEvent) => { if (!drag) return; lastY.current = e.clientY; setDrag({ from: drag.from, dy: e.clientY - start.current, to: target(e.clientY, drag.from) }); };
@@ -49,9 +51,9 @@ export function Sortable<T>({ items, keyOf, onMove, render, locked, label = 'Ein
       <div className="srsr" aria-live="polite">{live}</div>
       {items.map((t, i) => {
         const isLocked = !!locked?.(t, i); const d = dropIdx(i); const dragging = drag?.from === i;
-        const handle = isLocked ? <span className="draghandle off" aria-hidden title="Bleibt am Ende">🔒</span> : (
+        const handle = isLocked ? <span className="draghandle off" aria-hidden title="Bleibt am Ende"><Icon n="lock" /></span> : (
           <button type="button" data-handle className={`draghandle ${grab === i ? 'grab' : ''}`} aria-label={`${label} ${i + 1} verschieben – Leertaste greift, Pfeiltasten verschieben`} title="Zum Verschieben ziehen"
-            onPointerDown={e => onDown(e, i)} onPointerMove={onMoveP} onPointerUp={() => finish(true)} onPointerCancel={() => finish(false)} onKeyDown={e => onKey(e, i)}>⠿</button>);
+            onPointerDown={e => onDown(e, i)} onPointerMove={onMoveP} onPointerUp={() => finish(true)} onPointerCancel={() => finish(false)} onKeyDown={e => onKey(e, i)}><Icon n="grip" /></button>);
         return (
           <div key={keyOf(t)} data-sortitem role="listitem" className={`sortitem ${dragging ? 'dragging' : ''} ${d?.before ? 'drop-before' : ''} ${d?.after ? 'drop-after' : ''} ${grab === i ? 'grabbed' : ''}`} style={dragging ? { transform: `translateY(${drag!.dy}px)` } : undefined}>
             {render(t, handle, { dragging, dropBefore: !!d?.before, dropAfter: !!d?.after, index: i, grabbed: grab === i })}

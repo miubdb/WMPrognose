@@ -1,5 +1,6 @@
 // Online-Admin (Vercel-Adapter): echte HTTP-Anfragen gegen handleVercel() mit dateibasiertem Blob-Ersatz.
 // Das ist eine Simulation des Blob-Speichers (nicht der echte Vercel-Dienst), aber derselbe Code wie in der Function.
+import { HILO_POOL, VOTE_POOL } from '../content/library';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
@@ -38,13 +39,15 @@ test('Online: ohne Blob-Speicher oder ohne ADMIN_PASSWORD wird NICHT still "flü
   assert.equal((await b.call('GET', '/api/health')).data.admin.passwordConfigured, false);
 });
 
-test('Online: Login, Secure-Cookie, Erstinitialisierung (167 Fragen), Schreiben, Persistenz über "Kaltstart" (neue Instanz)', async () => {
+/** 167 geprüfte Fragen aus den Abenden plus der Vorrat, soweit er nicht dieselben Fragen enthält. */
+const SEEDED = 167 + HILO_POOL.length + VOTE_POOL.length;
+test('Online: Login, Secure-Cookie, Erstinitialisierung (alle mitgelieferten Fragen), Schreiben, Persistenz über "Kaltstart" (neue Instanz)', async () => {
   const blob = newBlob(); const opts = { adminPassword: PW };
   const a = await boot(new OnlineAdmin(blob, opts));
   assert.equal((await a.call('POST', '/api/admin/login', { password: 'falsch' })).status, 401);
   const l = await a.call('POST', '/api/admin/login', { password: PW }); assert.equal(l.status, 200);
   assert.match(l.setCookie, /HttpOnly/); assert.match(l.setCookie, /Secure/); assert.match(l.setCookie, /SameSite=Strict/);
-  assert.equal((await a.call('GET', '/api/admin/questions')).data.length, 167, 'Vorlagen wurden initial übernommen');
+  assert.equal((await a.call('GET', '/api/admin/questions')).data.length, SEEDED, 'Vorlagen wurden initial übernommen');
   const c = await a.call('POST', '/api/admin/questions', q); assert.equal(c.status, 201);
   assert.ok(existsSync((blob as any).file), 'Daten liegen im Blob-Speicher');
   // neue Instanz (Kaltstart) – gleiche Daten, gleiche Sitzung
@@ -138,7 +141,7 @@ test('Online: Voll-Backup (SQLite) ist eine gültige, vollständige Datenbank', 
   assert.equal(r.status, 200); assert.match(r.headers.get('content-disposition') ?? '', /VERTRAULICH/);
   const bytes = Buffer.from(await r.arrayBuffer()); assert.equal(bytes.subarray(0, 15).toString(), 'SQLite format 3');
   const { DatabaseSync } = await import('node:sqlite'); const f = join(mkdtempSync(join(tmpdir(), 'bk-')), 'b.db'); (await import('node:fs')).writeFileSync(f, bytes);
-  const db = new DatabaseSync(f); assert.equal((db.prepare('SELECT COUNT(*) n FROM questions').get() as any).n, 168); assert.equal((db.prepare('PRAGMA integrity_check').get() as any).integrity_check, 'ok'); db.close(); rmSync(f);
+  const db = new DatabaseSync(f); assert.equal((db.prepare('SELECT COUNT(*) n FROM questions').get() as any).n, SEEDED + 1); assert.equal((db.prepare('PRAGMA integrity_check').get() as any).integrity_check, 'ok'); db.close(); rmSync(f);
 });
 
 test('Die eingecheckte Vercel-Function (api/index.js) entspricht dem aktuellen Quellcode', async () => {

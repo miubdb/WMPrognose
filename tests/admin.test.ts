@@ -75,7 +75,7 @@ test('Fragen: erstellen, bearbeiten, duplizieren, filtern, löschen (und Löschs
   assert.equal((await a.get('/questions?topic=Norden')).data.length, 2);
   assert.equal((await a.get('/questions?q=lübeck')).data.length, 2);
   // unvollständige Fragen lassen sich als Entwurf speichern, melden aber Probleme
-  const bad = await a.post('/questions', q2({ prompt: '', explain: '' })); assert.ok(bad.data.problems.length >= 2);
+  const bad = await a.post('/questions', q2({ prompt: '', answer: { lat: 53.55, lon: 9.99, label: '' } })); assert.ok(bad.data.problems.length >= 2);
   // Löschschutz
   const k = await a.post('/categories', cat({ taskIds: [id] })); assert.equal(k.status, 201);
   assert.equal((await a.del('/questions/' + id)).status, 409);

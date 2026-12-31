@@ -48,6 +48,7 @@ export interface AppOptions {
   seedShow?: import('./content').SeedShow;
   standard?: { main: string; second: string };
   extraShows?: import('./content').SeedShow[];
+  library?: { rev: number; pool: import('./content').SeedShow['pool'] };
 }
 
 const MIME: Record<string, string> = {
@@ -104,7 +105,7 @@ export class App {
     this.tiles = new LocalTiles(opts.mapFile ?? join(dirname(opts.dbFile), 'maps', 'outplay-karte.mbtiles'));
     this.clock = opts.clock ?? Date.now;
     this.store = new Store(opts.dbFile);
-    this.content = new ContentService(this.store, { tiles: opts.book.tiles, scenes: SCENES, pack: opts.seedPack, show: opts.seedShow, extraShows: opts.extraShows, standard: opts.standard }, this.clock);
+    this.content = new ContentService(this.store, { tiles: opts.book.tiles, scenes: SCENES, pack: opts.seedPack, show: opts.seedShow, extraShows: opts.extraShows, library: opts.library, standard: opts.standard }, this.clock);
     this.auth = new AdminAuth(this.store, opts.adminPassword, this.clock);
     this.adminCtx = { auth: this.auth, content: this.content, roomCount: () => this.rooms.size, mode: 'local', backup: () => this.backupBuffer(), preInstallBackup: () => this.preInstallBackup(), roomUsage: () => this.roomUsage() };
     this.engine = new Engine((id: string) => this.content.resolveBook(id));

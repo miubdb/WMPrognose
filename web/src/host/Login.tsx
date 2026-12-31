@@ -6,7 +6,7 @@ import { Brand } from '../ui/Brand';
 import { Icon } from '../ui/Icon';
 
 export interface HostSession { code: string; key: string; pin?: string }
-interface Pack { id: string; ref: string; name: string; show?: boolean; classic?: boolean }
+interface Pack { id: string; ref: string; name: string; show?: boolean; classic?: boolean; format?: ShowFormat; teams?: number }
 export const FORMATS: { id: ShowFormat; icon: string; t: string; d: string }[] = [
   { id: 'fixed', icon: 'list', t: 'Klassische Show', d: 'Alle Spiele laufen in deiner geplanten Reihenfolge.' },
   { id: 'wall', icon: 'wall', t: 'Spielwand', d: 'Die Spieler wählen am Handy, was als Nächstes kommt.' },
@@ -18,6 +18,7 @@ export function HostLogin({ code, onSession }: { code?: string; onSession: (s: H
   const [packs, setPacks] = useState<Pack[] | null>(null), [pack, setPack] = useState(''), [format, setFormat] = useState<ShowFormat>('fixed'), [rule, setRule] = useState<PickRule>('turns'), [teams, setTeams] = useState(0), [auto, setAuto] = useState(false), [prac, setPrac] = useState(true);
   const [pw, setPw] = useState(''), [askPw, setAskPw] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [join, setJoin] = useState(!!code), [rc, setRc] = useState(code ?? ''), [pin, setPin] = useState('');
   useEffect(() => { const load = () => api('/api/packs').then(r => { if (!r.ok) return setErr('Der Laptop antwortet nicht. Läuft JANIQUIZITION noch?'); setErr(''); const l = r.data as Pack[], q = new URLSearchParams(location.search).get('abend'); setPacks(l); setPack(p => p || (l.find(x => x.id === q) ?? l.find(x => x.show) ?? l[0])?.id || ''); }); void load(); }, []);
+  useEffect(() => { const p = packs?.find(x => x.id === pack); if (p) { setFormat(p.format ?? 'fixed'); setTeams(p.teams ?? 0); } }, [packs, pack]);      // Vorauswahl aus der Vorbereitung
   const cur = packs?.find(p => p.id === pack), fixedOnly = !!cur && cur.show === false;
   const create = async () => {
     setBusy(true); setErr(''); const r = await api('/api/rooms', { password: pw, pack, flow: fixedOnly ? 'classic' : 'show', format, pickRule: rule, teams, auto, noPractice: !prac }); setBusy(false); const d = r.data as any;

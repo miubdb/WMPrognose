@@ -7,22 +7,13 @@ import './tv/tv.css';
 import { Tv, TvSetupPage } from './tv/Tv';
 import { Host } from './host/Host';
 import { Admin } from './admin/Admin';
+import './admin/admin.css';
 
 function Landing() {
-  const [code, setCode] = useState('');
-  const c = code.trim().toUpperCase();
-  return (
-    <div className="landing">
-      <div className="logo huge"><Brand /></div>
-      <p className="tagline">Die interaktive Gameshow für deine Freunde</p>
-      <div className="landcards">
-        <div className="card"><h3>🎤 Showmaster</h3><p className="muted">Raum erstellen und die Show steuern.</p><a className="btn primary wide" href="/host">Show hosten</a><a className="linkbtn" href="/admin">⚙️ Admin (Fragen &amp; Pakete)</a></div>
-        <div className="card"><h3>📱 Mitspielen</h3><label className="field"><input value={code} maxLength={5} placeholder="Raumcode" onChange={e => setCode(e.target.value.toUpperCase())} style={{ textAlign: 'center', letterSpacing: '.25em', fontSize: '1.5rem' }} /></label>
-          <a className={`btn primary wide ${c.length < 4 ? 'disabled' : ''}`} href={c.length >= 4 ? `/play/${c}` : undefined}>Beitreten</a>
-          <a className={`btn ghost wide ${c.length < 4 ? 'disabled' : ''}`} href={c.length >= 4 ? `/tv/${c}` : undefined}>📺 Als TV-Ansicht öffnen</a></div>
-      </div>
-    </div>
-  );
+  const [code, setCode] = useState(''), c = code.trim().toUpperCase(), ok = c.length >= 4;
+  return <div className="ad gate land"><main><div className="blogo"><Brand /></div>
+    <section><h1>Mitspielen</h1><form onSubmit={e => { e.preventDefault(); if (ok) location.href = '/play/' + c; }}><label className="field"><span>Code vom Fernseher</span><input className="code" value={code} maxLength={5} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={e => setCode(e.target.value.toUpperCase())} /></label><button className="btn primary huge" disabled={!ok}>Mitspielen</button></form></section>
+    <nav><a className="btn" href="/admin">Spieleabend vorbereiten und starten</a><a className="btn plain" href="/host">Als Showmaster</a><a className="btn plain" href="/tv">Fernseher einrichten</a></nav></main></div>;
 }
 
 function App() {

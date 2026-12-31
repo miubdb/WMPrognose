@@ -9650,11 +9650,11 @@ var require_verify = __commonJS({
     var sign_js_1 = require_sign();
     var get_sign_verify_key_js_1 = require_get_sign_verify_key();
     var oneShotVerify = (0, node_util_1.promisify)(crypto2.verify);
-    var verify = async (alg, key, signature, data) => {
+    var verify = async (alg, key, signature2, data) => {
       const k2 = (0, get_sign_verify_key_js_1.default)(alg, key, "verify");
       if (alg.startsWith("HS")) {
         const expected = await (0, sign_js_1.default)(alg, k2, data);
-        const actual = signature;
+        const actual = signature2;
         try {
           return crypto2.timingSafeEqual(actual, expected);
         } catch {
@@ -9664,7 +9664,7 @@ var require_verify = __commonJS({
       const algorithm = (0, dsa_digest_js_1.default)(alg);
       const keyInput = (0, node_key_js_1.default)(alg, k2);
       try {
-        return await oneShotVerify(algorithm, data, keyInput, signature);
+        return await oneShotVerify(algorithm, data, keyInput, signature2);
       } catch {
         return false;
       }
@@ -9760,13 +9760,13 @@ var require_verify2 = __commonJS({
         (0, check_key_type_js_1.checkKeyTypeWithJwk)(alg, key, "verify");
       }
       const data = (0, buffer_utils_js_1.concat)(buffer_utils_js_1.encoder.encode(jws.protected ?? ""), buffer_utils_js_1.encoder.encode("."), typeof jws.payload === "string" ? buffer_utils_js_1.encoder.encode(jws.payload) : jws.payload);
-      let signature;
+      let signature2;
       try {
-        signature = (0, base64url_js_1.decode)(jws.signature);
+        signature2 = (0, base64url_js_1.decode)(jws.signature);
       } catch {
         throw new errors_js_1.JWSInvalid("Failed to base64url decode the signature");
       }
-      const verified = await (0, verify_js_1.default)(alg, key, signature, data);
+      const verified = await (0, verify_js_1.default)(alg, key, signature2, data);
       if (!verified) {
         throw new errors_js_1.JWSSignatureVerificationFailed();
       }
@@ -9813,11 +9813,11 @@ var require_verify3 = __commonJS({
       if (typeof jws !== "string") {
         throw new errors_js_1.JWSInvalid("Compact JWS must be a string or Uint8Array");
       }
-      const { 0: protectedHeader, 1: payload, 2: signature, length } = jws.split(".");
+      const { 0: protectedHeader, 1: payload, 2: signature2, length } = jws.split(".");
       if (length !== 3) {
         throw new errors_js_1.JWSInvalid("Invalid Compact JWS");
       }
-      const verified = await (0, verify_js_1.flattenedVerify)({ payload, protected: protectedHeader, signature }, key, options);
+      const verified = await (0, verify_js_1.flattenedVerify)({ payload, protected: protectedHeader, signature: signature2 }, key, options);
       const result = { payload: verified.payload, protectedHeader: verified.protectedHeader };
       if (typeof key === "function") {
         return { ...result, key: verified.key };
@@ -9843,13 +9843,13 @@ var require_verify4 = __commonJS({
       if (!Array.isArray(jws.signatures) || !jws.signatures.every(is_object_js_1.default)) {
         throw new errors_js_1.JWSInvalid("JWS Signatures missing or incorrect type");
       }
-      for (const signature of jws.signatures) {
+      for (const signature2 of jws.signatures) {
         try {
           return await (0, verify_js_1.flattenedVerify)({
-            header: signature.header,
+            header: signature2.header,
             payload: jws.payload,
-            protected: signature.protected,
-            signature: signature.signature
+            protected: signature2.protected,
+            signature: signature2.signature
           }, key, options);
         } catch {
         }
@@ -10202,9 +10202,9 @@ var require_sign2 = __commonJS({
           protectedHeader = buffer_utils_js_1.encoder.encode("");
         }
         const data = (0, buffer_utils_js_1.concat)(protectedHeader, buffer_utils_js_1.encoder.encode("."), payload);
-        const signature = await (0, sign_js_1.default)(alg, key, data);
+        const signature2 = await (0, sign_js_1.default)(alg, key, data);
         const jws = {
-          signature: (0, base64url_js_1.encode)(signature),
+          signature: (0, base64url_js_1.encode)(signature2),
           payload: ""
         };
         if (b64) {
@@ -10301,9 +10301,9 @@ var require_sign4 = __commonJS({
         this._payload = payload;
       }
       addSignature(key, options) {
-        const signature = new IndividualSignature(this, key, options);
-        this._signatures.push(signature);
-        return signature;
+        const signature2 = new IndividualSignature(this, key, options);
+        this._signatures.push(signature2);
+        return signature2;
       }
       async sign() {
         if (!this._signatures.length) {
@@ -10314,11 +10314,11 @@ var require_sign4 = __commonJS({
           payload: ""
         };
         for (let i2 = 0; i2 < this._signatures.length; i2++) {
-          const signature = this._signatures[i2];
+          const signature2 = this._signatures[i2];
           const flattened = new sign_js_1.FlattenedSign(this._payload);
-          flattened.setProtectedHeader(signature.protectedHeader);
-          flattened.setUnprotectedHeader(signature.unprotectedHeader);
-          const { payload, ...rest } = await flattened.sign(signature.key, signature.options);
+          flattened.setProtectedHeader(signature2.protectedHeader);
+          flattened.setUnprotectedHeader(signature2.unprotectedHeader);
+          const { payload, ...rest } = await flattened.sign(signature2.key, signature2.options);
           if (i2 === 0) {
             jws.payload = payload;
           } else if (jws.payload !== payload) {
@@ -10959,8 +10959,8 @@ var require_unsecured = __commonJS({
         if (typeof jwt !== "string") {
           throw new errors_js_1.JWTInvalid("Unsecured JWT must be a string");
         }
-        const { 0: encodedHeader, 1: encodedPayload, 2: signature, length } = jwt.split(".");
-        if (length !== 3 || signature !== "") {
+        const { 0: encodedHeader, 1: encodedPayload, 2: signature2, length } = jwt.split(".");
+        if (length !== 3 || signature2 !== "") {
           throw new errors_js_1.JWTInvalid("Invalid Unsecured JWT");
         }
         let header;
@@ -32286,13 +32286,13 @@ async function presign(signedToken, options) {
     presignEntries,
     options.operation
   );
-  const signature = await hmacSha256Base64Url(
+  const signature2 = await hmacSha256Base64Url(
     signedToken.clientSigningToken,
     canonical2
   );
   return {
     delegationToken: signedToken.delegationToken,
-    signature,
+    signature: signature2,
     params: Object.fromEntries(presignEntries)
   };
 }
@@ -33387,9 +33387,6 @@ import { mkdirSync as mkdirSync2, readFileSync, rmSync as rmSync2, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-// server/content.ts
-import { createHash, randomBytes } from "node:crypto";
-
 // shared/util.ts
 var EARTH_KM = 6371.0088;
 var rad = (d2) => d2 * Math.PI / 180;
@@ -33766,6 +33763,128 @@ function timelinePoints(slot, correct) {
   return slot === correct ? TIMELINE_EXACT : Math.abs(slot - correct) === 1 ? TIMELINE_NEAR : 0;
 }
 
+// shared/timing.ts
+var OVERHEAD = {
+  lobby: 8 * 60,
+  intro: 90,
+  scoreboard: 45,
+  ceremony: 210,
+  pick: 15,
+  rules: 35,
+  rulesSpecial: 50,
+  begin: 6,
+  lock: 5,
+  next: 4
+};
+var AVG = 0.85;
+var SLOW = 1.3;
+function taskSeconds(t, m = "expected") {
+  const a = m === "max" ? 1 : AVG;
+  const rv2 = (x3) => m === "max" ? x3 * SLOW : x3;
+  switch (t.mode) {
+    case "geo":
+      return { play: (t.practice ? t.seconds : Math.max(60, t.seconds)) * a, reveal: rv2(38) };
+    case "rank":
+      return { play: t.items.length * (t.secondsPerItem * (m === "max" ? 1 : 0.75) + 1.5), reveal: rv2(55) };
+    case "estimate":
+      return { play: t.seconds * a + t.betSeconds * a, reveal: rv2(55) };
+    case "glitch":
+      return { play: t.viewSeconds + t.seconds * a, reveal: rv2(32) };
+    case "codebreak":
+      return { play: t.seconds * a, reveal: rv2(38) };
+    case "match":
+      return { play: t.seconds * (m === "max" ? 1 : 0.9), reveal: rv2(45) };
+    case "vote":
+      return { play: t.seconds * a, reveal: rv2(40) };
+    case "link":
+      return { play: t.clues.length * clueSecs(t) * (m === "max" ? 1 : 0.8) + (m === "max" ? 40 : 15), reveal: rv2(45) };
+    case "bluff":
+      return { play: (t.seconds + t.pickSeconds) * a, reveal: rv2(60) };
+    case "corridor":
+      return { play: t.seconds * a, reveal: rv2(45) };
+    case "twist":
+      return { play: t.seconds * a, reveal: rv2(40) };
+    case "pixel":
+      return { play: 5 * t.levelSeconds * (m === "max" ? 1 : 0.7) + 8, reveal: rv2(35) };
+    case "duel":
+      return { play: 20 + 3 * t.seconds * a + 15, reveal: rv2(45) };
+    case "arena":
+      return { play: 3 * (t.seconds * a + 7), reveal: rv2(45) };
+    case "sound":
+      return { play: 3 * t.playSeconds * (m === "max" ? 1 : 0.7), reveal: rv2(40) };
+    case "timeline":
+      return { play: t.seconds * a, reveal: rv2(40) };
+    case "panic":
+      return { play: t.seconds * a + 20, reveal: rv2(40) };
+    case "impostor":
+      return { play: (t.seconds + t.voteSeconds) * a, reveal: rv2(60) };
+    case "hilo":
+      return { play: (t.items.length - 1) * (t.seconds * (m === "max" ? 1 : 0.6) + 5), reveal: rv2(20) };
+    case "unique":
+      return { play: t.seconds * a + (m === "max" ? 60 : 30), reveal: rv2(50) };
+  }
+}
+function tileSeconds(tile, m = "expected", fixed = false) {
+  const special = tile.kind !== "tile";
+  const k2 = m === "max" ? SLOW : 1;
+  let s = (special ? OVERHEAD.rulesSpecial : (fixed ? 0 : OVERHEAD.pick) + OVERHEAD.rules) * k2;
+  for (const t of tile.tasks) {
+    const x3 = taskSeconds(t, m);
+    const extra = tile.kind === "final" ? { begin: 15, reveal: 35 } : tile.kind === "surprise" ? { begin: 5, reveal: 25 } : { begin: 0, reveal: 0 };
+    s += (OVERHEAD.begin + extra.begin + OVERHEAD.lock + extra.reveal + OVERHEAD.next) * k2 + x3.play + x3.reveal;
+  }
+  return s;
+}
+function showSeconds(chosen, surprise, final, m = "expected") {
+  const k2 = m === "max" ? SLOW : 1;
+  return OVERHEAD.lobby + (OVERHEAD.intro + 3 * OVERHEAD.scoreboard + OVERHEAD.ceremony) * k2 + chosen.reduce((a, t) => a + tileSeconds(t, m), 0) + tileSeconds(surprise, m) + tileSeconds(final, m);
+}
+function fixedShowSeconds(tiles, boards, m = "expected") {
+  const k2 = m === "max" ? SLOW : 1;
+  return OVERHEAD.lobby + (OVERHEAD.intro + boards * OVERHEAD.scoreboard + OVERHEAD.ceremony) * k2 + tiles.reduce((a, t) => a + tileSeconds(t, m, true), 0);
+}
+
+// shared/plan.ts
+var norm = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+function signature(t) {
+  const x3 = t, list2 = (a) => a.map(norm).sort().join("|");
+  switch (t.mode) {
+    case "geo":
+      return "geo:" + norm(t.answer.label.split(",")[0]);
+    case "rank":
+      return "rank:" + list2(t.items.map((i2) => i2.text));
+    case "match":
+      return "match:" + list2(t.pairs.map((p) => p.left));
+    case "glitch":
+      return "glitch:" + t.scene;
+    case "link":
+    case "pixel":
+    case "sound":
+    case "twist":
+      return t.mode + ":" + norm(x3.answer);
+    case "impostor":
+      return "impostor:" + norm(t.word);
+    case "hilo":
+      return "hilo:" + list2(t.items.map((i2) => i2.name));
+    case "duel":
+    case "arena":
+      return t.mode + ":" + list2(t.questions.map((q2) => q2.q));
+    default:
+      return t.mode + ":" + norm(x3.prompt).replace(/kopie$/, "");
+  }
+}
+var GROUPS = [
+  ["Fu\xDFball & Sport", /fu(ß|ss)ball|bundesliga|champions|verein|sport|tore\b/i],
+  ["Film, Musik & Popkultur", /film|musik|pop|serie|märchen|gaming|promi/i],
+  ["Orte & Geografie", /geogra|orte|länder|deutschland|bauwerk|reise|wiesn/i],
+  ["Geschichte & Technik", /geschicht|technik|internet|erfind|marken|zeit/i],
+  ["Spa\xDF & Party", /gruppe|lügen|team|hochstapler|geräusch|bilder|beobacht|glitch|rätsel/i]
+];
+var TOPIC_GROUPS = [...GROUPS.map((g) => g[0]), "Allgemeinwissen"];
+
+// server/content.ts
+import { createHash, randomBytes } from "node:crypto";
+
 // shared/validate.ts
 var MODES = ["geo", "rank", "estimate", "glitch", "unique", "match", "link", "vote", "codebreak", "bluff", "corridor", "twist", "pixel", "duel", "arena", "sound", "timeline", "panic", "impostor", "hilo"];
 var BUZZER_MODES = ["link", "pixel", "sound", "twist"];
@@ -33946,7 +34065,6 @@ function validateTask(t, sceneExists = () => true) {
   if (!t || !MODES.includes(t.mode)) return ["Unbekannter Spielmodus"];
   if (!t.prompt) e.push(t.mode === "link" ? "\xDCberschrift fehlt (z. B. \u201EWer oder was wird gesucht?\u201C)" : "Fragetext fehlt");
   if (t.mode !== "unique" && t.mode !== "match" && t.mode !== "link" && t.mode !== "vote" && !inRange(t.points, 1, 1e3)) e.push("Punkte m\xFCssen zwischen 1 und 1000 liegen");
-  if (!t.explain) e.push("Eine L\xF6sungserkl\xE4rung (f\xFCr die TV-Aufl\xF6sung) fehlt");
   switch (t.mode) {
     case "geo":
       if (!["world", "europe", "germany"].includes(t.map)) e.push("Karte w\xE4hlen (Welt, Europa oder Deutschland)");
@@ -34208,87 +34326,6 @@ function buildScene(id, t) {
   }
 }
 
-// shared/timing.ts
-var OVERHEAD = {
-  lobby: 8 * 60,
-  intro: 90,
-  scoreboard: 45,
-  ceremony: 210,
-  pick: 15,
-  rules: 35,
-  rulesSpecial: 50,
-  begin: 6,
-  lock: 5,
-  next: 4
-};
-var AVG = 0.85;
-var SLOW = 1.3;
-function taskSeconds(t, m = "expected") {
-  const a = m === "max" ? 1 : AVG;
-  const rv2 = (x3) => m === "max" ? x3 * SLOW : x3;
-  switch (t.mode) {
-    case "geo":
-      return { play: (t.practice ? t.seconds : Math.max(60, t.seconds)) * a, reveal: rv2(38) };
-    case "rank":
-      return { play: t.items.length * (t.secondsPerItem * (m === "max" ? 1 : 0.75) + 1.5), reveal: rv2(55) };
-    case "estimate":
-      return { play: t.seconds * a + t.betSeconds * a, reveal: rv2(55) };
-    case "glitch":
-      return { play: t.viewSeconds + t.seconds * a, reveal: rv2(32) };
-    case "codebreak":
-      return { play: t.seconds * a, reveal: rv2(38) };
-    case "match":
-      return { play: t.seconds * (m === "max" ? 1 : 0.9), reveal: rv2(45) };
-    case "vote":
-      return { play: t.seconds * a, reveal: rv2(40) };
-    case "link":
-      return { play: t.clues.length * clueSecs(t) * (m === "max" ? 1 : 0.8) + (m === "max" ? 40 : 15), reveal: rv2(45) };
-    case "bluff":
-      return { play: (t.seconds + t.pickSeconds) * a, reveal: rv2(60) };
-    case "corridor":
-      return { play: t.seconds * a, reveal: rv2(45) };
-    case "twist":
-      return { play: t.seconds * a, reveal: rv2(40) };
-    case "pixel":
-      return { play: 5 * t.levelSeconds * (m === "max" ? 1 : 0.7) + 8, reveal: rv2(35) };
-    case "duel":
-      return { play: 20 + 3 * t.seconds * a + 15, reveal: rv2(45) };
-    case "arena":
-      return { play: 3 * (t.seconds * a + 7), reveal: rv2(45) };
-    case "sound":
-      return { play: 3 * t.playSeconds * (m === "max" ? 1 : 0.7), reveal: rv2(40) };
-    case "timeline":
-      return { play: t.seconds * a, reveal: rv2(40) };
-    case "panic":
-      return { play: t.seconds * a + 20, reveal: rv2(40) };
-    case "impostor":
-      return { play: (t.seconds + t.voteSeconds) * a, reveal: rv2(60) };
-    case "hilo":
-      return { play: (t.items.length - 1) * (t.seconds * (m === "max" ? 1 : 0.6) + 5), reveal: rv2(20) };
-    case "unique":
-      return { play: t.seconds * a + (m === "max" ? 60 : 30), reveal: rv2(50) };
-  }
-}
-function tileSeconds(tile, m = "expected", fixed = false) {
-  const special = tile.kind !== "tile";
-  const k2 = m === "max" ? SLOW : 1;
-  let s = (special ? OVERHEAD.rulesSpecial : (fixed ? 0 : OVERHEAD.pick) + OVERHEAD.rules) * k2;
-  for (const t of tile.tasks) {
-    const x3 = taskSeconds(t, m);
-    const extra = tile.kind === "final" ? { begin: 15, reveal: 35 } : tile.kind === "surprise" ? { begin: 5, reveal: 25 } : { begin: 0, reveal: 0 };
-    s += (OVERHEAD.begin + extra.begin + OVERHEAD.lock + extra.reveal + OVERHEAD.next) * k2 + x3.play + x3.reveal;
-  }
-  return s;
-}
-function showSeconds(chosen, surprise, final, m = "expected") {
-  const k2 = m === "max" ? SLOW : 1;
-  return OVERHEAD.lobby + (OVERHEAD.intro + 3 * OVERHEAD.scoreboard + OVERHEAD.ceremony) * k2 + chosen.reduce((a, t) => a + tileSeconds(t, m), 0) + tileSeconds(surprise, m) + tileSeconds(final, m);
-}
-function fixedShowSeconds(tiles, boards, m = "expected") {
-  const k2 = m === "max" ? SLOW : 1;
-  return OVERHEAD.lobby + (OVERHEAD.intro + boards * OVERHEAD.scoreboard + OVERHEAD.ceremony) * k2 + tiles.reduce((a, t) => a + tileSeconds(t, m, true), 0);
-}
-
 // shared/analysis.ts
 function combinations(arr, k2, cap = 12e3) {
   const out = [];
@@ -34437,7 +34474,9 @@ function normalizePack(raw) {
       rankVariant: ["task", "sequence", "sort"].includes(r2.rules?.rankVariant) ? r2.rules.rankVariant : DEFAULT_RULES.rankVariant,
       showTitle: s(r2.rules?.showTitle, 40) || DEFAULT_RULES.showTitle,
       winnerTitle: s(r2.rules?.winnerTitle, 40) || DEFAULT_RULES.winnerTitle,
-      tasksPerMode: n(r2.rules?.tasksPerMode, DEFAULT_RULES.tasksPerMode, 3, 6),
+      tasksPerMode: n(r2.rules?.tasksPerMode, DEFAULT_RULES.tasksPerMode, 3, 12),
+      ...["wall", "random"].includes(r2.rules?.format) ? { format: r2.rules.format } : {},
+      ...n(r2.rules?.teams, 0, 0, 4) > 1 ? { teams: n(r2.rules.teams, 0, 0, 4) } : {},
       estimateBets: Array.isArray(r2.rules?.estimateBets) ? [...new Set(r2.rules.estimateBets.map((x3) => Math.trunc(Number(x3))).filter((x3) => Number.isFinite(x3) && x3 >= 0 && x3 <= 1e3))].sort((a, b2) => a - b2).slice(0, 5) : [],
       estimateBonus: n(r2.rules?.estimateBonus, 0, 0, 500),
       tagline: s(r2.rules?.tagline, 80),
@@ -34448,6 +34487,8 @@ function normalizePack(raw) {
     }
   };
 }
+var showHash = (b2) => bookHash(b2) + canonical(b2.show ?? []);
+var AUTO_NOTE = "automatisch \xFCbernommen";
 var ContentService = class _ContentService {
   constructor(store, seed, now = Date.now) {
     this.store = store;
@@ -34573,6 +34614,13 @@ var ContentService = class _ContentService {
           if (sh === this.seed.show) report.showRef = ref;
         }
       }
+      const lib = this.seed.library;
+      if (lib && Number(this.setting("library") ?? 0) < lib.rev) {
+        const have = new Set(this.listQuestions().map((q2) => signature(q2.task)));
+        for (const q2 of lib.pool) if (!have.has(signature(q2.task))) report.created.questions += run("INSERT OR IGNORE INTO questions(id,mode,topic,data,archived,created,updated) VALUES(?,?,?,?,0,?,?)", q2.id, q2.task.mode, q2.topic, JSON.stringify(q2.task), t, t);
+        this.setSetting("library", String(lib.rev));
+        report.alreadyInstalled = false;
+      }
       if (report.showCreated) report.alreadyInstalled = false;
     });
     return report;
@@ -34585,7 +34633,7 @@ var ContentService = class _ContentService {
     const shRow = sh ? this.listPacks().find((p) => p.id === sh.pack.id) : void 0;
     const qMissing = (x3) => x3.pool.filter((q2) => !this.db.prepare("SELECT 1 FROM questions WHERE id=?").get(q2.id)).length;
     const extras = (this.seed.extraShows ?? []).map((x3) => ({ id: x3.pack.id, name: x3.pack.name, installed: !!this.listPacks().find((p) => p.id === x3.pack.id) && qMissing(x3) === 0 }));
-    return { extras, id: pk.id, name: pk.name, installed: (!this.seed.tiles.length || !!row) && (!sh || !!shRow && !qMissing(sh)) && extras.every((e) => e.installed), classicInstalled: !!row, show: sh ? { id: sh.pack.id, name: sh.pack.name, installed: !!shRow } : null, poolMissing: (sh ? qMissing(sh) : 0) + (this.seed.extraShows ?? []).reduce((a, x3) => a + qMissing(x3), 0), status: row?.status ?? null, olderPacks: this.listPacks().filter((p) => p.id !== pk.id && /^standard-\d+$/.test(p.id) && p.status !== "archived").map((p) => ({ id: p.id, name: p.data.name })) };
+    return { extras, id: pk.id, name: pk.name, installed: (!this.seed.tiles.length || !!row) && (!sh || !!shRow && !qMissing(sh)) && extras.every((e) => e.installed) && !(this.seed.library && Number(this.setting("library") ?? 0) < this.seed.library.rev), classicInstalled: !!row, show: sh ? { id: sh.pack.id, name: sh.pack.name, installed: !!shRow } : null, poolMissing: (sh ? qMissing(sh) : 0) + (this.seed.extraShows ?? []).reduce((a, x3) => a + qMissing(x3), 0), status: row?.status ?? null, olderPacks: this.listPacks().filter((p) => p.id !== pk.id && /^standard-\d+$/.test(p.id) && p.status !== "archived").map((p) => ({ id: p.id, name: p.data.name })) };
   }
   // ------------------------------------------------------------- Szenen
   sceneRow(r2) {
@@ -34803,7 +34851,8 @@ var ContentService = class _ContentService {
       const label = `\u201E${c.title}\u201C`;
       if (c.disabled) errors.push(`${label} ist deaktiviert`);
       if (c.kind !== kind) errors.push(`${label} hat den Typ \u201E${c.kind}\u201C, erwartet \u201E${kind}\u201C`);
-      for (const p of c.problems) errors.push(`${label}: ${p}`);
+      const onlyShow = !!pack.show?.length && !pack.categoryIds.includes(cid) && pack.surprise !== cid && pack.final !== cid;
+      for (const p of c.problems) if (!(onlyShow && p.includes("Budget"))) errors.push(`${label}: ${p}`);
       const tasks = [];
       for (const id of c.taskIds) {
         const q2 = qs.get(id);
@@ -34826,7 +34875,7 @@ var ContentService = class _ContentService {
         tasks.push(...keep);
       }
       for (const t of tasks) if (t.review) warnings.push(`${label} \xB7 \u201E${("prompt" in t ? t.prompt : "").slice(0, 45)}\u201C: Redaktion \u2013 ${t.review}`);
-      if (c.points < c.budget * 0.8 && !c.problems.length && c.mode !== "estimate") warnings.push(`${label}: nur ${c.points} von ${c.budget} Punkten verteilt`);
+      if (!onlyShow && c.points < c.budget * 0.8 && !c.problems.length && c.mode !== "estimate") warnings.push(`${label}: nur ${c.points} von ${c.budget} Punkten verteilt`);
       tiles.push({ id: c.id, title: c.title, topic: c.topic, icon: c.icon, color: c.color, mode: tasks[0]?.mode ?? "geo", kind, football: c.football, blurb: c.blurb, ...c.buzzer?.on ? { buzzer: c.buzzer } : {}, tasks: JSON.parse(JSON.stringify(tasks)) });
     };
     const hasShow = !!pack.show?.length;
@@ -34896,6 +34945,45 @@ var ContentService = class _ContentService {
     });
     return { ref, version, warnings };
   }
+  /** Unterscheidet sich der Entwurf vom Stand, den neue Räume bekommen? null = Entwurf ist noch nicht spielbar. */
+  inSync(packId) {
+    const cur = this.getPack(packId).currentVersion, { book } = this.buildBook(packId);
+    if (!book) return null;
+    return cur !== null && showHash(book) === showHash(this.versionBook(`${packId}@${cur}`));
+  }
+  /**
+   * „Im Hintergrund veröffentlichen“: übernimmt den Entwurf für neue Räume, wenn er spielbar ist und sich etwas geändert hat.
+   * Bestehende Räume bleiben unberührt. Eine automatisch erzeugte Fassung, die noch in keinem Raum steckt, wird ersetzt statt gestapelt.
+   */
+  sync(packId) {
+    const { book, errors, warnings } = this.buildBook(packId);
+    if (!book) return { ready: false, changed: false, errors, warnings };
+    const p = this.getPack(packId);
+    if (p.status === "archived") return { ready: false, changed: false, errors: ["Der Spieleabend ist archiviert"], warnings };
+    if (p.status === "published" && p.currentVersion !== null && (this.inSync(packId) || this.setting("held:" + packId) === showHash(book))) return { ready: true, changed: false, errors, warnings };
+    const ref = `${packId}@${p.currentVersion}`, top = this.db.prepare("SELECT id, note FROM pack_versions WHERE pack_id=? ORDER BY version DESC LIMIT 1").get(packId);
+    const inUse = top && !!this.db.prepare("SELECT 1 FROM rooms WHERE instr(json, ?) > 0 LIMIT 1").get(JSON.stringify(ref));
+    if (top?.id === ref && top.note === AUTO_NOTE && !inUse) {
+      book.ref = ref;
+      this.db.prepare("UPDATE pack_versions SET book=?, created=? WHERE id=?").run(JSON.stringify(book), this.now(), ref);
+      this.db.prepare("UPDATE packs SET status='published' WHERE id=?").run(packId);
+      this.cache.delete(ref);
+    } else this.publish(packId, AUTO_NOTE);
+    return { ready: true, changed: true, errors, warnings };
+  }
+  /** Führt eine Änderung an der Bibliothek aus und zieht die Spieleabende nach, die vorher auf dem neuesten Stand waren (bewusst zurückgehaltene Entwürfe bleiben Entwürfe). */
+  withSync(packIds, fn) {
+    const live = packIds.filter((id) => {
+      const p = this.getPack(id);
+      return p.status === "published" && this.inSync(id) === true;
+    });
+    const out = fn();
+    for (const id of live) this.sync(id);
+    return out;
+  }
+  packsWithQuestion(qid) {
+    return [...new Set(this.listCategories().filter((c) => c.taskIds.includes(qid)).flatMap((c) => c.usedInPacks.map((p) => p.id)))];
+  }
   versions(packId) {
     const p = this.getPack(packId);
     return this.db.prepare("SELECT id,version,note,created,book FROM pack_versions WHERE pack_id=? ORDER BY version DESC").all(packId).map((r2) => {
@@ -34907,13 +34995,15 @@ var ContentService = class _ContentService {
     this.getPack(packId);
     if (!this.db.prepare("SELECT 1 FROM pack_versions WHERE id=?").get(`${packId}@${version}`)) throw new ApiError(404, "Version nicht gefunden");
     this.db.prepare("UPDATE packs SET current_version=?, status='published', updated=? WHERE id=?").run(version, this.now(), packId);
+    const { book } = this.buildBook(packId);
+    this.setSetting("held:" + packId, book ? showHash(book) : "");
     return this.getPack(packId);
   }
   /** Veröffentlichte, für neue Räume wählbare Pakete (öffentlich, ohne Lösungen). */
   listPublished() {
     const cur = this.curation();
     const rank3 = (id) => id === _ContentService.MAIN_PACK ? 0 : id === cur?.second ? 1 : 2;
-    return this.listPacks().filter((p) => p.status === "published" && p.currentVersion !== null).sort((a, b2) => rank3(a.id) - rank3(b2.id) || String(a.data.name).localeCompare(String(b2.data.name), "de")).map((p) => ({ id: p.id, name: p.data.name, description: p.data.description, version: p.currentVersion, ref: `${p.id}@${p.currentVersion}`, ...this.flowsOf(`${p.id}@${p.currentVersion}`) }));
+    return this.listPacks().filter((p) => p.status === "published" && p.currentVersion !== null).sort((a, b2) => rank3(a.id) - rank3(b2.id) || String(a.data.name).localeCompare(String(b2.data.name), "de")).map((p) => ({ id: p.id, name: p.data.name, description: p.data.description, version: p.currentVersion, ref: `${p.id}@${p.currentVersion}`, ...p.data.rules.format ? { format: p.data.rules.format } : {}, ...p.data.rules.teams ? { teams: p.data.rules.teams } : {}, ...this.flowsOf(`${p.id}@${p.currentVersion}`) }));
   }
   /**
    * Paketbereinigung: nur show-5 (Haupt), show-4z (Finale KICKBASE-KONSENS) und show-3 (Backup) bleiben aktiv.
@@ -35152,8 +35242,8 @@ var ContentService = class _ContentService {
         const sc = J2(row.data);
         return canonical({ bg: sc.bg, items: sc.items, changes: sc.changes });
       }
-      if (kind === "q") return canonical({ task: J2(row.data), topic: row.topic });
-      if (kind === "c") return canonical({ ...J2(row.data) });
+      if (kind === "q") return canonical({ task: normalizeTask(J2(row.data)), topic: row.topic });
+      if (kind === "c") return canonical(normalizeCategory(J2(row.data)));
       return canonical(J2(row.data));
     };
     const place = (kind, tbl, prefix, id, sig, st) => {
@@ -39237,7 +39327,7 @@ async function handleAdmin(app, req, res, parts, url, readBody) {
         const body = await readBody(4 * 1024 * 1024);
         if (method === "POST" && !b2) return json(201, C2.createQuestion(body));
         if (method === "POST" && c === "duplicate") return json(201, C2.duplicateQuestion(b2));
-        if (method === "PUT" && b2) return json(200, C2.updateQuestion(b2, body));
+        if (method === "PUT" && b2) return json(200, q2.get("sync") === "1" ? C2.withSync(C2.packsWithQuestion(b2), () => C2.updateQuestion(b2, body)) : C2.updateQuestion(b2, body));
         if (method === "DELETE" && b2) {
           C2.deleteQuestion(b2);
           return json(200, { ok: true });
@@ -39267,6 +39357,7 @@ async function handleAdmin(app, req, res, parts, url, readBody) {
         if (method === "POST" && !b2) return json(201, C2.createPack(body));
         if (method === "POST" && c === "duplicate") return json(201, C2.duplicatePack(b2));
         if (method === "POST" && c === "publish") return json(200, C2.publish(b2, body.note ?? ""));
+        if (method === "POST" && c === "sync") return json(200, C2.sync(b2));
         if (method === "POST" && c === "status") return json(200, C2.setPackStatus(b2, body.status === "archived" ? "archived" : body.status === "draft" ? "draft" : "published"));
         if (method === "POST" && c === "rollback") return json(200, C2.rollback(b2, Number(body.version)));
         if (method === "PUT" && b2) return json(200, C2.updatePack(b2, body));
@@ -41597,6 +41688,36 @@ var SEED_SHOW_SPIELMODI = {
   steps: STEPS3
 };
 
+// content/library.ts
+var hilo2 = (id, topic, variant, prompt, unit, cards, explain, x3 = {}) => ({ id, topic, task: { mode: "hilo", variant, prompt, unit, items: cards.map(([name, value]) => ({ name, value })), seconds: 20, points: 100, explain, ...x3 } });
+var HILO_POOL = [
+  hilo2("hl-probe", "Tiere", "compare", "Wer hat mehr Beine?", "Beine", [["Hund", 4], ["Biene", 6], ["Huhn", 2], ["Spinne", 8]], "Spinnen haben acht Beine und sind deshalb keine Insekten.", { practice: true, lowLabel: "weniger", highLabel: "mehr" }),
+  hilo2("hl-bauwerke", "Bauwerke", "compare", "Welches Bauwerk ist h\xF6her?", "m", [["Eiffelturm", 330], ["K\xF6lner Dom", 157], ["Berliner Fernsehturm", 368], ["Freiheitsstatue mit Sockel", 93], ["Shanghai Tower", 632], ["Big Ben", 96], ["Burj Khalifa", 828], ["Schiefer Turm von Pisa", 56]], "Der Burj Khalifa ist h\xF6her als der Eiffelturm, der Berliner Fernsehturm und Big Ben \xFCbereinander.", { lowLabel: "niedriger", highLabel: "h\xF6her" }),
+  hilo2("hl-planeten", "Weltall", "compare", "Was hat den gr\xF6\xDFeren Durchmesser?", "km", [["Erde", 12756], ["Mond", 3475], ["Neptun", 49528], ["Mars", 6792], ["Saturn", 120536], ["Uranus", 51118], ["Jupiter", 142984], ["Merkur", 4879]], "Nebeneinander passen gut elf Erden in den Jupiter.", { asof: "Durchmesser am \xC4quator, NASA", lowLabel: "kleiner", highLabel: "gr\xF6\xDFer" }),
+  hilo2("hl-laender", "Deutschland", "compare", "Welches Bundesland ist gr\xF6\xDFer?", "km\xB2", [["Hessen", 21116], ["Schleswig-Holstein", 15804], ["Nordrhein-Westfalen", 34113], ["Brandenburg", 29654], ["Bayern", 70542], ["Saarland", 2572], ["Berlin", 891], ["Baden-W\xFCrttemberg", 35748]], "Das Saarland passt mehr als 27-mal in die Fl\xE4che von Bayern.", { lowLabel: "kleiner", highLabel: "gr\xF6\xDFer" }),
+  hilo2("hl-einwohner", "L\xE4nder", "compare", "Wo leben mehr Menschen?", "Mio.", [["Japan", 124.4], ["Deutschland", 84.5], ["Nigeria", 227.9], ["Mexiko", 129.7], ["Indien", 1438.1], ["USA", 343.5], ["Island", 0.4], ["Brasilien", 211.1]], "In Nigeria leben mehr Menschen als in Deutschland und Japan zusammen.", { asof: "Sch\xE4tzung der UN f\xFCr 2023", lowLabel: "weniger", highLabel: "mehr" }),
+  hilo2("hl-dfb", "Fu\xDFball", "compare", "Wer hat mehr L\xE4nderspiele f\xFCr Deutschland?", "L\xE4nderspiele", [["Michael Ballack", 98], ["Philipp Lahm", 113], ["Franz Beckenbauer", 103], ["Lukas Podolski", 130], ["Gerd M\xFCller", 62], ["Miroslav Klose", 137], ["Bastian Schweinsteiger", 121], ["Lothar Matth\xE4us", 150]], "Gerd M\xFCller schoss in seinen 62 L\xE4nderspielen 68 Tore.", { asof: "alle Karrieren beendet", lowLabel: "weniger", highLabel: "mehr" }),
+  hilo2("hl-berge", "Geografie", "place", "Wie hoch ist der Berg?", "m", [["Zugspitze", 2962], ["Mount Everest", 8849], ["Kilimandscharo", 5895], ["Brocken", 1141], ["Fuji", 3776], ["Aconcagua", 6961], ["Gro\xDFglockner", 3798], ["Denali", 6190], ["Teide", 3715], ["Elbrus", 5642]], "Teide, Fuji und Gro\xDFglockner trennen nicht einmal 100 H\xF6henmeter.", { lowLabel: "am niedrigsten", highLabel: "am h\xF6chsten" }),
+  hilo2("hl-marken", "Marken", "place", "Welche Marke gab es zuerst?", "", [["LEGO", 1932], ["Netflix", 1997], ["Nintendo", 1889], ["adidas", 1949], ["Google", 1998], ["Haribo", 1920], ["Apple", 1976], ["IKEA", 1943], ["Coca-Cola", 1886], ["McDonald\u2019s", 1940]], "Nintendo stellte ab 1889 Spielkarten her, fast hundert Jahre vor Super Mario.", { asof: "McDonald\u2019s: erstes Restaurant 1940", lowLabel: "am \xE4ltesten", highLabel: "am j\xFCngsten" }),
+  hilo2("hl-filme", "Film", "place", "Wann kam der Film in die Kinos?", "", [["Titanic", 1997], ["Der wei\xDFe Hai", 1975], ["Avatar", 2009], ["Zur\xFCck in die Zukunft", 1985], ["Barbie", 2023], ["Der K\xF6nig der L\xF6wen", 1994], ["E.T.", 1982], ["Matrix", 1999], ["Psycho", 1960], ["Die Eisk\xF6nigin", 2013]], "Zwischen Titanic und Avatar liegen zw\xF6lf Jahre. Beide sind von James Cameron.", { asof: "Jahr der Erstver\xF6ffentlichung, Zeichentrick-Original beim K\xF6nig der L\xF6wen", lowLabel: "am \xE4ltesten", highLabel: "am neuesten" })
+];
+var VOTE_POOL = ["Wer von uns w\xFCrde bei einer Zombie-Apokalypse am l\xE4ngsten durchhalten?", "Wer von uns braucht im Restaurant am l\xE4ngsten zum Bestellen?", "Wer von uns w\xFCrde als Erster ins Dschungelcamp gehen?", "Wer von uns verl\xE4uft sich trotz Navi?", "Wer von uns singt am lautesten mit, ohne den Text zu kennen?", "Wer von uns hat die meisten ungelesenen Nachrichten?"].map((prompt, i2) => ({ id: "wvu-" + (i2 + 1), topic: "Gruppenfrage", task: { mode: "vote", prompt, seconds: 45, points: 100, explain: "" } }));
+var OUT = /^(s5-kk-|b42-kk-|b4[23]-rank-t05$|b42-unique-p20$|v2-einzigartig-2$)/;
+function libraryOf(all, standard2, same) {
+  const ids2 = /* @__PURE__ */ new Set(), sig = /* @__PURE__ */ new Set();
+  for (const q2 of standard2.flatMap((s) => s.pool)) {
+    ids2.add(q2.id);
+    sig.add(same(q2.task));
+  }
+  return [...all, ...HILO_POOL, ...VOTE_POOL].filter((q2) => {
+    const s = same(q2.task);
+    if (OUT.test(q2.id) || ids2.has(q2.id) || sig.has(s) || q2.task.mode === "codebreak" || q2.task.practice && q2.task.mode !== "hilo") return false;
+    ids2.add(q2.id);
+    sig.add(s);
+    return true;
+  });
+}
+
 // content/index.ts
 var SEED_SHOW = { pack: SHOW_PACK, pool: POOL, rounds: SHOW_ROUNDS, steps: SHOW_STEPS };
 var EXTRA_SHOWS = [SEED_SHOW2, SEED_SHOW3, SEED_SHOW4, SEED_SHOW_B42, SEED_SHOW_B42K, SEED_SHOW_B44, SEED_SHOW_B44K, SEED_SHOW_AFTER, SEED_SHOW_NEWGAMES, SEED_SHOW_SPIELMODI];
@@ -41621,6 +41742,7 @@ var STANDARD_SHOWS = [
   standard(SEED_SHOW_B44K, "Kickbase-Abend bei MJ \u2013 Hauptversion", "Der komplette Abend: Best-of mit je einer Probe pro Spielmodus, Marktwert-Update nach jeder Runde und dem Finale KICKBASE-KONSENS. Start mit 0 Punkten."),
   standard(SEED_SHOW_AFTER, "Kickbase-Abend bei MJ \u2013 Zweite Version", "Der zweite Abend \u201ENachspielzeit\u201C mit frischen Fragen, die in der Hauptversion nicht vorkommen, und Marktwert-Update nach jeder Runde.")
 ];
+var LIBRARY = { rev: 1, pool: libraryOf([...POOL_ALL.values()], STANDARD_SHOWS, signature) };
 
 // server/vercel.ts
 var ConflictError = class extends Error {
@@ -41731,7 +41853,7 @@ var OnlineAdmin = class {
       }
     }
     const store = new Store(file, { wal: false });
-    const content = new ContentService(store, { tiles: TILES, scenes: SCENES, pack: SEED_PACK, show: SEED_SHOW, extraShows: EXTRA_SHOWS }, this.now);
+    const content = new ContentService(store, { tiles: TILES, scenes: SCENES, pack: SEED_PACK, show: SEED_SHOW, extraShows: EXTRA_SHOWS, library: LIBRARY }, this.now);
     const auth = new AdminAuth(store, this.opts.adminPassword, this.now, { passwordRequiredFromEnv: true });
     this.live = { store, content, auth, etag, checkedAt: this.now(), file };
     if (content.wasSeeded) {

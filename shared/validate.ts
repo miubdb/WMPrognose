@@ -96,7 +96,6 @@ export function validateTask(t: TaskDef, sceneExists: (id: string) => boolean = 
   if (!t || !MODES.includes(t.mode)) return ['Unbekannter Spielmodus'];
   if (!t.prompt) e.push(t.mode === 'link' ? 'Überschrift fehlt (z. B. „Wer oder was wird gesucht?“)' : 'Fragetext fehlt');
   if (t.mode !== 'unique' && t.mode !== 'match' && t.mode !== 'link' && t.mode !== 'vote' && !inRange((t as any).points, 1, 1000)) e.push('Punkte müssen zwischen 1 und 1000 liegen');
-  if (!t.explain) e.push('Eine Lösungserklärung (für die TV-Auflösung) fehlt');
   switch (t.mode) {
     case 'geo':
       if (!['world', 'europe', 'germany'].includes(t.map)) e.push('Karte wählen (Welt, Europa oder Deutschland)');
