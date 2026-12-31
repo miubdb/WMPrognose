@@ -56,7 +56,7 @@ export function buildPreview(rawTask: unknown, scenes: Record<string, Scene>, me
   const snap = (label: string) => {
     const mk = (role: 'tv' | 'player' | 'host') => JSON.parse(JSON.stringify(eng.buildView(room, { role, pid: ids[0] }, now))) as View;
     const f = { label, tv: mk('tv'), player: mk('player'), host: mk('host') };
-    for (const v of [f.tv, f.player, f.host]) { if (v.round) v.round.kind = kind; v.room.act = kind === 'final' ? 'Akt 4 – FINAL LOCK' : kind === 'surprise' ? 'Akt 2 – Überraschungsrunde' : 'Vorschau'; }
+    for (const v of [f.tv, f.player, f.host]) { v.players.forEach(p => { p.connected = true; }); if (v.round) v.round.kind = kind; v.room.act = kind === 'final' ? 'Akt 4 – FINAL LOCK' : kind === 'surprise' ? 'Akt 2 – Überraschungsrunde' : 'Vorschau'; }
     frames.push(f);
   };
   snap('Regelkarte');

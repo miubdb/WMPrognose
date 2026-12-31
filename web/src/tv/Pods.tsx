@@ -31,7 +31,7 @@ export function Pods({ view, o = {}, share = 0.27 }: { view: View; o?: PodOpts; 
     const m = o.marks?.[p.id], on = o.on?.includes(p.id), dl = o.delta?.[p.id] ?? 0, team = teams?.find(t => t.id === p.teamId);
     return (
       <div key={p.id} data-pid={p.id} className={`pod ${on ? 'on' : ''} ${o.dim && !on ? 'dim' : ''} ${o.out?.includes(p.id) ? 'out' : ''} ${p.connected ? '' : 'off'} ${m && o.bubbles ? 't' + m.tone : ''}`} style={{ width, height: h + (o.bubbles ? 92 : 0), ['--c' as any]: accent(p.avatar), animationDelay: o.appear ? `${ps.indexOf(p) * o.appear}s` : undefined }}>
-        {o.bubbles && <div className="bub">{m && <div className={`mk ${m.tone}`}><Fit base={big ? 38 : 32} max={1} min={0.4}><b>{m.text}</b>{m.sub && <small>{m.sub}</small>}</Fit></div>}</div>}
+        {o.bubbles && <div className="bub">{m && <div className={`mk ${m.tone}`}><Fit base={big ? 38 : 32} max={1} min={0.4}><b>{m.text}</b>{m.sub && m.text.length <= 24 && <small>{m.sub}</small>}</Fit></div>}</div>}
         <div className="fig" style={{ bottom: deskH - 6, width: av, height: av, marginLeft: -av / 2 }}><Avatar a={p.avatar} bust size="100%" mood={o.mood?.[p.id] ?? (on ? 'wach' : 'ruhig')} /></div>
         {dl !== 0 && <div className={`delta show ${dl < 0 ? 'neg' : ''} ${o.practice ? 'probe' : ''}`} style={{ bottom: deskH + 8, fontSize: big ? 58 : 42 }}>{dl > 0 ? '+' : '−'}{Math.abs(dl)}</div>}
         {o.lives && <div className="lives" style={{ bottom: deskH + 12 }}>{[0, 1].map(i => <i key={i} className={i < (o.lives![p.id] ?? 0) ? '' : 'x'} />)}</div>}

@@ -41,7 +41,7 @@ export function frames(): Frame[] {
   for (const n of [0, 2, 4, 7, 8]) for (const teams of n >= 4 ? [0, 2, 3] : [0]) {
     const eng = new Engine(BOOK), { room } = eng.newRoom('K7QM', 1e12, 'x', 'show', { format: 'wall', teams }); let now = 1e12; const nm = [...NAMES.lang, 'Uropa Gottlieb'];
     for (let i = 0; i < n; i++) eng.join(room, nm[i], { face: i % 8, skin: i % 6, hair: i, hairColor: i % 8, hat: i % 6, shirt: i % 5, shirtColor: i, acc: i % 7, bg: 0 }, now);
-    const host = (a: any) => eng.act(room, { role: 'host' }, '', a, now), snap = (id: string) => { const v = JSON.parse(JSON.stringify(eng.buildView(room, { role: 'tv' }, now))) as View; v.room.reduced = true; out.push({ id: `rahmen${teams ? 't' + teams : ''}/${n}/${id}`, view: v }); };
+    const host = (a: any) => eng.act(room, { role: 'host' }, '', a, now), snap = (id: string) => { const v = JSON.parse(JSON.stringify(eng.buildView(room, { role: 'tv' }, now))) as View; v.room.reduced = true; v.players.forEach(p => { p.connected = true; }); out.push({ id: `rahmen${teams ? 't' + teams : ''}/${n}/${id}`, view: v }); };
     snap('lobby'); if (!n) continue; host({ k: 'h.startShow' }); snap('vorstellung'); host({ k: 'h.introDone' }); room.players.forEach((p, i) => host({ k: 'h.adjust', pid: p.id, delta: [1850, 1200, 1999, 40, 1500, 1111, 748, 5][i], note: '' })); snap('wand');
     room.phase = 'scoreboard'; room.scoreboard = { title: 'Zwischenstand', reason: 'Runde 3', prev: Object.fromEntries(room.players.map((p, i) => [p.id, i * 150])) } as any; snap('zwischenstand');
     room.phase = 'ceremony'; for (let s = 0; s < eng.ceremonySteps(room); s++) { room.ceremonyStep = s; snap('sieger' + s); }

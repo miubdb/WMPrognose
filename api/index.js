@@ -33768,6 +33768,7 @@ function timelinePoints(slot, correct) {
 
 // shared/validate.ts
 var MODES = ["geo", "rank", "estimate", "glitch", "unique", "match", "link", "vote", "codebreak", "bluff", "corridor", "twist", "pixel", "duel", "arena", "sound", "timeline", "panic", "impostor", "hilo"];
+var BUZZER_MODES = ["link", "pixel", "sound", "twist"];
 function normalizeBuzzer(b2) {
   if (!b2 || typeof b2 !== "object") return void 0;
   const n = (v2, d2, lo, hi) => {
@@ -36060,7 +36061,7 @@ var NEW_MODES = { bluff, corridor, twist };
 
 // server/buzzer.ts
 import { randomInt } from "node:crypto";
-var BUZZER_MODES = ["link", "pixel", "sound", "twist"];
+var BUZZER_MODES2 = ["link", "pixel", "sound", "twist"];
 var DECIDE_MS = 150;
 var CLOSE_MS = 250;
 var MAX_BACKDATE = 800;
@@ -36266,7 +36267,7 @@ function buzzerOpts(c) {
   return c.round.m?.buzzerSet ?? c.tile?.buzzer ?? null;
 }
 function buzzView(c, a) {
-  if (!BUZZER_MODES.includes(c.task.mode)) return void 0;
+  if (!BUZZER_MODES2.includes(c.task.mode)) return void 0;
   if (c.round.stage === "intro") {
     const o = buzzerOpts(c);
     return o?.on || a.role === "host" ? { on: !!o?.on, opts: o ?? void 0, gen: 0, open: false, active: null, worth: 0, tried: [], close: null, answerUntil: null, state: "locked" } : void 0;
@@ -38389,7 +38390,7 @@ var Engine = class _Engine {
       case "h.buzz":
         return buzzHost(c, a.op, a.pid) ? ok : bad("no_buzzer");
       case "h.buzzer": {
-        if (r2.stage !== "intro" || !BUZZER_MODES.includes(c.task.mode)) return bad("wrong_phase");
+        if (r2.stage !== "intro" || !BUZZER_MODES2.includes(c.task.mode)) return bad("wrong_phase");
         const o = normalizeBuzzer(a.opts);
         if (!o) return bad("invalid");
         r2.m = { ...r2.m ?? {}, buzzerSet: o };
@@ -38795,12 +38796,14 @@ var FORMULAS = {
   twist: "Richtiges Original = Punkte; Schnelligkeit z\xE4hlt: sofort 100 %, kurz vor Ablauf 50 %. Falsch = 0, ein Versuch. Tippfehler werden bei l\xE4ngeren Begriffen toleriert.",
   unique: "Nur eine g\xFCltige, einmalige Antwort bringt Punkte. Mehrfach genannte g\xFCltige Antworten und ung\xFCltige Antworten = 0. Bei \u201Evollst\xE4ndiger Antwortliste\u201C wird Unbekanntes automatisch ung\xFCltig, sonst pr\xFCft der Showmaster."
 };
-function buildPreview(rawTask, scenes, meta = {}) {
+function buildPreview(rawTask, scenes, meta = {}, NAMES = SAMPLE_NAMES) {
   const task = normalizeTask(rawTask);
   const problems = validateTask(task, (id) => !!scenes[id]);
   if (problems.length) return { ok: false, problems, frames: [], scores: [], formula: FORMULAS[task.mode] ?? "" };
   const kind = meta.kind ?? "tile";
+  const bz = BUZZER_MODES.includes(task.mode) ? normalizeBuzzer(meta.buzzer) : void 0;
   const tile = {
+    ...bz?.on ? { buzzer: bz } : {},
     id: "preview",
     title: meta.title || "Vorschau-Kategorie",
     topic: meta.topic || "Vorschau",
@@ -38816,12 +38819,14 @@ function buildPreview(rawTask, scenes, meta = {}) {
   let now = 19e11;
   const { room } = eng.newRoom("PREV", now);
   const ids2 = [];
-  SAMPLE_NAMES.forEach((n, i2) => {
+  NAMES.forEach((n, i2) => {
     const r2 = eng.join(room, n, av(i2 + 1), now);
     if (r2.ok) ids2.push(r2.player.id);
   });
   const H3 = (a) => eng.act(room, { role: "host" }, "", a, now);
-  const P3 = (i2, a) => eng.act(room, { role: "player", pid: ids2[i2] }, "", a, now);
+  const P3 = (i2, a) => {
+    for (let j2 = i2; j2 < ids2.length; j2 += 4) eng.act(room, { role: "player", pid: ids2[j2] }, "", a, now);
+  };
   H3({ k: "h.startShow" });
   H3({ k: "h.introDone" });
   H3({ k: "h.pick", tileId: "preview" });
@@ -38830,6 +38835,9 @@ function buildPreview(rawTask, scenes, meta = {}) {
     const mk2 = (role) => JSON.parse(JSON.stringify(eng.buildView(room, { role, pid: ids2[0] }, now)));
     const f = { label, tv: mk2("tv"), player: mk2("player"), host: mk2("host") };
     for (const v2 of [f.tv, f.player, f.host]) {
+      v2.players.forEach((p) => {
+        p.connected = true;
+      });
       if (v2.round) v2.round.kind = kind;
       v2.room.act = kind === "final" ? "Akt 4 \u2013 FINAL LOCK" : kind === "surprise" ? "Akt 2 \u2013 \xDCberraschungsrunde" : "Vorschau";
     }
@@ -38838,7 +38846,31 @@ function buildPreview(rawTask, scenes, meta = {}) {
   snap("Regelkarte");
   H3({ k: "h.begin" });
   const t = task;
-  switch (t.mode) {
+  if (bz?.on) {
+    const press2 = (i2) => {
+      const v2 = eng.buildView(room, { role: "player", pid: ids2[i2] }, now).round.buzzer;
+      eng.act(room, { role: "player", pid: ids2[i2] }, "", { k: "submit", payload: { buzz: true, at: now, u: 2, gen: v2.gen } }, now);
+      now += 24;
+    };
+    const settle = () => {
+      now += 300;
+      eng.tick(room, now);
+    };
+    now += 4e3;
+    eng.tick(room, now);
+    snap("Buzzer frei");
+    press2(1);
+    if (ids2.length > 2) press2(2);
+    settle();
+    snap("Gebuzzert");
+    H3({ k: "h.judge", ok: false });
+    if (room.round.stage === "open") {
+      snap("Falsch, wieder frei");
+      press2(0);
+      settle();
+      H3({ k: "h.judge", ok: true });
+    }
+  } else switch (t.mode) {
     case "geo": {
       snap("Aufgabe l\xE4uft");
       const a = t.answer;
@@ -39110,8 +39142,8 @@ function buildPreview(rawTask, scenes, meta = {}) {
   H3({ k: "h.reveal" });
   snap("Aufl\xF6sung");
   const result = room.round.result;
-  const scores = SAMPLE_NAMES.map((name, i2) => {
-    const es = result.entries.filter((e) => e.pid === ids2[i2]);
+  const scores = NAMES.map((name, i2) => {
+    const es = (result.shown ?? result.entries).filter((e) => e.pid === ids2[i2]);
     return { name, points: es.reduce((a, e) => a + e.delta, 0), label: es.map((e) => e.label).join(" + ") || "keine Abgabe" };
   });
   return { ok: true, problems: [], frames, scores, formula: FORMULAS[task.mode], sampleNames: SAMPLE_NAMES };

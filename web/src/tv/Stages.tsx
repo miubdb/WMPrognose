@@ -8,6 +8,7 @@ import { SceneView } from '../ui/SceneView';
 import { useTick } from '../ui/widgets';
 import { Fit, useCanvas } from './Canvas';
 import { fmt, slotLabel } from './marks';
+import { One } from './Pods';
 
 export interface SP { view: View; round: RoundView; serverNow: () => number }
 const pl = (v: View, id: string | null | undefined): PlayerPublic | undefined => v.players.find(p => p.id === id);
@@ -19,7 +20,10 @@ const who = (v: View, ids: string[]) => ids.map(i => pl(v, i)?.name).filter(Bool
 /** Frage groß; darunter optional Inhalt. */
 const Q = ({ t, small, children }: { t: string; small?: boolean; children?: ReactNode }) => <Fit max={small ? 1 : 1.5} base={small ? 34 : 44}><h2 className="q">{t}</h2>{children}</Fit>;
 /** Lösung: kleine Zeile, großes Wort, ein Satz dazu. */
-const Solve = ({ pre, sol, fact, small }: { pre: string; sol: ReactNode; fact?: string; small?: boolean }) => <Fit base={44} max={small ? 1 : 1.35} className="solve"><small>{pre}</small><h2 className="sol show">{sol}</h2>{expl(fact) && <p>{expl(fact)}</p>}</Fit>;
+const Solve = ({ pre, sol, fact }: { pre: string; sol: ReactNode; fact?: string }) => <Fit base={44} max={1.35} className="solve"><small>{pre}</small><h2 className="sol show">{sol}</h2>{expl(fact) && <p>{expl(fact)}</p>}</Fit>;
+
+/** Lösung über einer Zahlen- oder Zeitachse: wenig Höhe, deshalb Lösung links, Erklärung rechts. */
+const SolveWide = ({ pre, sol, fact }: { pre: string; sol: ReactNode; fact?: string }) => expl(fact) ? <div className="two solw"><Fit base={40} max={1.2} className="solve"><small>{pre}</small><h2 className="sol show">{sol}</h2></Fit><Fit base={36} max={1} className="left"><p>{expl(fact)}</p></Fit></div> : <Solve pre={pre} sol={sol} />;
 
 function Bar({ round, serverNow, until }: SP & { until?: number | null }) {
   useTick(200); const total = until !== undefined ? round.buzzer?.opts?.answerSeconds : round.stageSeconds; const end = until !== undefined ? until : round.deadline;
@@ -47,8 +51,8 @@ function Geo({ view, round }: SP) {
 function Rank({ view, round }: SP) {
   const d = round.data, rev = round.reveal; void view;
   const cards: { t: string; v?: string }[] | null = rev ? rev.items.map((x: any) => ({ t: x.text, v: x.value })) : d.variant === 'sort' && d.pool ? d.pool.map((x: any) => ({ t: x.text })) : null;
-  return <div className="col"><div className="f3"><Q t={d.prompt} /></div>
-    {cards ? <div className="f6 rk"><div className="rkends"><span>{d.topLabel ?? rev?.topLabel}</span><i /><span>{d.bottomLabel ?? rev?.bottomLabel}</span></div><div className="rkcards">{cards.map((c, i) => <div key={i} className={`kc ${rev ? 'sol' : ''}`} style={{ animationDelay: `${i * 0.18}s` }}><b className="show">{rev ? i + 1 : ''}</b><Fit base={46} max={1}><span className="show">{c.t}</span></Fit>{c.v && <em className="show"><Fit base={40} max={1}>{c.v}</Fit></em>}</div>)}</div></div>
+  return <div className="col"><div className={rev ? 'f2' : 'f3'}><Q t={d.prompt} small={!!rev} /></div>
+    {cards ? <div className={`${rev ? 'f8' : 'f6'} rk`}><div className="rkends"><span>{d.topLabel ?? rev?.topLabel}</span><i /><span>{d.bottomLabel ?? rev?.bottomLabel}</span></div><div className="rkcards">{cards.map((c, i) => <div key={i} className={`kc ${rev ? 'fin' : ''}`} style={{ animationDelay: `${i * 0.18}s` }}><b className="show">{rev ? i + 1 : ''}</b><Fit base={46} max={1}><span className="show">{c.t}</span></Fit>{c.v && <em className="show"><Fit base={40} max={1}>{c.v}</Fit></em>}</div>)}</div></div>
       : <div className="f6"><Fit base={50}><small>{round.stage === 'open' ? `Karte ${(d.step ?? 0) + 1} von ${d.steps}` : 'Alle Karten liegen'}</small><h2 className="sol show" key={d.step}>{round.stage === 'open' ? d.item : ''}</h2><p className="mut">{(d.seen ?? []).join(' · ')}</p></Fit></div>}
     {rev && expl(rev.explain) && <div className="f2"><Fit base={34} max={1}><p className="fact">{expl(rev.explain)}</p></Fit></div>}</div>;
 }
@@ -57,16 +61,16 @@ function Axis({ view, marks, answer, unit }: { view: View; marks: { pid: string;
   const vals = [answer, ...marks.flatMap(m => [m.lo, m.hi])], mn = Math.min(...vals), mx = Math.max(...vals), log = mn > 0 && mx / mn > 20, f = (v: number) => (log ? Math.log(v) : v), a = f(mn), b = f(mx);
   const pos = (v: number) => (b === a ? 50 : 5 + ((f(v) - a) / (b - a)) * 90), rows = marks.filter(m => pl(view, m.pid)), n = Math.max(1, rows.length);
   return <div className="axis2"><i className="al" /><div className="ans2" style={{ left: `${pos(answer)}%` }}><b className="show">{fmt(answer, unit)}</b></div>
-    {rows.map((m, i) => { const p = pl(view, m.pid)!, l = pos(m.lo), r = pos(m.hi); return <div key={m.pid} className={`am ${m.best ? 'best' : ''}`} style={{ left: `${l}%`, width: `${r - l}%`, top: `${20 + (i * 76) / n}%`, ['--c' as any]: accent(p.avatar), animationDelay: `${0.2 + i * 0.2}s` }}>{m.hi !== m.lo ? <i /> : null}<span><Avatar a={p.avatar} size="100%" /></span></div>; })}</div>;
+    {rows.map((m, i) => { const p = pl(view, m.pid)!, l = pos(m.lo), r = pos(m.hi); return <div key={m.pid} className={`am ${m.best ? 'best' : ''}`} style={{ left: `${l}%`, width: `${r - l}%`, top: `calc(92px + (100% - 92px) * ${((i * 0.62) / n).toFixed(3)})`, ['--c' as any]: accent(p.avatar), animationDelay: `${0.2 + i * 0.2}s` }}>{m.hi !== m.lo ? <i /> : null}<span><Avatar a={p.avatar} size="100%" /></span></div>; })}</div>;
 }
 function Estimate({ view, round }: SP) {
   const d = round.data, rev = round.reveal;
-  if (rev) return <div className="col"><div className="f5"><Solve pre={d.prompt} sol={<>{fmt(rev.answer, rev.unit)} <small>{rev.unit}</small></>} fact={rev.explain} /></div><div className="f4"><Axis view={view} answer={rev.answer} unit={rev.unit} marks={rev.guesses.map((g: any) => ({ pid: g.pid, lo: g.value, hi: g.value, best: g.best }))} /></div></div>;
+  if (rev) return <div className="col"><div className="f5"><SolveWide pre={d.prompt} sol={<>{fmt(rev.answer, rev.unit)} <small>{rev.unit}</small></>} fact={rev.explain} /></div><div className="f4"><Axis view={view} answer={rev.answer} unit={rev.unit} marks={rev.guesses.map((g: any) => ({ pid: g.pid, lo: g.value, hi: g.value, best: g.best }))} /></div></div>;
   return <Q t={d.prompt}>{round.stage === 'open' ? <p className="mut">Antwort in {d.unit}</p> : <p className="gold">{round.stage === 'bet' ? 'Wem vertraust du? Setz deine Punkte am Handy.' : 'Die Einsätze stehen.'}</p>}</Q>;
 }
 function Corridor({ view, round }: SP) {
   const d = round.data, rev = round.reveal;
-  if (rev) return <div className="col"><div className="f4"><Solve pre={d.prompt} sol={<>{fmt(rev.answer, rev.unit)} <small>{rev.unit}</small></>} fact={rev.explain} /></div><div className="f5"><Axis view={view} answer={rev.answer} unit={rev.unit} marks={rev.rows.filter((r: any) => r.low !== null).map((r: any) => ({ pid: r.pid, lo: r.low, hi: r.high, best: r.hit }))} /></div></div>;
+  if (rev) return <div className="col"><div className="f4"><SolveWide pre={d.prompt} sol={<>{fmt(rev.answer, rev.unit)} <small>{rev.unit}</small></>} fact={rev.explain} /></div><div className="f5"><Axis view={view} answer={rev.answer} unit={rev.unit} marks={rev.rows.filter((r: any) => r.low !== null).map((r: any) => ({ pid: r.pid, lo: r.low, hi: r.high, best: r.hit }))} /></div></div>;
   return <Q t={d.prompt}><p className="mut">Dein Bereich in {d.unit}: von … bis …</p></Q>;
 }
 function Glitch({ view, round }: SP) {
@@ -101,7 +105,7 @@ function Twist(p: SP) {
 }
 function Pixel(p: SP) {
   const { round, view } = p, d = round.data, rev = round.reveal, token = rev ? rev.media : d.media;
-  return <Two cols="1fr 30%"><div className="pix"><img key={rev ? 'c' : d.level} className={rev ? 'clear' : ''} src={media(view, token, `l${rev ? 4 : d.level}`)} alt="" /></div>
+  return <Two cols={rev ? '1fr 38%' : '1fr 30%'}><div className="pix"><img key={rev ? 'c' : d.level} className={rev ? 'clear' : ''} src={media(view, token, `l${rev ? 4 : d.level}`)} alt="" /></div>
     {rev ? <Solve pre="Das war" sol={rev.answer} fact={rev.explain} /> : <div className="col"><div className="f3"><Q t={d.prompt} small /></div><div className="f6"><Worth {...p} pts={d.points[d.level]} /></div></div>}</Two>;
 }
 function Sound(p: SP) {
@@ -119,7 +123,7 @@ function Vote({ view, round }: SP) {
   const d = round.data, rev = round.reveal; if (!rev) return <Q t={d.prompt} />;
   const list = rev.counts.filter((c: any) => c.votes > 0), max = Math.max(1, rev.max);
   return <Two cols="38% 1fr"><Fit><h2 className="q">{rev.prompt}</h2><p className="gold">{rev.noConsensus ? 'Kein Konsens, keine Punkte.' : rev.winners.length > 1 ? 'Gleichstand an der Spitze, beide zählen.' : 'Konsens gefunden!'}</p></Fit>
-    <div className="vb">{list.map((c: any, i: number) => { const p = pl(view, c.pid); return <div key={c.pid} className={rev.winners.includes(c.pid) ? 'win' : ''} style={{ ['--c' as any]: p ? accent(p.avatar) : '#d9d6e3', animationDelay: `${(list.length - 1 - i) * 0.5}s` }}><span className="fa">{p ? <Avatar a={p.avatar} size="100%" /> : <Icon n="users" size="100%" />}</span><b className="show">{c.host ? c.name : p?.name}</b><div><i style={{ width: `${(c.votes / max) * 100}%` }} /></div><em className="show">{c.votes}</em></div>; })}</div></Two>;
+    <div className="vb">{list.map((c: any, i: number) => { const p = pl(view, c.pid); return <div key={c.pid} className={rev.winners.includes(c.pid) ? 'win' : ''} style={{ ['--c' as any]: p ? accent(p.avatar) : '#d9d6e3', animationDelay: `${(list.length - 1 - i) * 0.5}s` }}><span className="fa">{p ? <Avatar a={p.avatar} size="100%" /> : <Icon n="users" size="100%" />}</span><One className="show vn" size={48}>{(c.host ? c.name : p?.name) ?? ''}</One><div><i style={{ width: `${(c.votes / max) * 100}%` }} /></div><em className="show">{c.votes}</em></div>; })}</div></Two>;
 }
 function Bluff({ view, round }: SP) {
   const d = round.data, rev = round.reveal, opts: any[] | null = rev?.options ?? d.options ?? null;
@@ -140,8 +144,8 @@ function Arena({ view, round }: SP) {
 }
 function Timeline({ round }: SP) {
   const d = round.data, rev = round.reveal, A: { year: number; label: string }[] = (rev ?? d).anchors;
-  return <div className="col"><div className="f4">{rev ? <Solve small pre={d.prompt} sol={rev.answerYear} fact={rev.explain} /> : <Q t={d.prompt} />}</div>
-    <div className="f5 tl"><i className="al" />{A.map((x, i) => <div key={i} className="ta" style={{ left: `${20 + i * 20}%` }}><b className="show">{x.year}</b><div><Fit base={32} max={1} align="start"><span>{x.label}</span></Fit></div></div>)}{[0, 1, 2, 3, 4].map(i => <div key={'g' + i} className={`tg ${rev ? (rev.correct === i ? 'good' : 'gone') : ''}`} style={{ left: `${10 + i * 20}%` }} title={slotLabel(A, i)}><b className="show">{rev && rev.correct === i ? <Icon n="check" /> : LET(i)}</b></div>)}</div></div>;
+  return <div className="col"><div className="f4">{rev ? <SolveWide pre={d.prompt} sol={rev.answerYear} fact={rev.explain} /> : <Q t={d.prompt} />}</div>
+    <div className="f5 tl"><i className="al" />{A.map((x, i) => <div key={i} className="ta" style={{ left: `${20 + i * 20}%` }}><b className="show">{x.year}</b><div><Fit base={44} max={1} align="start"><span>{x.label}</span></Fit></div></div>)}{[0, 1, 2, 3, 4].map(i => <div key={'g' + i} className={`tg ${rev ? (rev.correct === i ? 'good' : 'gone') : ''}`} style={{ left: `${10 + i * 20}%` }} title={slotLabel(A, i)}><b className="show">{rev && rev.correct === i ? <Icon n="check" /> : LET(i)}</b></div>)}</div></div>;
 }
 function Panic({ view, round }: SP) {
   const d = round.data, rev = round.reveal;
@@ -160,14 +164,14 @@ function Hilo({ view, round, serverNow }: SP) {
   if (rev || d.variant === 'place') {
     const line: any[] = rev ? rev.items.slice().sort((a: any, b: any) => a.value - b.value) : d.line, turn = pl(view, d.turn), card = d.card;
     const n = line.length, per = Math.max(1, Math.min(n, Math.floor((W - 112) / 176))), rows = Math.ceil(n / per), size = Math.ceil(n / rows);
-    return <div className="col"><div className="f4">{rev ? <Fit base={44} max={1.1}><h2 className="q">{d.prompt}</h2>{expl(rev.explain) && <p className="mut">{expl(rev.explain)}</p>}</Fit> : <div className="hlnew">{card ? <><div className="hc new"><HCard c={card} img={img} v="?" /></div><Fit className="left"><p className="mut">{d.prompt}</p><h2 className="show who2" style={{ ['--c' as any]: turn ? accent(turn.avatar) : '#fff' }}>{turn?.name}</h2><p>Wo gehört die Karte hin?</p></Fit></> : <Fit><h2 className={`sol show ${d.res?.ok === false ? 'bad' : ''}`}>{d.res ? (d.res.ok ? 'Passt!' : d.res.slot === null ? 'Zeit vorbei!' : 'Daneben!') : 'Alle Karten liegen'}</h2></Fit>}</div>}</div>
-      <div className="f5 hl"><div className="hlends"><span>{d.lowLabel}</span><i /><span>{d.highLabel}</span></div><div className="hlrows">{Array.from({ length: rows }, (_, r) => <div key={r} className="hlrow">{line.slice(r * size, (r + 1) * size).map((c, j) => { const i = r * size + j; return <div key={c.i} className="hw">{!rev && card && <b className="hg show">{i + 1}</b>}<div className={`hc ${d.newIdx === c.i && !rev ? (d.res?.ok ? 'good' : 'bad') : ''}`}><HCard c={c} img={img} v={val(c.value)} /></div>{!rev && card && i === n - 1 && <b className="hg show">{n + 1}</b>}</div>; })}</div>)}</div></div></div>;
+    return <div className="col"><div className={rev ? 'f3' : 'f4'}>{rev ? <Fit base={40} max={1.2}><h2 className={expl(rev.explain) ? 'q qs' : 'q'}>{d.prompt}</h2>{expl(rev.explain) && <p className="mut">{expl(rev.explain)}</p>}</Fit> : <div className="hlnew">{card ? <><div className="hc new"><HCard c={card} img={img} v="?" /></div><Fit className="left"><p className="mut">{d.prompt}</p><h2 className="show who2" style={{ ['--c' as any]: turn ? accent(turn.avatar) : '#fff' }}>{turn?.name}</h2><p>Wo gehört die Karte hin?</p></Fit></> : <Fit><h2 className={`sol show ${d.res?.ok === false ? 'bad' : ''}`}>{d.res ? (d.res.ok ? 'Passt!' : d.res.slot === null ? 'Zeit vorbei!' : 'Daneben!') : 'Alle Karten liegen'}</h2></Fit>}</div>}</div>
+      <div className={`${rev ? 'f8' : 'f5'} hl`}><div className="hlends"><span>{d.lowLabel}</span><i /><span>{d.highLabel}</span></div><div className="hlrows">{Array.from({ length: rows }, (_, r) => <div key={r} className="hlrow">{line.slice(r * size, (r + 1) * size).map((c, j) => { const i = r * size + j; return <div key={c.i} className="hw">{!rev && card && <b className="hg show">{i + 1}</b>}<div className={`hc ${c.img ? 'img' : ''} ${d.newIdx === c.i && !rev ? (d.res?.ok ? 'good' : 'bad') : ''}`}><HCard c={c} img={img} v={val(c.value)} /></div>{!rev && card && i === n - 1 && <b className="hg show">{n + 1}</b>}</div>; })}</div>)}</div></div></div>;
   }
   if (!d.right) return <Q t={d.prompt} />;
   const open = round.stage === 'open', side = (c: any, q: boolean) => <div key={q ? 'q' + c.i : c.i} className={`cmp ${q ? (open ? 'ask' : 'done') : ''}`}>{c.img && <img src={img(c.i)} alt="" />}<Fit base={52} max={1.15}><h2 className="show">{c.name}</h2><div className="v show">{val(c.value)} {c.value !== null && <small>{d.unit}</small>}</div></Fit></div>;
   return <div className="col"><div className="f2"><Fit base={38} max={1}><p>{d.prompt}</p></Fit></div><div className="f8 cmps">{side(d.left, false)}<div className="hlq show">{open ? <><span>{d.highLabel}</span><Icon n="up" /><Icon n="down" /><span>{d.lowLabel}</span></> : <Icon n={d.res?.dir === 'eq' ? 'swap' : d.res?.dir === 'hi' ? 'up' : 'down'} />}</div>{side(d.right, true)}</div></div>;
 }
-const HCard = ({ c, img, v }: { c: any; img: (i: number) => string; v: string }) => <>{c.img && <img src={img(c.i)} alt="" />}<div className="hn"><Fit base={32} max={1}><span className="show">{c.name}</span></Fit></div><em className="show"><Fit base={40} max={1}>{v}</Fit></em></>;
+const HCard = ({ c, img, v }: { c: any; img: (i: number) => string; v: string }) => <>{c.img && <img src={img(c.i)} alt="" />}<div className="hn"><Fit base={54} max={1}><span className="show">{c.name}</span></Fit></div><em className="show"><Fit base={62} max={1}>{v}</Fit></em></>;
 
 const ALL: Record<string, (p: SP) => ReactNode> = { geo: Geo, rank: Rank, estimate: Estimate, glitch: Glitch, codebreak: Code, unique: Unique, match: Match, link: Link, vote: Vote, bluff: Bluff, corridor: Corridor, twist: Twist, pixel: Pixel, duel: Duel, arena: Arena, sound: Sound, timeline: Timeline, panic: Panic, impostor: Impostor, hilo: Hilo };
 export function Stage(p: SP) { const C = ALL[p.round.mode] as (x: SP) => any; return <C {...p} />; }

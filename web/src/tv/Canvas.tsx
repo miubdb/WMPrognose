@@ -56,7 +56,8 @@ export function Fit({ children, base = 40, max = 1.25, min = 0.3, className = ''
   const run = useRef(() => {});
   run.current = () => {
     const o = box.current, i = inn.current; if (!o || !i || !o.clientHeight || !o.clientWidth) return;
-    const ok = (s: number) => { i.style.fontSize = `${base * s}px`; return i.scrollHeight <= o.clientHeight + 1 && i.scrollWidth <= o.clientWidth + 1; };
+    const cs = getComputedStyle(o), h = o.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const ok = (s: number) => { i.style.fontSize = `${base * s}px`; return i.scrollHeight <= h + 1 && i.scrollWidth <= i.clientWidth + 1; };
     const search = () => { if (ok(max)) return max; let lo = min, hi = max; for (let n = 0; n < 9; n++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; } return ok(lo) ? lo : 0; };
     i.classList.remove('brk'); let s = search();
     if (s < Math.min(0.72, max * 0.72)) { i.classList.add('brk'); const t = search(); if (t > s * 1.2 || !s) s = t; else i.classList.remove('brk'); }      // sehr lange Wörter: lieber trennen als winzig werden
@@ -65,7 +66,7 @@ export function Fit({ children, base = 40, max = 1.25, min = 0.3, className = ''
   useLayoutEffect(() => { run.current(); });
   useLayoutEffect(() => {
     let raf = 0; const go = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => run.current()); };
-    const ro = new ResizeObserver(go); ro.observe(box.current!); const mo = new MutationObserver(go); mo.observe(inn.current!, { childList: true, characterData: true, subtree: true });
+    const ro = new ResizeObserver(() => run.current()); ro.observe(box.current!); const mo = new MutationObserver(go); mo.observe(inn.current!, { childList: true, characterData: true, subtree: true });
     document.fonts?.ready.then(go); const im = (e: Event) => { if ((e.target as HTMLElement).tagName === 'IMG') go(); }; const b = box.current!; b.addEventListener('load', im, true);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); b.removeEventListener('load', im, true); };
   }, []);
