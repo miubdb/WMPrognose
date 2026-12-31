@@ -11,12 +11,12 @@ var __require = /* @__PURE__ */ ((x3) => typeof require !== "undefined" ? requir
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x3 + '" is not supported');
 });
-var __esm = (fn, res, err5) => function __init() {
-  if (err5) throw err5[0];
+var __esm = (fn, res, err6) => function __init() {
+  if (err6) throw err6[0];
   try {
     return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
   } catch (e) {
-    throw err5 = [e], e;
+    throw err6 = [e], e;
   }
 };
 var __commonJS = (cb, mod) => function __require2() {
@@ -1637,7 +1637,7 @@ var require_resolveCommand = __commonJS({
       if (shouldSwitchCwd) {
         try {
           process.chdir(parsed.options.cwd);
-        } catch (err5) {
+        } catch (err6) {
         }
       }
       let resolved;
@@ -1822,9 +1822,9 @@ var require_enoent = __commonJS({
       const originalEmit = cp.emit;
       cp.emit = function(name, arg1) {
         if (name === "exit") {
-          const err5 = verifyENOENT(arg1, parsed);
-          if (err5) {
-            return originalEmit.call(cp, "error", err5);
+          const err6 = verifyENOENT(arg1, parsed);
+          if (err6) {
+            return originalEmit.call(cp, "error", err6);
           }
         }
         return originalEmit.apply(cp, arguments);
@@ -6914,11 +6914,11 @@ var require_get_vercel_oidc_token_with_refresh = __commonJS({
     var import_token_error = require_token_error();
     async function getVercelOidcToken3(options) {
       let token = "";
-      let err5;
+      let err6;
       try {
         token = (0, import_get_vercel_oidc_token_sync.getVercelOidcTokenSync)();
       } catch (error) {
-        err5 = error;
+        err6 = error;
       }
       try {
         const [{ getTokenPayload, isExpired }, { refreshToken }] = await Promise.all([
@@ -6930,7 +6930,7 @@ var require_get_vercel_oidc_token_with_refresh = __commonJS({
           token = (0, import_get_vercel_oidc_token_sync.getVercelOidcTokenSync)();
         }
       } catch (error) {
-        let message = err5 instanceof Error ? err5.message : "";
+        let message = err6 instanceof Error ? err6.message : "";
         if (error instanceof Error) {
           message = `${message}
 ${error.message}`;
@@ -8761,9 +8761,9 @@ var require_decrypt2 = __commonJS({
       let cek;
       try {
         cek = await (0, decrypt_key_management_js_1.default)(alg, key, encryptedKey, joseHeader, options);
-      } catch (err5) {
-        if (err5 instanceof TypeError || err5 instanceof errors_js_1.JWEInvalid || err5 instanceof errors_js_1.JOSENotSupported) {
-          throw err5;
+      } catch (err6) {
+        if (err6 instanceof TypeError || err6 instanceof errors_js_1.JWEInvalid || err6 instanceof errors_js_1.JOSENotSupported) {
+          throw err6;
         }
         cek = (0, cek_js_1.default)(enc);
       }
@@ -10866,14 +10866,14 @@ var require_remote = __commonJS({
         }
         try {
           return await this._local(protectedHeader, token);
-        } catch (err5) {
-          if (err5 instanceof errors_js_1.JWKSNoMatchingKey) {
+        } catch (err6) {
+          if (err6 instanceof errors_js_1.JWKSNoMatchingKey) {
             if (this.coolingDown() === false) {
               await this.reload();
               return this._local(protectedHeader, token);
             }
           }
-          throw err5;
+          throw err6;
         }
       }
       async reload() {
@@ -10893,9 +10893,9 @@ var require_remote = __commonJS({
           }
           this._jwksTimestamp = Date.now();
           this._pendingFetch = void 0;
-        }).catch((err5) => {
+        }).catch((err6) => {
           this._pendingFetch = void 0;
-          throw err5;
+          throw err6;
         });
         await this._pendingFetch;
       }
@@ -11575,20 +11575,20 @@ var require_retry_operation = __commonJS({
       this._timeouts = [];
       this._cachedTimeouts = null;
     };
-    RetryOperation.prototype.retry = function(err5) {
+    RetryOperation.prototype.retry = function(err6) {
       if (this._timeout) {
         clearTimeout(this._timeout);
       }
-      if (!err5) {
+      if (!err6) {
         return false;
       }
       var currentTime = (/* @__PURE__ */ new Date()).getTime();
-      if (err5 && currentTime - this._operationStart >= this._maxRetryTime) {
-        this._errors.push(err5);
+      if (err6 && currentTime - this._operationStart >= this._maxRetryTime) {
+        this._errors.push(err6);
         this._errors.unshift(new Error("RetryOperation timeout occurred"));
         return false;
       }
-      this._errors.push(err5);
+      this._errors.push(err6);
       var timeout = this._timeouts.shift();
       if (timeout === void 0) {
         if (this._cachedTimeouts) {
@@ -11739,11 +11739,11 @@ var require_retry = __commonJS({
           var op = exports.operation(options);
           var args = Array.prototype.slice.call(arguments, 1);
           var callback = args.pop();
-          args.push(function(err5) {
-            if (op.retry(err5)) {
+          args.push(function(err6) {
+            if (op.retry(err6)) {
               return;
             }
-            if (err5) {
+            if (err6) {
               arguments[0] = op.mainError();
             }
             callback.apply(this, arguments);
@@ -11777,30 +11777,30 @@ var require_lib = __commonJS({
           options.randomize = true;
         }
         op = retrier.operation(options);
-        function bail(err5) {
-          reject(err5 || new Error("Aborted"));
+        function bail(err6) {
+          reject(err6 || new Error("Aborted"));
         }
-        function onError(err5, num2) {
-          if (err5.bail) {
-            bail(err5);
+        function onError(err6, num2) {
+          if (err6.bail) {
+            bail(err6);
             return;
           }
-          if (!op.retry(err5)) {
+          if (!op.retry(err6)) {
             reject(op.mainError());
           } else if (options.onRetry) {
-            options.onRetry(err5, num2);
+            options.onRetry(err6, num2);
           }
         }
         function runAttempt(num2) {
           var val;
           try {
             val = fn(bail, num2);
-          } catch (err5) {
-            onError(err5, num2);
+          } catch (err6) {
+            onError(err6, num2);
             return;
           }
-          Promise.resolve(val).then(resolve).catch(function catchIt(err5) {
-            onError(err5, num2);
+          Promise.resolve(val).then(resolve).catch(function catchIt(err6) {
+            onError(err6, num2);
           });
         }
         op.attempt(runAttempt);
@@ -12680,7 +12680,7 @@ var require_util = __commonJS({
     function isDestroyed(body) {
       return body && !!(body.destroyed || body[kDestroyed] || stream.isDestroyed?.(body));
     }
-    function destroy(stream2, err5) {
+    function destroy(stream2, err6) {
       if (stream2 == null || !isStream2(stream2) || isDestroyed(stream2)) {
         return;
       }
@@ -12688,10 +12688,10 @@ var require_util = __commonJS({
         if (Object.getPrototypeOf(stream2).constructor === IncomingMessage) {
           stream2.socket = null;
         }
-        stream2.destroy(err5);
-      } else if (err5) {
+        stream2.destroy(err6);
+      } else if (err6) {
         queueMicrotask(() => {
-          stream2.emit("error", err5);
+          stream2.emit("error", err6);
         });
       }
       if (stream2.destroyed !== true) {
@@ -12922,12 +12922,12 @@ var require_util = __commonJS({
       }
       obj[kListeners] = null;
     }
-    function errorRequest(client, request, err5) {
+    function errorRequest(client, request, err6) {
       try {
-        request.onError(err5);
+        request.onError(err6);
         assert(request.aborted);
-      } catch (err6) {
-        client.emit("error", err6);
+      } catch (err7) {
+        client.emit("error", err7);
       }
     }
     var kEnumerableProperty = /* @__PURE__ */ Object.create(null);
@@ -13172,8 +13172,8 @@ var require_diagnostics = __commonJS({
           reason
         );
       });
-      diagnosticsChannel.channel("undici:websocket:socket_error").subscribe((err5) => {
-        websocketDebuglog("connection errored - %s", err5.message);
+      diagnosticsChannel.channel("undici:websocket:socket_error").subscribe((err6) => {
+        websocketDebuglog("connection errored - %s", err6.message);
       });
       diagnosticsChannel.channel("undici:websocket:ping").subscribe((evt) => {
         websocketDebuglog("ping received");
@@ -13278,11 +13278,11 @@ var require_request = __commonJS({
             };
             this.body.on("end", this.endHandler);
           }
-          this.errorHandler = (err5) => {
+          this.errorHandler = (err6) => {
             if (this.abort) {
-              this.abort(err5);
+              this.abort(err6);
             } else {
-              this.error = err5;
+              this.error = err6;
             }
           };
           this.body.on("error", this.errorHandler);
@@ -13347,8 +13347,8 @@ var require_request = __commonJS({
         if (this[kHandler].onBodySent) {
           try {
             return this[kHandler].onBodySent(chunk);
-          } catch (err5) {
-            this.abort(err5);
+          } catch (err6) {
+            this.abort(err6);
           }
         }
       }
@@ -13359,8 +13359,8 @@ var require_request = __commonJS({
         if (this[kHandler].onRequestSent) {
           try {
             return this[kHandler].onRequestSent();
-          } catch (err5) {
-            this.abort(err5);
+          } catch (err6) {
+            this.abort(err6);
           }
         }
       }
@@ -13385,8 +13385,8 @@ var require_request = __commonJS({
         }
         try {
           return this[kHandler].onHeaders(statusCode, headers, resume, statusText);
-        } catch (err5) {
-          this.abort(err5);
+        } catch (err6) {
+          this.abort(err6);
         }
       }
       onData(chunk) {
@@ -13394,8 +13394,8 @@ var require_request = __commonJS({
         assert(!this.completed);
         try {
           return this[kHandler].onData(chunk);
-        } catch (err5) {
-          this.abort(err5);
+        } catch (err6) {
+          this.abort(err6);
           return false;
         }
       }
@@ -13469,8 +13469,8 @@ var require_request = __commonJS({
         }
         try {
           return this[kHandler].onComplete(trailers);
-        } catch (err5) {
-          this.onError(err5);
+        } catch (err6) {
+          this.onError(err6);
         }
       }
       onError(error) {
@@ -13700,8 +13700,8 @@ var require_dispatcher_base = __commonJS({
       close(callback) {
         if (callback === void 0) {
           return new Promise((resolve, reject) => {
-            this.close((err5, data) => {
-              return err5 ? reject(err5) : resolve(data);
+            this.close((err6, data) => {
+              return err6 ? reject(err6) : resolve(data);
             });
           });
         }
@@ -13733,17 +13733,17 @@ var require_dispatcher_base = __commonJS({
           queueMicrotask(onClosed);
         });
       }
-      destroy(err5, callback) {
-        if (typeof err5 === "function") {
-          callback = err5;
-          err5 = null;
+      destroy(err6, callback) {
+        if (typeof err6 === "function") {
+          callback = err6;
+          err6 = null;
         }
         if (callback === void 0) {
           return new Promise((resolve, reject) => {
-            this.destroy(err5, (err6, data) => {
-              return err6 ? (
+            this.destroy(err6, (err7, data) => {
+              return err7 ? (
                 /* istanbul ignore next: should never error */
-                reject(err6)
+                reject(err7)
               ) : resolve(data);
             });
           });
@@ -13759,8 +13759,8 @@ var require_dispatcher_base = __commonJS({
           }
           return;
         }
-        if (!err5) {
-          err5 = new ClientDestroyedError();
+        if (!err6) {
+          err6 = new ClientDestroyedError();
         }
         this[kDestroyed] = true;
         this[kOnDestroyed] = this[kOnDestroyed] || [];
@@ -13772,7 +13772,7 @@ var require_dispatcher_base = __commonJS({
             callbacks[i2](null, null);
           }
         };
-        this[kDestroy](err5).then(() => {
+        this[kDestroy](err6).then(() => {
           queueMicrotask(onDestroyed);
         });
       }
@@ -13803,11 +13803,11 @@ var require_dispatcher_base = __commonJS({
             throw new ClientClosedError();
           }
           return this[kInterceptedDispatch](opts, handler2);
-        } catch (err5) {
+        } catch (err6) {
           if (typeof handler2.onError !== "function") {
             throw new InvalidArgumentError("invalid onError method");
           }
-          handler2.onError(err5);
+          handler2.onError(err6);
           return false;
         }
       }
@@ -14168,12 +14168,12 @@ var require_connect = __commonJS({
             callback = null;
             cb(null, this);
           }
-        }).on("error", function(err5) {
+        }).on("error", function(err6) {
           queueMicrotask(clearConnectTimeout);
           if (callback) {
             const cb = callback;
             callback = null;
-            cb(err5);
+            cb(err6);
           }
         });
         return socket;
@@ -15223,15 +15223,15 @@ var require_webidl = __commonJS({
     webidl.brandCheck = function(V2, I2, opts) {
       if (opts?.strict !== false) {
         if (!(V2 instanceof I2)) {
-          const err5 = new TypeError("Illegal invocation");
-          err5.code = "ERR_INVALID_THIS";
-          throw err5;
+          const err6 = new TypeError("Illegal invocation");
+          err6.code = "ERR_INVALID_THIS";
+          throw err6;
         }
       } else {
         if (V2?.[Symbol.toStringTag] !== I2.prototype[Symbol.toStringTag]) {
-          const err5 = new TypeError("Illegal invocation");
-          err5.code = "ERR_INVALID_THIS";
-          throw err5;
+          const err6 = new TypeError("Illegal invocation");
+          err6.code = "ERR_INVALID_THIS";
+          throw err6;
         }
       }
     };
@@ -15536,12 +15536,12 @@ var require_webidl = __commonJS({
       }
       return V2;
     };
-    webidl.converters.TypedArray = function(V2, T5, prefix, name, opts) {
-      if (webidl.util.Type(V2) !== "Object" || !types.isTypedArray(V2) || V2.constructor.name !== T5.name) {
+    webidl.converters.TypedArray = function(V2, T6, prefix, name, opts) {
+      if (webidl.util.Type(V2) !== "Object" || !types.isTypedArray(V2) || V2.constructor.name !== T6.name) {
         throw webidl.errors.conversionFailed({
           prefix,
           argument: `${name} ("${webidl.util.Stringify(V2)}")`,
-          types: [T5.name]
+          types: [T6.name]
         });
       }
       if (opts?.allowShared === false && types.isSharedArrayBuffer(V2.buffer)) {
@@ -16184,9 +16184,9 @@ var require_util2 = __commonJS({
       try {
         controller.close();
         controller.byobRequest?.respond(0);
-      } catch (err5) {
-        if (!err5.message.includes("Controller is already closed") && !err5.message.includes("ReadableStream is already closed")) {
-          throw err5;
+      } catch (err6) {
+        if (!err6.message.includes("Controller is already closed") && !err6.message.includes("ReadableStream is already closed")) {
+          throw err6;
         }
       }
     }
@@ -16319,7 +16319,7 @@ var require_util2 = __commonJS({
           this._inflateStream = (chunk[0] & 15) === 8 ? zlib2.createInflate(this.#zlibOptions) : zlib2.createInflateRaw(this.#zlibOptions);
           this._inflateStream.on("data", this.push.bind(this));
           this._inflateStream.on("end", () => this.push(null));
-          this._inflateStream.on("error", (err5) => this.destroy(err5));
+          this._inflateStream.on("error", (err6) => this.destroy(err6));
         }
         this._inflateStream.write(chunk, encoding, callback);
       }
@@ -17487,8 +17487,8 @@ var require_client_h1 = __commonJS({
             currentBufferRef = data;
             currentParser = this;
             ret = llhttp.llhttp_execute(this.ptr, currentBufferPtr, data.length);
-          } catch (err5) {
-            throw err5;
+          } catch (err6) {
+            throw err6;
           } finally {
             currentParser = null;
             currentBufferRef = null;
@@ -17505,8 +17505,8 @@ var require_client_h1 = __commonJS({
               throw this.createError(ret, body);
             }
           }
-        } catch (err5) {
-          util.destroy(socket, err5);
+        } catch (err6) {
+          util.destroy(socket, err6);
         }
       }
       finish() {
@@ -17823,9 +17823,9 @@ var require_client_h1 = __commonJS({
       socket[kIdleSocketValidationTimeout] = null;
       socket[kSocketUsed] = false;
       socket[kParser] = new Parser(client, socket, llhttpInstance);
-      addListener(socket, "error", function(err5) {
+      addListener(socket, "error", function(err6) {
         const parser = this[kParser];
-        if (err5.code === "ECONNRESET" && parser.statusCode && !parser.shouldKeepAlive) {
+        if (err6.code === "ECONNRESET" && parser.statusCode && !parser.shouldKeepAlive) {
           const parserErr = parser.finish();
           if (parserErr) {
             this[kError] = parserErr;
@@ -17833,8 +17833,8 @@ var require_client_h1 = __commonJS({
           }
           return;
         }
-        this[kError] = err5;
-        this[kClient][kOnError](err5);
+        this[kError] = err6;
+        this[kClient][kOnError](err6);
       });
       addListener(socket, "readable", function() {
         const parser = this[kParser];
@@ -17864,7 +17864,7 @@ var require_client_h1 = __commonJS({
           this[kParser].destroy();
           this[kParser] = null;
         }
-        const err5 = this[kError] || new SocketError("closed", util.getSocketInfo(this));
+        const err6 = this[kError] || new SocketError("closed", util.getSocketInfo(this));
         client2[kSocket] = null;
         client2[kHTTPContext] = null;
         if (client2.destroyed) {
@@ -17872,16 +17872,16 @@ var require_client_h1 = __commonJS({
           const requests = client2[kQueue].splice(client2[kRunningIdx]);
           for (let i2 = 0; i2 < requests.length; i2++) {
             const request = requests[i2];
-            util.errorRequest(client2, request, err5);
+            util.errorRequest(client2, request, err6);
           }
-        } else if (client2[kRunning] > 0 && err5.code !== "UND_ERR_INFO") {
+        } else if (client2[kRunning] > 0 && err6.code !== "UND_ERR_INFO") {
           const request = client2[kQueue][client2[kRunningIdx]];
           client2[kQueue][client2[kRunningIdx]++] = null;
-          util.errorRequest(client2, request, err5);
+          util.errorRequest(client2, request, err6);
         }
         client2[kPendingIdx] = client2[kRunningIdx];
         assert(client2[kRunning] === 0);
-        client2.emit("disconnect", client2[kUrl], [client2], err5);
+        client2.emit("disconnect", client2[kUrl], [client2], err6);
         client2[kResume]();
       });
       let closed3 = false;
@@ -17897,11 +17897,11 @@ var require_client_h1 = __commonJS({
         resume() {
           resumeH1(client);
         },
-        destroy(err5, callback) {
+        destroy(err6, callback) {
           if (closed3) {
             queueMicrotask(callback);
           } else {
-            socket.destroy(err5).on("close", callback);
+            socket.destroy(err6).on("close", callback);
           }
         },
         get destroyed() {
@@ -18055,8 +18055,8 @@ var require_client_h1 = __commonJS({
       };
       try {
         request.onConnect(abort);
-      } catch (err5) {
-        util.errorRequest(client, request, err5);
+      } catch (err6) {
+        util.errorRequest(client, request, err6);
       }
       if (request.aborted) {
         return false;
@@ -18142,8 +18142,8 @@ upgrade: ${upgrade}\r
           if (!writer.write(chunk) && this.pause) {
             this.pause();
           }
-        } catch (err5) {
-          util.destroy(this, err5);
+        } catch (err6) {
+          util.destroy(this, err6);
         }
       };
       const onDrain = function() {
@@ -18159,11 +18159,11 @@ upgrade: ${upgrade}\r
           body.removeListener("error", onFinished);
         });
         if (!finished) {
-          const err5 = new RequestAbortedError();
-          queueMicrotask(() => onFinished(err5));
+          const err6 = new RequestAbortedError();
+          queueMicrotask(() => onFinished(err6));
         }
       };
-      const onFinished = function(err5) {
+      const onFinished = function(err6) {
         if (finished) {
           return;
         }
@@ -18171,16 +18171,16 @@ upgrade: ${upgrade}\r
         assert(socket.destroyed || socket[kWriting] && client[kRunning] <= 1);
         socket.off("drain", onDrain).off("error", onFinished);
         body.removeListener("data", onData).removeListener("end", onFinished).removeListener("close", onClose);
-        if (!err5) {
+        if (!err6) {
           try {
             writer.end();
           } catch (er) {
-            err5 = er;
+            err6 = er;
           }
         }
-        writer.destroy(err5);
-        if (err5 && (err5.code !== "UND_ERR_INFO" || err5.message !== "reset")) {
-          util.destroy(body, err5);
+        writer.destroy(err6);
+        if (err6 && (err6.code !== "UND_ERR_INFO" || err6.message !== "reset")) {
+          util.destroy(body, err6);
         } else {
           util.destroy(body);
         }
@@ -18226,8 +18226,8 @@ upgrade: ${upgrade}\r
         }
         request.onRequestSent();
         client[kResume]();
-      } catch (err5) {
-        abort(err5);
+      } catch (err6) {
+        abort(err6);
       }
     }
     async function writeBlob(abort, body, client, request, socket, contentLength, header, expectsPayload) {
@@ -18249,8 +18249,8 @@ upgrade: ${upgrade}\r
           socket[kReset] = true;
         }
         client[kResume]();
-      } catch (err5) {
-        abort(err5);
+      } catch (err6) {
+        abort(err6);
       }
     }
     async function writeIterable(abort, body, client, request, socket, contentLength, header, expectsPayload) {
@@ -18283,8 +18283,8 @@ upgrade: ${upgrade}\r
           }
         }
         writer.end();
-      } catch (err5) {
-        writer.destroy(err5);
+      } catch (err6) {
+        writer.destroy(err6);
       } finally {
         socket.off("close", onDrain).off("drain", onDrain);
       }
@@ -18387,12 +18387,12 @@ ${len.toString(16)}\r
         }
         client[kResume]();
       }
-      destroy(err5) {
+      destroy(err6) {
         const { socket, client, abort } = this;
         socket[kWriting] = false;
-        if (err5) {
+        if (err6) {
           assert(client[kRunning] <= 1, "pipeline should only contain this request");
-          abort(err5);
+          abort(err6);
         }
       }
     };
@@ -18492,36 +18492,36 @@ var require_client_h2 = __commonJS({
       util.addListener(session, "close", function() {
         const { [kClient]: client2 } = this;
         const { [kSocket]: socket2 } = client2;
-        const err5 = this[kSocket][kError] || this[kError] || new SocketError("closed", util.getSocketInfo(socket2));
+        const err6 = this[kSocket][kError] || this[kError] || new SocketError("closed", util.getSocketInfo(socket2));
         client2[kHTTP2Session] = null;
         if (client2.destroyed) {
           assert(client2[kPending] === 0);
           const requests = client2[kQueue].splice(client2[kRunningIdx]);
           for (let i2 = 0; i2 < requests.length; i2++) {
             const request = requests[i2];
-            util.errorRequest(client2, request, err5);
+            util.errorRequest(client2, request, err6);
           }
         }
       });
       session.unref();
       client[kHTTP2Session] = session;
       socket[kHTTP2Session] = session;
-      util.addListener(socket, "error", function(err5) {
-        this[kError] = err5;
-        this[kClient][kOnError](err5);
+      util.addListener(socket, "error", function(err6) {
+        this[kError] = err6;
+        this[kClient][kOnError](err6);
       });
       util.addListener(socket, "end", function() {
         util.destroy(this, new SocketError("other side closed", util.getSocketInfo(this)));
       });
       util.addListener(socket, "close", function() {
-        const err5 = this[kError] || new SocketError("closed", util.getSocketInfo(this));
+        const err6 = this[kError] || new SocketError("closed", util.getSocketInfo(this));
         client[kSocket] = null;
         if (this[kHTTP2Session] != null) {
-          this[kHTTP2Session].destroy(err5);
+          this[kHTTP2Session].destroy(err6);
         }
         client[kPendingIdx] = client[kRunningIdx];
         assert(client[kRunning] === 0);
-        client.emit("disconnect", client[kUrl], [client], err5);
+        client.emit("disconnect", client[kUrl], [client], err6);
         client[kResume]();
       });
       let closed3 = false;
@@ -18537,11 +18537,11 @@ var require_client_h2 = __commonJS({
         resume() {
           resumeH2(client);
         },
-        destroy(err5, callback) {
+        destroy(err6, callback) {
           if (closed3) {
             queueMicrotask(callback);
           } else {
-            socket.destroy(err5).on("close", callback);
+            socket.destroy(err6).on("close", callback);
           }
         },
         get destroyed() {
@@ -18564,40 +18564,40 @@ var require_client_h2 = __commonJS({
         }
       }
     }
-    function onHttp2SessionError(err5) {
-      this[kSocket][kError] = err5;
-      this[kClient][kOnError](err5);
+    function onHttp2SessionError(err6) {
+      this[kSocket][kError] = err6;
+      this[kClient][kOnError](err6);
     }
     function onHttp2FrameError(type, code2, id) {
       if (id === 0) {
-        const err5 = new InformationalError(`HTTP/2: "frameError" received - type ${type}, code ${code2}`);
-        this[kSocket][kError] = err5;
-        this[kClient][kOnError](err5);
+        const err6 = new InformationalError(`HTTP/2: "frameError" received - type ${type}, code ${code2}`);
+        this[kSocket][kError] = err6;
+        this[kClient][kOnError](err6);
       }
     }
     function onHttp2SessionEnd() {
-      const err5 = new SocketError("other side closed", util.getSocketInfo(this[kSocket]));
-      this.destroy(err5);
-      util.destroy(this[kSocket], err5);
+      const err6 = new SocketError("other side closed", util.getSocketInfo(this[kSocket]));
+      this.destroy(err6);
+      util.destroy(this[kSocket], err6);
     }
     function onHTTP2GoAway(code2) {
-      const err5 = this[kError] || new SocketError(`HTTP/2: "GOAWAY" frame received with code ${code2}`, util.getSocketInfo(this));
+      const err6 = this[kError] || new SocketError(`HTTP/2: "GOAWAY" frame received with code ${code2}`, util.getSocketInfo(this));
       const client = this[kClient];
       client[kSocket] = null;
       client[kHTTPContext] = null;
       if (this[kHTTP2Session] != null) {
-        this[kHTTP2Session].destroy(err5);
+        this[kHTTP2Session].destroy(err6);
         this[kHTTP2Session] = null;
       }
-      util.destroy(this[kSocket], err5);
+      util.destroy(this[kSocket], err6);
       if (client[kRunningIdx] < client[kQueue].length) {
         const request = client[kQueue][client[kRunningIdx]];
         client[kQueue][client[kRunningIdx]++] = null;
-        util.errorRequest(client, request, err5);
+        util.errorRequest(client, request, err6);
         client[kPendingIdx] = client[kRunningIdx];
       }
       assert(client[kRunning] === 0);
-      client.emit("disconnect", client[kUrl], [client], err5);
+      client.emit("disconnect", client[kUrl], [client], err6);
       client[kResume]();
     }
     function shouldSendContentLength(method) {
@@ -18652,8 +18652,8 @@ var require_client_h2 = __commonJS({
       };
       try {
         request.onConnect(abort);
-      } catch (err5) {
-        util.errorRequest(client, request, err5);
+      } catch (err6) {
+        util.errorRequest(client, request, err6);
       }
       if (request.aborted) {
         return false;
@@ -18751,9 +18751,9 @@ var require_client_h2 = __commonJS({
         const { [HTTP2_HEADER_STATUS]: statusCode, ...realHeaders } = headers2;
         request.onResponseStarted();
         if (request.aborted) {
-          const err5 = new RequestAbortedError();
-          util.errorRequest(client, request, err5);
-          util.destroy(stream, err5);
+          const err6 = new RequestAbortedError();
+          util.errorRequest(client, request, err6);
+          util.destroy(stream, err6);
           return;
         }
         if (request.onHeaders(Number(statusCode), parseH2Headers(realHeaders), stream.resume.bind(stream), "") === false) {
@@ -18783,8 +18783,8 @@ var require_client_h2 = __commonJS({
           session.unref();
         }
       });
-      stream.once("error", function(err5) {
-        abort(err5);
+      stream.once("error", function(err6) {
+        abort(err6);
       });
       stream.once("frameError", (type, code2) => {
         abort(new InformationalError(`HTTP/2: "frameError" received - type ${type}, code ${code2}`));
@@ -18888,10 +18888,10 @@ var require_client_h2 = __commonJS({
       const pipe = pipeline(
         body,
         h2stream,
-        (err5) => {
-          if (err5) {
-            util.destroy(pipe, err5);
-            abort(err5);
+        (err6) => {
+          if (err6) {
+            util.destroy(pipe, err6);
+            abort(err6);
           } else {
             util.removeAllListeners(pipe);
             request.onRequestSent();
@@ -18924,8 +18924,8 @@ var require_client_h2 = __commonJS({
           socket[kReset] = true;
         }
         client[kResume]();
-      } catch (err5) {
-        abort(err5);
+      } catch (err6) {
+        abort(err6);
       }
     }
     async function writeIterable(abort, h2stream, body, client, request, socket, contentLength, expectsPayload) {
@@ -18964,8 +18964,8 @@ var require_client_h2 = __commonJS({
           socket[kReset] = true;
         }
         client[kResume]();
-      } catch (err5) {
-        abort(err5);
+      } catch (err6) {
+        abort(err6);
       } finally {
         h2stream.off("close", onDrain).off("drain", onDrain);
       }
@@ -19374,7 +19374,7 @@ var require_client = __commonJS({
         this[kRunningIdx] = 0;
         this[kPendingIdx] = 0;
         this[kResume] = (sync) => resume(this, sync);
-        this[kOnError] = (err5) => onError(this, err5);
+        this[kOnError] = (err6) => onError(this, err6);
       }
       get pipelining() {
         return this[kPipelining];
@@ -19430,12 +19430,12 @@ var require_client = __commonJS({
           }
         });
       }
-      async [kDestroy](err5) {
+      async [kDestroy](err6) {
         return new Promise((resolve) => {
           const requests = this[kQueue].splice(this[kPendingIdx]);
           for (let i2 = 0; i2 < requests.length; i2++) {
             const request = requests[i2];
-            util.errorRequest(this, request, err5);
+            util.errorRequest(this, request, err6);
           }
           const callback = () => {
             if (this[kClosedResolve]) {
@@ -19445,7 +19445,7 @@ var require_client = __commonJS({
             resolve(null);
           };
           if (this[kHTTPContext]) {
-            this[kHTTPContext].destroy(err5, callback);
+            this[kHTTPContext].destroy(err6, callback);
             this[kHTTPContext] = null;
           } else {
             queueMicrotask(callback);
@@ -19455,13 +19455,13 @@ var require_client = __commonJS({
       }
     };
     var createRedirectInterceptor = require_redirect_interceptor();
-    function onError(client, err5) {
-      if (client[kRunning] === 0 && err5.code !== "UND_ERR_INFO" && err5.code !== "UND_ERR_SOCKET") {
+    function onError(client, err6) {
+      if (client[kRunning] === 0 && err6.code !== "UND_ERR_INFO" && err6.code !== "UND_ERR_SOCKET") {
         assert(client[kPendingIdx] === client[kRunningIdx]);
         const requests = client[kQueue].splice(client[kRunningIdx]);
         for (let i2 = 0; i2 < requests.length; i2++) {
           const request = requests[i2];
-          util.errorRequest(client, request, err5);
+          util.errorRequest(client, request, err6);
         }
         assert(client[kSize] === 0);
       }
@@ -19501,9 +19501,9 @@ var require_client = __commonJS({
             port,
             servername: client[kServerName],
             localAddress: client[kLocalAddress]
-          }, (err5, socket2) => {
-            if (err5) {
-              reject(err5);
+          }, (err6, socket2) => {
+            if (err6) {
+              reject(err6);
             } else {
               resolve(socket2);
             }
@@ -19516,9 +19516,9 @@ var require_client = __commonJS({
         assert(socket);
         try {
           client[kHTTPContext] = socket.alpnProtocol === "h2" ? await connectH2(client, socket) : await connectH1(client, socket);
-        } catch (err5) {
+        } catch (err6) {
           socket.destroy().on("error", noop);
-          throw err5;
+          throw err6;
         }
         client[kConnecting] = false;
         socket[kCounter] = 0;
@@ -19541,7 +19541,7 @@ var require_client = __commonJS({
           });
         }
         client.emit("connect", client[kUrl], [client]);
-      } catch (err5) {
+      } catch (err6) {
         if (client.destroyed) {
           return;
         }
@@ -19558,19 +19558,19 @@ var require_client = __commonJS({
               localAddress: client[kLocalAddress]
             },
             connector: client[kConnector],
-            error: err5
+            error: err6
           });
         }
-        if (err5.code === "ERR_TLS_CERT_ALTNAME_INVALID") {
+        if (err6.code === "ERR_TLS_CERT_ALTNAME_INVALID") {
           assert(client[kRunning] === 0);
           while (client[kPending] > 0 && client[kQueue][client[kPendingIdx]].servername === client[kServerName]) {
             const request = client[kQueue][client[kPendingIdx]++];
-            util.errorRequest(client, request, err5);
+            util.errorRequest(client, request, err6);
           }
         } else {
-          onError(client, err5);
+          onError(client, err6);
         }
-        client.emit("connectionError", client[kUrl], [client], err5);
+        client.emit("connectionError", client[kUrl], [client], err6);
       }
       client[kResume]();
     }
@@ -19796,11 +19796,11 @@ var require_pool_base = __commonJS({
         this[kOnConnect] = (origin, targets) => {
           pool.emit("connect", origin, [pool, ...targets]);
         };
-        this[kOnDisconnect] = (origin, targets, err5) => {
-          pool.emit("disconnect", origin, [pool, ...targets], err5);
+        this[kOnDisconnect] = (origin, targets, err6) => {
+          pool.emit("disconnect", origin, [pool, ...targets], err6);
         };
-        this[kOnConnectionError] = (origin, targets, err5) => {
-          pool.emit("connectionError", origin, [pool, ...targets], err5);
+        this[kOnConnectionError] = (origin, targets, err6) => {
+          pool.emit("connectionError", origin, [pool, ...targets], err6);
         };
         this[kStats] = new PoolStats(this);
       }
@@ -19846,15 +19846,15 @@ var require_pool_base = __commonJS({
           });
         }
       }
-      async [kDestroy](err5) {
+      async [kDestroy](err6) {
         while (true) {
           const item = this[kQueue].shift();
           if (!item) {
             break;
           }
-          item.handler.onError(err5);
+          item.handler.onError(err6);
         }
-        await Promise.all(this[kClients].map((c) => c.destroy(err5)));
+        await Promise.all(this[kClients].map((c) => c.destroy(err6)));
       }
       [kDispatch](opts, handler2) {
         const dispatcher = this[kGetDispatcher]();
@@ -20067,8 +20067,8 @@ var require_balanced_pool = __commonJS({
           this._updateBalancedPoolStats();
         });
         pool.on("disconnect", (...args) => {
-          const err5 = args[2];
-          if (err5 && err5.code === "UND_ERR_SOCKET") {
+          const err6 = args[2];
+          if (err6 && err6.code === "UND_ERR_SOCKET") {
             pool[kWeight] = Math.max(1, pool[kWeight] - this[kErrorPenalty]);
             this._updateBalancedPoolStats();
           }
@@ -20187,11 +20187,11 @@ var require_agent = __commonJS({
         this[kOnConnect] = (origin, targets) => {
           this.emit("connect", origin, [this, ...targets]);
         };
-        this[kOnDisconnect] = (origin, targets, err5) => {
-          this.emit("disconnect", origin, [this, ...targets], err5);
+        this[kOnDisconnect] = (origin, targets, err6) => {
+          this.emit("disconnect", origin, [this, ...targets], err6);
         };
-        this[kOnConnectionError] = (origin, targets, err5) => {
-          this.emit("connectionError", origin, [this, ...targets], err5);
+        this[kOnConnectionError] = (origin, targets, err6) => {
+          this.emit("connectionError", origin, [this, ...targets], err6);
         };
       }
       get [kRunning]() {
@@ -20223,10 +20223,10 @@ var require_agent = __commonJS({
         this[kClients].clear();
         await Promise.all(closePromises);
       }
-      async [kDestroy](err5) {
+      async [kDestroy](err6) {
         const destroyPromises = [];
         for (const client of this[kClients].values()) {
-          destroyPromises.push(client.destroy(err5));
+          destroyPromises.push(client.destroy(err6));
         }
         this[kClients].clear();
         await Promise.all(destroyPromises);
@@ -20310,8 +20310,8 @@ var require_proxy_agent = __commonJS({
       async [kClose]() {
         return this.#client.close();
       }
-      async [kDestroy](err5) {
-        return this.#client.destroy(err5);
+      async [kDestroy](err6) {
+        return this.#client.destroy(err6);
       }
     };
     var ProxyAgent = class extends DispatcherBase {
@@ -20392,11 +20392,11 @@ var require_proxy_agent = __commonJS({
                 servername = opts2.servername;
               }
               this[kConnectEndpoint]({ ...opts2, servername, httpSocket: socket }, callback);
-            } catch (err5) {
-              if (err5.code === "ERR_TLS_CERT_ALTNAME_INVALID") {
-                callback(new SecureProxyConnectionError(err5));
+            } catch (err6) {
+              if (err6.code === "ERR_TLS_CERT_ALTNAME_INVALID") {
+                callback(new SecureProxyConnectionError(err6));
               } else {
-                callback(err5);
+                callback(err6);
               }
             }
           }
@@ -20515,13 +20515,13 @@ var require_env_http_proxy_agent = __commonJS({
           await this[kHttpsProxyAgent].close();
         }
       }
-      async [kDestroy](err5) {
-        await this[kNoProxyAgent].destroy(err5);
+      async [kDestroy](err6) {
+        await this[kNoProxyAgent].destroy(err6);
         if (!this[kHttpProxyAgent][kDestroyed]) {
-          await this[kHttpProxyAgent].destroy(err5);
+          await this[kHttpProxyAgent].destroy(err6);
         }
         if (!this[kHttpsProxyAgent][kDestroyed]) {
-          await this[kHttpsProxyAgent].destroy(err5);
+          await this[kHttpsProxyAgent].destroy(err6);
         }
       }
       #getProxyAgentForUrl(url) {
@@ -20724,8 +20724,8 @@ var require_retry_handler = __commonJS({
       onBodySent(chunk) {
         if (this.handler.onBodySent) return this.handler.onBodySent(chunk);
       }
-      static [kRetryHandlerDefaultRetry](err5, { state, opts }, cb) {
-        const { statusCode, code: code2, headers } = err5;
+      static [kRetryHandlerDefaultRetry](err6, { state, opts }, cb) {
+        const { statusCode, code: code2, headers } = err6;
         const { method, retryOptions } = opts;
         const {
           maxRetries,
@@ -20738,19 +20738,19 @@ var require_retry_handler = __commonJS({
         } = retryOptions;
         const { counter } = state;
         if (code2 && code2 !== "UND_ERR_REQ_RETRY" && !errorCodes.includes(code2)) {
-          cb(err5);
+          cb(err6);
           return;
         }
         if (Array.isArray(methods) && !methods.includes(method)) {
-          cb(err5);
+          cb(err6);
           return;
         }
         if (statusCode != null && Array.isArray(statusCodes) && !statusCodes.includes(statusCode)) {
-          cb(err5);
+          cb(err6);
           return;
         }
         if (counter > maxRetries) {
-          cb(err5);
+          cb(err6);
           return;
         }
         let retryAfterHeader = headers?.["retry-after"];
@@ -20882,11 +20882,11 @@ var require_retry_handler = __commonJS({
             statusMessage
           );
         }
-        const err5 = new RequestRetryError("Request failed", statusCode, {
+        const err6 = new RequestRetryError("Request failed", statusCode, {
           headers,
           data: { count: this.retryCount }
         });
-        this.abort(err5);
+        this.abort(err6);
         return false;
       }
       onData(chunk) {
@@ -20897,9 +20897,9 @@ var require_retry_handler = __commonJS({
         this.retryCount = 0;
         return this.handler.onComplete(rawTrailers);
       }
-      onError(err5) {
+      onError(err6) {
         if (this.aborted || isDisturbed(this.opts.body) || this.headersSent && this.resume == null) {
-          return this.handler.onError(err5);
+          return this.handler.onError(err6);
         }
         if (this.retryCount - this.retryCountCheckpoint > 0) {
           this.retryCount = this.retryCountCheckpoint + (this.retryCount - this.retryCountCheckpoint);
@@ -20907,16 +20907,16 @@ var require_retry_handler = __commonJS({
           this.retryCount += 1;
         }
         this.retryOpts.retry(
-          err5,
+          err6,
           {
             state: { counter: this.retryCount },
             opts: { retryOptions: this.retryOpts, ...this.opts }
           },
           onRetry.bind(this)
         );
-        function onRetry(err6) {
-          if (err6 != null || this.aborted || isDisturbed(this.opts.body)) {
-            return this.handler.onError(err6);
+        function onRetry(err7) {
+          if (err7 != null || this.aborted || isDisturbed(this.opts.body)) {
+            return this.handler.onError(err7);
           }
           if (this.start !== 0) {
             const headers = { range: `bytes=${this.start}-${this.end ?? ""}` };
@@ -20934,8 +20934,8 @@ var require_retry_handler = __commonJS({
           try {
             this.retryCountCheckpoint = this.retryCount;
             this.dispatch(this.opts, this);
-          } catch (err7) {
-            this.handler.onError(err7);
+          } catch (err8) {
+            this.handler.onError(err8);
           }
         }
       }
@@ -21018,22 +21018,22 @@ var require_readable = __commonJS({
         this[kContentLength] = contentLength;
         this[kReading] = false;
       }
-      destroy(err5) {
-        if (!err5 && !this._readableState.endEmitted) {
-          err5 = new RequestAbortedError();
+      destroy(err6) {
+        if (!err6 && !this._readableState.endEmitted) {
+          err6 = new RequestAbortedError();
         }
-        if (err5) {
+        if (err6) {
           this[kAbort]();
         }
-        return super.destroy(err5);
+        return super.destroy(err6);
       }
-      _destroy(err5, callback) {
+      _destroy(err6, callback) {
         if (!this[kReading]) {
           setImmediate(() => {
-            callback(err5);
+            callback(err6);
           });
         } else {
-          callback(err5);
+          callback(err6);
         }
       }
       on(ev, ...args) {
@@ -21147,8 +21147,8 @@ var require_readable = __commonJS({
         if (isUnusable(stream)) {
           const rState = stream._readableState;
           if (rState.destroyed && rState.closeEmitted === false) {
-            stream.on("error", (err5) => {
-              reject(err5);
+            stream.on("error", (err6) => {
+              reject(err6);
             }).on("close", () => {
               reject(new TypeError("unusable"));
             });
@@ -21165,8 +21165,8 @@ var require_readable = __commonJS({
               length: 0,
               body: []
             };
-            stream.on("error", function(err5) {
-              consumeFinish(this[kConsume], err5);
+            stream.on("error", function(err6) {
+              consumeFinish(this[kConsume], err6);
             }).on("close", function() {
               if (this[kConsume].body !== null) {
                 consumeFinish(this[kConsume], new RequestAbortedError());
@@ -21244,20 +21244,20 @@ var require_readable = __commonJS({
           resolve(chunksConcat(body, length));
         }
         consumeFinish(consume2);
-      } catch (err5) {
-        stream.destroy(err5);
+      } catch (err6) {
+        stream.destroy(err6);
       }
     }
     function consumePush(consume2, chunk) {
       consume2.length += chunk.length;
       consume2.body.push(chunk);
     }
-    function consumeFinish(consume2, err5) {
+    function consumeFinish(consume2, err6) {
       if (consume2.body === null) {
         return;
       }
-      if (err5) {
-        consume2.reject(err5);
+      if (err6) {
+        consume2.reject(err6);
       } else {
         consume2.resolve();
       }
@@ -21366,11 +21366,11 @@ var require_api_request = __commonJS({
             throw new InvalidArgumentError("invalid onInfo callback");
           }
           super("UNDICI_REQUEST");
-        } catch (err5) {
+        } catch (err6) {
           if (util.isStream(body)) {
-            util.destroy(body.on("error", util.nop), err5);
+            util.destroy(body.on("error", util.nop), err6);
           }
-          throw err5;
+          throw err6;
         }
         this.method = method;
         this.responseHeaders = responseHeaders || null;
@@ -21388,8 +21388,8 @@ var require_api_request = __commonJS({
         this.reason = null;
         this.removeAbortListener = null;
         if (util.isStream(body)) {
-          body.on("error", (err5) => {
-            this.onError(err5);
+          body.on("error", (err6) => {
+            this.onError(err6);
           });
         }
         if (this.signal) {
@@ -21471,23 +21471,23 @@ var require_api_request = __commonJS({
         util.parseHeaders(trailers, this.trailers);
         this.res.push(null);
       }
-      onError(err5) {
+      onError(err6) {
         const { res, callback, body, opaque } = this;
         if (callback) {
           this.callback = null;
           queueMicrotask(() => {
-            this.runInAsyncScope(callback, null, err5, { opaque });
+            this.runInAsyncScope(callback, null, err6, { opaque });
           });
         }
         if (res) {
           this.res = null;
           queueMicrotask(() => {
-            util.destroy(res, err5);
+            util.destroy(res, err6);
           });
         }
         if (body) {
           this.body = null;
-          util.destroy(body, err5);
+          util.destroy(body, err6);
         }
         if (this.removeAbortListener) {
           res?.off("close", this.removeAbortListener);
@@ -21499,19 +21499,19 @@ var require_api_request = __commonJS({
     function request(opts, callback) {
       if (callback === void 0) {
         return new Promise((resolve, reject) => {
-          request.call(this, opts, (err5, data) => {
-            return err5 ? reject(err5) : resolve(data);
+          request.call(this, opts, (err6, data) => {
+            return err6 ? reject(err6) : resolve(data);
           });
         });
       }
       try {
         this.dispatch(opts, new RequestHandler(opts, callback));
-      } catch (err5) {
+      } catch (err6) {
         if (typeof callback !== "function") {
-          throw err5;
+          throw err6;
         }
         const opaque = opts?.opaque;
-        queueMicrotask(() => callback(err5, { opaque }));
+        queueMicrotask(() => callback(err6, { opaque }));
       }
     }
     module.exports = request;
@@ -21604,11 +21604,11 @@ var require_api_stream = __commonJS({
             throw new InvalidArgumentError("invalid onInfo callback");
           }
           super("UNDICI_STREAM");
-        } catch (err5) {
+        } catch (err6) {
           if (util.isStream(body)) {
-            util.destroy(body.on("error", util.nop), err5);
+            util.destroy(body.on("error", util.nop), err6);
           }
-          throw err5;
+          throw err6;
         }
         this.responseHeaders = responseHeaders || null;
         this.opaque = opaque || null;
@@ -21622,8 +21622,8 @@ var require_api_stream = __commonJS({
         this.onInfo = onInfo || null;
         this.throwOnError = throwOnError || false;
         if (util.isStream(body)) {
-          body.on("error", (err5) => {
-            this.onError(err5);
+          body.on("error", (err6) => {
+            this.onError(err6);
           });
         }
         addSignal(this, signal);
@@ -21671,15 +21671,15 @@ var require_api_stream = __commonJS({
           if (!res || typeof res.write !== "function" || typeof res.end !== "function" || typeof res.on !== "function") {
             throw new InvalidReturnValueError("expected Writable");
           }
-          finished(res, { readable: false }, (err5) => {
+          finished(res, { readable: false }, (err6) => {
             const { callback: callback2, res: res2, opaque: opaque2, trailers, abort } = this;
             this.res = null;
-            if (err5 || !res2.readable) {
-              util.destroy(res2, err5);
+            if (err6 || !res2.readable) {
+              util.destroy(res2, err6);
             }
             this.callback = null;
-            this.runInAsyncScope(callback2, null, err5 || null, { opaque: opaque2, trailers });
-            if (err5) {
+            this.runInAsyncScope(callback2, null, err6 || null, { opaque: opaque2, trailers });
+            if (err6) {
               abort();
             }
           });
@@ -21702,41 +21702,41 @@ var require_api_stream = __commonJS({
         this.trailers = util.parseHeaders(trailers);
         res.end();
       }
-      onError(err5) {
+      onError(err6) {
         const { res, callback, opaque, body } = this;
         removeSignal(this);
         this.factory = null;
         if (res) {
           this.res = null;
-          util.destroy(res, err5);
+          util.destroy(res, err6);
         } else if (callback) {
           this.callback = null;
           queueMicrotask(() => {
-            this.runInAsyncScope(callback, null, err5, { opaque });
+            this.runInAsyncScope(callback, null, err6, { opaque });
           });
         }
         if (body) {
           this.body = null;
-          util.destroy(body, err5);
+          util.destroy(body, err6);
         }
       }
     };
     function stream(opts, factory, callback) {
       if (callback === void 0) {
         return new Promise((resolve, reject) => {
-          stream.call(this, opts, factory, (err5, data) => {
-            return err5 ? reject(err5) : resolve(data);
+          stream.call(this, opts, factory, (err6, data) => {
+            return err6 ? reject(err6) : resolve(data);
           });
         });
       }
       try {
         this.dispatch(opts, new StreamHandler(opts, factory, callback));
-      } catch (err5) {
+      } catch (err6) {
         if (typeof callback !== "function") {
-          throw err5;
+          throw err6;
         }
         const opaque = opts?.opaque;
-        queueMicrotask(() => callback(err5, { opaque }));
+        queueMicrotask(() => callback(err6, { opaque }));
       }
     }
     module.exports = stream;
@@ -21774,9 +21774,9 @@ var require_api_pipeline = __commonJS({
           resume();
         }
       }
-      _destroy(err5, callback) {
+      _destroy(err6, callback) {
         this._read();
-        callback(err5);
+        callback(err6);
       }
     };
     var PipelineResponse = class extends Readable2 {
@@ -21787,11 +21787,11 @@ var require_api_pipeline = __commonJS({
       _read() {
         this[kResume]();
       }
-      _destroy(err5, callback) {
-        if (!err5 && !this._readableState.endEmitted) {
-          err5 = new RequestAbortedError();
+      _destroy(err6, callback) {
+        if (!err6 && !this._readableState.endEmitted) {
+          err6 = new RequestAbortedError();
         }
-        callback(err5);
+        callback(err6);
       }
     };
     var PipelineHandler = class extends AsyncResource {
@@ -21837,19 +21837,19 @@ var require_api_pipeline = __commonJS({
               req[kResume] = callback;
             }
           },
-          destroy: (err5, callback) => {
+          destroy: (err6, callback) => {
             const { body, req, res, ret, abort } = this;
-            if (!err5 && !ret._readableState.endEmitted) {
-              err5 = new RequestAbortedError();
+            if (!err6 && !ret._readableState.endEmitted) {
+              err6 = new RequestAbortedError();
             }
-            if (abort && err5) {
+            if (abort && err6) {
               abort();
             }
-            util.destroy(body, err5);
-            util.destroy(req, err5);
-            util.destroy(res, err5);
+            util.destroy(body, err6);
+            util.destroy(req, err6);
+            util.destroy(res, err6);
             removeSignal(this);
-            callback(err5);
+            callback(err6);
           }
         }).on("prefinish", () => {
           const { req } = this;
@@ -21890,9 +21890,9 @@ var require_api_pipeline = __commonJS({
             body: this.res,
             context
           });
-        } catch (err5) {
+        } catch (err6) {
           this.res.on("error", util.nop);
-          throw err5;
+          throw err6;
         }
         if (!body || typeof body.on !== "function") {
           throw new InvalidReturnValueError("expected Readable");
@@ -21902,9 +21902,9 @@ var require_api_pipeline = __commonJS({
           if (!ret.push(chunk) && body2.pause) {
             body2.pause();
           }
-        }).on("error", (err5) => {
+        }).on("error", (err6) => {
           const { ret } = this;
-          util.destroy(ret, err5);
+          util.destroy(ret, err6);
         }).on("end", () => {
           const { ret } = this;
           ret.push(null);
@@ -21924,10 +21924,10 @@ var require_api_pipeline = __commonJS({
         const { res } = this;
         res.push(null);
       }
-      onError(err5) {
+      onError(err6) {
         const { ret } = this;
         this.handler = null;
-        util.destroy(ret, err5);
+        util.destroy(ret, err6);
       }
     };
     function pipeline(opts, handler2) {
@@ -21935,8 +21935,8 @@ var require_api_pipeline = __commonJS({
         const pipelineHandler = new PipelineHandler(opts, handler2);
         this.dispatch({ ...opts, body: pipelineHandler.req }, pipelineHandler);
         return pipelineHandler.ret;
-      } catch (err5) {
-        return new PassThrough().destroy(err5);
+      } catch (err6) {
+        return new PassThrough().destroy(err6);
       }
     }
     module.exports = pipeline;
@@ -21997,13 +21997,13 @@ var require_api_upgrade = __commonJS({
           context
         });
       }
-      onError(err5) {
+      onError(err6) {
         const { callback, opaque } = this;
         removeSignal(this);
         if (callback) {
           this.callback = null;
           queueMicrotask(() => {
-            this.runInAsyncScope(callback, null, err5, { opaque });
+            this.runInAsyncScope(callback, null, err6, { opaque });
           });
         }
       }
@@ -22011,8 +22011,8 @@ var require_api_upgrade = __commonJS({
     function upgrade(opts, callback) {
       if (callback === void 0) {
         return new Promise((resolve, reject) => {
-          upgrade.call(this, opts, (err5, data) => {
-            return err5 ? reject(err5) : resolve(data);
+          upgrade.call(this, opts, (err6, data) => {
+            return err6 ? reject(err6) : resolve(data);
           });
         });
       }
@@ -22023,12 +22023,12 @@ var require_api_upgrade = __commonJS({
           method: opts.method || "GET",
           upgrade: opts.protocol || "Websocket"
         }, upgradeHandler);
-      } catch (err5) {
+      } catch (err6) {
         if (typeof callback !== "function") {
-          throw err5;
+          throw err6;
         }
         const opaque = opts?.opaque;
-        queueMicrotask(() => callback(err5, { opaque }));
+        queueMicrotask(() => callback(err6, { opaque }));
       }
     }
     module.exports = upgrade;
@@ -22091,13 +22091,13 @@ var require_api_connect = __commonJS({
           context
         });
       }
-      onError(err5) {
+      onError(err6) {
         const { callback, opaque } = this;
         removeSignal(this);
         if (callback) {
           this.callback = null;
           queueMicrotask(() => {
-            this.runInAsyncScope(callback, null, err5, { opaque });
+            this.runInAsyncScope(callback, null, err6, { opaque });
           });
         }
       }
@@ -22105,20 +22105,20 @@ var require_api_connect = __commonJS({
     function connect(opts, callback) {
       if (callback === void 0) {
         return new Promise((resolve, reject) => {
-          connect.call(this, opts, (err5, data) => {
-            return err5 ? reject(err5) : resolve(data);
+          connect.call(this, opts, (err6, data) => {
+            return err6 ? reject(err6) : resolve(data);
           });
         });
       }
       try {
         const connectHandler = new ConnectHandler(opts, callback);
         this.dispatch({ ...opts, method: "CONNECT" }, connectHandler);
-      } catch (err5) {
+      } catch (err6) {
         if (typeof callback !== "function") {
-          throw err5;
+          throw err6;
         }
         const opaque = opts?.opaque;
-        queueMicrotask(() => callback(err5, { opaque }));
+        queueMicrotask(() => callback(err6, { opaque }));
       }
     }
     module.exports = connect;
@@ -22413,7 +22413,7 @@ var require_mock_utils = __commonJS({
         const responseData = getResponseData(body);
         const responseHeaders = generateKeyValues(headers);
         const responseTrailers = generateKeyValues(trailers);
-        handler2.onConnect?.((err5) => handler2.onError(err5), null);
+        handler2.onConnect?.((err6) => handler2.onError(err6), null);
         handler2.onHeaders?.(statusCode, responseHeaders, resume, getStatusText(statusCode));
         handler2.onData?.(Buffer.from(responseData));
         handler2.onComplete?.(responseTrailers);
@@ -23127,12 +23127,12 @@ var require_dump = __commonJS({
           statusMessage
         );
       }
-      onError(err5) {
+      onError(err6) {
         if (this.#dumped) {
           return;
         }
-        err5 = this.#reason ?? err5;
-        this.#handler.onError(err5);
+        err6 = this.#reason ?? err6;
+        this.#handler.onError(err6);
       }
       onData(chunk) {
         this.#size = this.#size + chunk.length;
@@ -23219,9 +23219,9 @@ var require_dns = __commonJS({
           maxItems: this.#maxItems
         };
         if (ips == null) {
-          this.lookup(origin, newOpts, (err5, addresses) => {
-            if (err5 || addresses == null || addresses.length === 0) {
-              cb(err5 ?? new InformationalError("No DNS entries found"));
+          this.lookup(origin, newOpts, (err6, addresses) => {
+            if (err6 || addresses == null || addresses.length === 0) {
+              cb(err6 ?? new InformationalError("No DNS entries found"));
               return;
             }
             this.setRecords(origin, addresses);
@@ -23277,9 +23277,9 @@ var require_dns = __commonJS({
             family: this.dualStack === false ? this.affinity : 0,
             order: "ipv4first"
           },
-          (err5, addresses) => {
-            if (err5) {
-              return cb(err5);
+          (err6, addresses) => {
+            if (err6) {
+              return cb(err6);
             }
             const results = /* @__PURE__ */ new Map();
             for (const addr of addresses) {
@@ -23364,14 +23364,14 @@ var require_dns = __commonJS({
         this.#state = state;
         this.#dispatch = dispatch;
       }
-      onError(err5) {
-        switch (err5.code) {
+      onError(err6) {
+        switch (err6.code) {
           case "ETIMEDOUT":
           case "ECONNREFUSED": {
             if (this.#state.dualStack) {
-              this.#state.runLookup(this.#origin, this.#opts, (err6, newOrigin) => {
-                if (err6) {
-                  return this.#handler.onError(err6);
+              this.#state.runLookup(this.#origin, this.#opts, (err7, newOrigin) => {
+                if (err7) {
+                  return this.#handler.onError(err7);
                 }
                 const dispatchOpts = {
                   ...this.#opts,
@@ -23381,14 +23381,14 @@ var require_dns = __commonJS({
               });
               return;
             }
-            this.#handler.onError(err5);
+            this.#handler.onError(err6);
             return;
           }
           case "ENOTFOUND":
             this.#state.deleteRecord(this.#origin);
           // eslint-disable-next-line no-fallthrough
           default:
-            this.#handler.onError(err5);
+            this.#handler.onError(err6);
             break;
         }
       }
@@ -23437,9 +23437,9 @@ var require_dns = __commonJS({
           if (isIP(origin.hostname) !== 0) {
             return dispatch(origDispatchOpts, handler2);
           }
-          instance.runLookup(origin, origDispatchOpts, (err5, newOrigin) => {
-            if (err5) {
-              return handler2.onError(err5);
+          instance.runLookup(origin, origDispatchOpts, (err6, newOrigin) => {
+            if (err6) {
+              return handler2.onError(err6);
             }
             let dispatchOpts = null;
             dispatchOpts = {
@@ -23967,8 +23967,8 @@ var require_response = __commonJS({
         let parsedURL;
         try {
           parsedURL = new URL(url, relevantRealm.settingsObject.baseUrl);
-        } catch (err5) {
-          throw new TypeError(`Failed to parse URL from ${url}`, { cause: err5 });
+        } catch (err6) {
+          throw new TypeError(`Failed to parse URL from ${url}`, { cause: err6 });
         }
         if (!redirectStatusSet.has(status)) {
           throw new RangeError(`Invalid status code ${status}`);
@@ -24196,9 +24196,9 @@ var require_response = __commonJS({
         assert(false);
       }
     }
-    function makeAppropriateNetworkError(fetchParams, err5 = null) {
+    function makeAppropriateNetworkError(fetchParams, err6 = null) {
       assert(isCancelled(fetchParams));
-      return isAborted(fetchParams) ? makeNetworkError(Object.assign(new DOMException("The operation was aborted.", "AbortError"), { cause: err5 })) : makeNetworkError(Object.assign(new DOMException("Request was cancelled."), { cause: err5 }));
+      return isAborted(fetchParams) ? makeNetworkError(Object.assign(new DOMException("The operation was aborted.", "AbortError"), { cause: err6 })) : makeNetworkError(Object.assign(new DOMException("Request was cancelled."), { cause: err6 }));
     }
     function initializeResponse(response, init, body) {
       if (init.status !== null && (init.status < 200 || init.status > 599)) {
@@ -24430,8 +24430,8 @@ var require_request2 = __commonJS({
           let parsedURL;
           try {
             parsedURL = new URL(input, baseUrl);
-          } catch (err5) {
-            throw new TypeError("Failed to parse URL from " + input, { cause: err5 });
+          } catch (err6) {
+            throw new TypeError("Failed to parse URL from " + input, { cause: err6 });
           }
           if (parsedURL.username || parsedURL.password) {
             throw new TypeError(
@@ -24521,8 +24521,8 @@ var require_request2 = __commonJS({
             let parsedReferrer;
             try {
               parsedReferrer = new URL(referrer, baseUrl);
-            } catch (err5) {
-              throw new TypeError(`Referrer "${referrer}" is not a valid URL.`, { cause: err5 });
+            } catch (err6) {
+              throw new TypeError(`Referrer "${referrer}" is not a valid URL.`, { cause: err6 });
             }
             if (parsedReferrer.protocol === "about:" && parsedReferrer.hostname === "client" || origin && !sameOrigin(parsedReferrer, environmentSettingsObject.settingsObject.baseUrl)) {
               request.referrer = "client";
@@ -25241,11 +25241,11 @@ var require_fetch = __commonJS({
         p.reject(error);
       }
       if (request.body != null && isReadable(request.body?.stream)) {
-        request.body.stream.cancel(error).catch((err5) => {
-          if (err5.code === "ERR_INVALID_STATE") {
+        request.body.stream.cancel(error).catch((err6) => {
+          if (err6.code === "ERR_INVALID_STATE") {
             return;
           }
-          throw err5;
+          throw err6;
         });
       }
       if (responseObject == null) {
@@ -25253,11 +25253,11 @@ var require_fetch = __commonJS({
       }
       const response = responseObject[kState];
       if (response.body != null && isReadable(response.body?.stream)) {
-        response.body.stream.cancel(error).catch((err5) => {
-          if (err5.code === "ERR_INVALID_STATE") {
+        response.body.stream.cancel(error).catch((err6) => {
+          if (err6.code === "ERR_INVALID_STATE") {
             return;
           }
-          throw err5;
+          throw err6;
         });
       }
     }
@@ -25322,8 +25322,8 @@ var require_fetch = __commonJS({
       }
       if (subresourceSet.has(request.destination)) {
       }
-      mainFetch(fetchParams).catch((err5) => {
-        fetchParams.controller.terminate(err5);
+      mainFetch(fetchParams).catch((err6) => {
+        fetchParams.controller.terminate(err6);
       });
       return fetchParams.controller;
     }
@@ -25508,7 +25508,7 @@ var require_fetch = __commonJS({
         }
         case "http:":
         case "https:": {
-          return httpFetch(fetchParams).catch((err5) => makeNetworkError(err5));
+          return httpFetch(fetchParams).catch((err6) => makeNetworkError(err6));
         }
         default: {
           return Promise.resolve(makeNetworkError("unknown scheme"));
@@ -25633,8 +25633,8 @@ var require_fetch = __commonJS({
         if (locationURL == null) {
           return response;
         }
-      } catch (err5) {
-        return Promise.resolve(makeNetworkError(err5));
+      } catch (err6) {
+        return Promise.resolve(makeNetworkError(err6));
       }
       if (!urlIsHttpHttpsScheme(locationURL)) {
         return Promise.resolve(makeNetworkError("URL scheme must be a HTTP(S) scheme"));
@@ -25805,11 +25805,11 @@ var require_fetch = __commonJS({
       fetchParams.controller.connection = {
         abort: null,
         destroyed: false,
-        destroy(err5, abort = true) {
+        destroy(err6, abort = true) {
           if (!this.destroyed) {
             this.destroyed = true;
             if (abort) {
-              this.abort?.(err5 ?? new DOMException("The operation was aborted.", "AbortError"));
+              this.abort?.(err6 ?? new DOMException("The operation was aborted.", "AbortError"));
             }
           }
         }
@@ -25860,8 +25860,8 @@ var require_fetch = __commonJS({
               yield* processBodyChunk(bytes2);
             }
             processEndOfBody();
-          } catch (err5) {
-            processBodyError(err5);
+          } catch (err6) {
+            processBodyError(err6);
           }
         })();
       }
@@ -25874,12 +25874,12 @@ var require_fetch = __commonJS({
           fetchParams.controller.next = () => iterator.next();
           response = makeResponse({ status, statusText, headersList });
         }
-      } catch (err5) {
-        if (err5.name === "AbortError") {
+      } catch (err6) {
+        if (err6.name === "AbortError") {
           fetchParams.controller.connection.destroy();
-          return makeAppropriateNetworkError(fetchParams, err5);
+          return makeAppropriateNetworkError(fetchParams, err6);
         }
-        return makeNetworkError(err5);
+        return makeNetworkError(err6);
       }
       const pullAlgorithm = async () => {
         await fetchParams.controller.resume();
@@ -25917,11 +25917,11 @@ var require_fetch = __commonJS({
               break;
             }
             bytes2 = done ? void 0 : value;
-          } catch (err5) {
+          } catch (err6) {
             if (fetchParams.controller.ended && !timingInfo.encodedBodySize) {
               bytes2 = void 0;
             } else {
-              bytes2 = err5;
+              bytes2 = err6;
               isFailure = true;
             }
           }
@@ -26049,9 +26049,9 @@ var require_fetch = __commonJS({
                 status,
                 statusText,
                 headersList,
-                body: decoders.length ? pipeline(this.body, ...decoders, (err5) => {
-                  if (err5) {
-                    this.onError(err5);
+                body: decoders.length ? pipeline(this.body, ...decoders, (err6) => {
+                  if (err6) {
+                    this.onError(err6);
                   }
                 }).on("error", onError) : this.body.on("error", onError)
               });
@@ -28919,8 +28919,8 @@ var require_permessage_deflate = __commonJS({
           }
           try {
             this.#inflate = createInflateRaw({ windowBits });
-          } catch (err5) {
-            callback(err5);
+          } catch (err6) {
+            callback(err6);
             return;
           }
           this.#inflate[kBuffer] = [];
@@ -28936,9 +28936,9 @@ var require_permessage_deflate = __commonJS({
             }
             this.#inflate[kBuffer].push(data);
           });
-          this.#inflate.on("error", (err5) => {
+          this.#inflate.on("error", (err6) => {
             this.#inflate = null;
-            callback(err5);
+            callback(err6);
           });
         }
         this.#inflate.write(chunk);
@@ -29303,8 +29303,8 @@ var require_receiver = __commonJS({
             const closeFrame = new WebsocketFrameSend(body2);
             this.ws[kResponse].socket.write(
               closeFrame.createFrame(opcodes.CLOSE),
-              (err5) => {
-                if (!err5) {
+              (err6) => {
+                if (!err6) {
                   this.ws[kSentClose] = sentCloseFrameState.SENT;
                 }
               }
@@ -29796,16 +29796,16 @@ var require_websocket = __commonJS({
     function onParserDrain() {
       this.ws[kResponse].socket.resume();
     }
-    function onParserError(err5) {
+    function onParserError(err6) {
       let message;
       let code2;
-      if (err5 instanceof CloseEvent) {
-        message = err5.reason;
-        code2 = err5.code;
+      if (err6 instanceof CloseEvent) {
+        message = err6.reason;
+        code2 = err6.code;
       } else {
-        message = err5.message;
+        message = err6.message;
       }
-      fireEvent("error", this, () => new ErrorEvent("error", { error: err5, message }));
+      fireEvent("error", this, () => new ErrorEvent("error", { error: err6, message }));
       closeWebSocketConnection(this, code2);
     }
     module.exports = {
@@ -30642,11 +30642,11 @@ var require_undici = __commonJS({
     module.exports.fetch = async function fetch4(init, options = void 0) {
       try {
         return await fetchImpl(init, options);
-      } catch (err5) {
-        if (err5 && typeof err5 === "object") {
-          Error.captureStackTrace(err5);
+      } catch (err6) {
+        if (err6 && typeof err6 === "object") {
+          Error.captureStackTrace(err6);
         }
-        throw err5;
+        throw err6;
       }
     };
     module.exports.Headers = require_headers().Headers;
@@ -32491,8 +32491,8 @@ var init_chunk_VIBDXTF6 = __esm({
     DOMException2 = (_a22 = globalThis.DOMException) != null ? _a22 : (() => {
       try {
         atob("~");
-      } catch (err5) {
-        return Object.getPrototypeOf(err5).constructor;
+      } catch (err6) {
+        return Object.getPrototypeOf(err6).constructor;
       }
     })();
     objectToString = Object.prototype.toString;
@@ -33767,9 +33767,17 @@ function timelinePoints(slot, correct) {
 }
 
 // shared/validate.ts
-var MODES = ["geo", "rank", "estimate", "glitch", "unique", "match", "link", "vote", "codebreak", "bluff", "corridor", "twist", "pixel", "duel", "arena", "sound", "timeline", "panic", "impostor"];
+var MODES = ["geo", "rank", "estimate", "glitch", "unique", "match", "link", "vote", "codebreak", "bluff", "corridor", "twist", "pixel", "duel", "arena", "sound", "timeline", "panic", "impostor", "hilo"];
+function normalizeBuzzer(b2) {
+  if (!b2 || typeof b2 !== "object") return void 0;
+  const n = (v2, d2, lo, hi) => {
+    const x3 = Math.trunc(Number(v2));
+    return Number.isFinite(x3) ? Math.max(lo, Math.min(hi, x3)) : d2;
+  };
+  return { on: b2.on === true, wrong: b2.wrong === "next" || b2.wrong === "end" ? b2.wrong : "open", minus: n(b2.minus, 0, 0, 500), answerSeconds: n(b2.answerSeconds, 10, 3, 60) };
+}
 var FINAL_ONLY_MODES = ["vote"];
-var ACTIVE_MODES = ["geo", "rank", "estimate", "glitch", "unique", "match", "link", "bluff", "corridor", "twist", "pixel", "duel", "arena", "sound", "timeline", "panic", "impostor"];
+var ACTIVE_MODES = ["geo", "rank", "estimate", "glitch", "unique", "match", "link", "bluff", "corridor", "twist", "pixel", "duel", "arena", "sound", "timeline", "panic", "impostor", "hilo"];
 function taskMax(t) {
   if (t.practice) return 0;
   switch (t.mode) {
@@ -33791,6 +33799,8 @@ function taskMax(t) {
       return t.points + 50;
     case "impostor":
       return t.points + 100;
+    case "hilo":
+      return t.points * (t.variant === "compare" ? Math.max(1, t.items.length - 1) : Math.max(1, Math.ceil((t.items.length - 1) / 3)));
     default:
       return t.points;
   }
@@ -33897,6 +33907,20 @@ function normalizeTaskCore(raw) {
       return { mode: "bluff", prompt: str(r2.prompt, 240), answer: str(r2.answer, 60), accept: strList(r2.accept, 8, 60), seconds: num(r2.seconds, 45), pickSeconds: num(r2.pickSeconds, 30), points: num(r2.points, 200), bluffPoints: num(r2.bluffPoints, 100), explain: str(r2.explain, 500) };
     case "corridor":
       return { mode: "corridor", prompt: str(r2.prompt, 240), unit: str(r2.unit, 30), answer: num(r2.answer), seconds: num(r2.seconds, 45), points: num(r2.points, 300), explain: str(r2.explain, 500) };
+    case "hilo":
+      return {
+        mode: "hilo",
+        prompt: str(r2.prompt, 160),
+        variant: r2.variant === "place" ? "place" : "compare",
+        unit: str(r2.unit, 24),
+        ...str(r2.asof, 60) ? { asof: str(r2.asof, 60) } : {},
+        ...str(r2.lowLabel, 24) ? { lowLabel: str(r2.lowLabel, 24) } : {},
+        ...str(r2.highLabel, 24) ? { highLabel: str(r2.highLabel, 24) } : {},
+        items: (Array.isArray(r2.items) ? r2.items : []).slice(0, 14).map((x3) => ({ name: str(x3?.name, 48), value: num(x3?.value), ...typeof x3?.image === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(x3.image) ? { image: x3.image.slice(0, 4e5) } : {} })),
+        seconds: num(r2.seconds, 20),
+        points: num(r2.points, 100),
+        explain: str(r2.explain, 500)
+      };
     case "twist":
       return { mode: "twist", prompt: str(r2.prompt, 200), twisted: str(r2.twisted, 200), answer: str(r2.answer, 80), accept: strList(r2.accept, 12, 80), seconds: num(r2.seconds, 40), points: num(r2.points, 300), explain: str(r2.explain, 500) };
     case "link":
@@ -34017,6 +34041,13 @@ function validateTask(t, sceneExists = () => true) {
       if (!t.unit) e.push("Einheit fehlt (z. B. \u201EMeter\u201C)");
       if (!inRange(t.seconds, 10, 180)) e.push("Zeitlimit 10\u2013180 Sekunden");
       break;
+    case "hilo":
+      if (t.items.length < (t.variant === "place" ? 4 : 2)) e.push(t.variant === "place" ? "Mindestens vier Karten eintragen" : "Mindestens zwei Karten eintragen");
+      if (t.items.some((i2) => !i2.name)) e.push("Jede Karte braucht einen Namen");
+      if (t.items.some((i2) => !Number.isFinite(i2.value))) e.push("Jede Karte braucht einen Zahlenwert");
+      if (new Set(t.items.map((i2) => i2.name.toLowerCase())).size !== t.items.length) e.push("Jede Karte darf nur einmal vorkommen");
+      if (!inRange(t.seconds, 5, 90)) e.push("Zeit je Karte 5\u201390 Sekunden");
+      break;
     case "twist":
       if (!t.twisted) e.push("Der verdrehte Text fehlt");
       if (!t.answer) e.push("Originalantwort fehlt");
@@ -34041,7 +34072,9 @@ var CATEGORY_KINDS = ["tile", "surprise", "final"];
 var BUDGET = { tile: 1800, surprise: 3e3, final: 2e3 };
 function normalizeCategory(raw) {
   const r2 = raw ?? {};
+  const bz = normalizeBuzzer(r2.buzzer);
   return {
+    ...bz ? { buzzer: bz } : {},
     title: str(r2.title, 40),
     topic: str(r2.topic, 80),
     icon: str(r2.icon, 8) || "\u2753",
@@ -34229,6 +34262,8 @@ function taskSeconds(t, m = "expected") {
       return { play: t.seconds * a + 20, reveal: rv2(40) };
     case "impostor":
       return { play: (t.seconds + t.voteSeconds) * a, reveal: rv2(60) };
+    case "hilo":
+      return { play: (t.items.length - 1) * (t.seconds * (m === "max" ? 1 : 0.6) + 5), reveal: rv2(20) };
     case "unique":
       return { play: t.seconds * a + (m === "max" ? 60 : 30), reveal: rv2(50) };
   }
@@ -34791,7 +34826,7 @@ var ContentService = class _ContentService {
       }
       for (const t of tasks) if (t.review) warnings.push(`${label} \xB7 \u201E${("prompt" in t ? t.prompt : "").slice(0, 45)}\u201C: Redaktion \u2013 ${t.review}`);
       if (c.points < c.budget * 0.8 && !c.problems.length && c.mode !== "estimate") warnings.push(`${label}: nur ${c.points} von ${c.budget} Punkten verteilt`);
-      tiles.push({ id: c.id, title: c.title, topic: c.topic, icon: c.icon, color: c.color, mode: tasks[0]?.mode ?? "geo", kind, football: c.football, blurb: c.blurb, tasks: JSON.parse(JSON.stringify(tasks)) });
+      tiles.push({ id: c.id, title: c.title, topic: c.topic, icon: c.icon, color: c.color, mode: tasks[0]?.mode ?? "geo", kind, football: c.football, blurb: c.blurb, ...c.buzzer?.on ? { buzzer: c.buzzer } : {}, tasks: JSON.parse(JSON.stringify(tasks)) });
     };
     const hasShow = !!pack.show?.length;
     const classic = !hasShow || pack.categoryIds.length > 0 || !!pack.surprise || !!pack.final;
@@ -35272,7 +35307,7 @@ var ContentService = class _ContentService {
 };
 
 // server/engine.ts
-import { createHash as createHash3, randomBytes as randomBytes2, randomInt } from "node:crypto";
+import { createHash as createHash3, randomBytes as randomBytes2, randomInt as randomInt2 } from "node:crypto";
 
 // shared/types.ts
 var AVATAR_LIMITS = {
@@ -36023,6 +36058,363 @@ var twist = {
 };
 var NEW_MODES = { bluff, corridor, twist };
 
+// server/buzzer.ts
+import { randomInt } from "node:crypto";
+var BUZZER_MODES = ["link", "pixel", "sound", "twist"];
+var DECIDE_MS = 150;
+var CLOSE_MS = 250;
+var MAX_BACKDATE = 800;
+var MIN_TIE = 3;
+var lot = { pick: (n) => randomInt(n) };
+var bzOf = (c) => c.round.m?.bz ?? null;
+var levelOf = (c) => c.task.mode === "link" || c.task.mode === "pixel" ? c.round.m.level ?? 0 : c.task.mode === "sound" ? c.round.m.phase ?? 0 : null;
+function worthNow(c, at = c.now) {
+  const t = c.task, l = levelOf(c) ?? 0;
+  if (t.mode === "link") return LINK_POINTS[l];
+  if (t.mode === "pixel") return PIXEL_POINTS[l];
+  if (t.mode === "sound") return SOUND_POINTS[l];
+  if (t.mode === "twist") {
+    const left = bzOf(c)?.left ?? (c.round.deadline !== null ? c.round.deadline - at : c.round.pausedLeft ?? 0);
+    return twistPoints(t.points, Math.max(0, t.seconds * 1e3 - left), t.seconds);
+  }
+  return 0;
+}
+var mates = (c, pid) => {
+  const tm = c.players.find((p) => p.id === pid)?.teamId;
+  return tm ? c.players.filter((p) => p.teamId === tm).map((p) => p.id) : [pid];
+};
+var eligible = (c, b2) => c.players.filter((p) => !b2.tried.includes(p.id));
+function hold(c, b2) {
+  if (b2.left !== null) return;
+  const r2 = c.round;
+  b2.left = r2.deadline !== null ? Math.max(0, r2.deadline - c.now) : r2.pausedLeft;
+  r2.deadline = null;
+  r2.pausedLeft = null;
+}
+function reopen(c, b2) {
+  const r2 = c.round;
+  b2.active = null;
+  b2.press = [];
+  b2.decideAt = null;
+  b2.queue = [];
+  b2.close = null;
+  b2.answerUntil = null;
+  if (b2.left !== null) {
+    const left = Math.max(2e3, b2.left);
+    if (c.room.frozen) r2.pausedLeft = left;
+    else r2.deadline = c.now + left;
+    b2.left = null;
+  }
+  r2.stage = "open";
+  b2.open = true;
+  b2.openAt = c.now;
+  b2.gen++;
+}
+function activate(c, b2, pid) {
+  b2.active = pid;
+  b2.open = false;
+  b2.decideAt = null;
+  b2.answerUntil = c.now + b2.o.answerSeconds * 1e3;
+}
+function rankPresses(press2) {
+  const s = press2.slice().sort((x3, y2) => x3.at - y2.at);
+  const first = s[0];
+  const tied = s.filter((p) => p.at - first.at <= Math.max(MIN_TIE, p.u + first.u));
+  const win = tied.length > 1 ? tied[lot.pick(tied.length)] : first;
+  const order = [win, ...s.filter((p) => p !== win)];
+  const isLot = tied.length > 1;
+  const near = s.filter((p) => p.at - first.at <= CLOSE_MS);
+  const close = near.length < 2 ? null : isLot ? { lot: true, order: [win, ...tied.filter((p) => p !== win)].map((p) => ({ pid: p.pid, d: 0 })) } : { lot: false, order: near.map((p) => ({ pid: p.pid, d: Math.round(p.at - first.at) })) };
+  return { order: order.map((p) => p.pid), lot: isLot, close };
+}
+function decide(c, b2) {
+  const res = rankPresses(b2.press);
+  b2.close = res.close;
+  b2.queue = res.order.slice(1);
+  activate(c, b2, res.order[0]);
+}
+function buzzTick(c) {
+  const b2 = bzOf(c);
+  if (!b2 || b2.decideAt === null || c.now < b2.decideAt || c.round.stage !== "open") return false;
+  decide(c, b2);
+  return true;
+}
+function press(c, b2, pid, payload) {
+  if (c.round.stage !== "open" || !b2.open) return { ok: false, err: b2.active ? "other_active" : "closed" };
+  if (c.room.frozen) return { ok: false, err: "paused" };
+  if (b2.tried.includes(pid)) return { ok: false, err: "already_tried" };
+  if (b2.press.some((p) => p.pid === pid)) return { ok: true, dup: true };
+  if (payload.gen !== void 0 && Number(payload.gen) !== b2.gen) return { ok: false, err: "closed" };
+  const u = Math.max(1, Math.min(60, Number(payload.u) || 60));
+  const raw = Number(payload.at);
+  const at = Number.isFinite(raw) ? Math.max(c.now - MAX_BACKDATE, Math.min(c.now, raw)) : c.now;
+  if (at < b2.openAt - u) return { ok: false, err: "too_early" };
+  if (!b2.press.length) {
+    b2.worth = worthNow(c);
+    hold(c, b2);
+    b2.decideAt = c.now + DECIDE_MS;
+  }
+  b2.press.push({ pid, at, u });
+  if (b2.press.length >= eligible(c, b2).length) decide(c, b2);
+  return { ok: true };
+}
+function judge(c, ok) {
+  const b2 = bzOf(c);
+  if (!b2 || !b2.active) return null;
+  const pid = b2.active;
+  b2.judged.push({ pid, ok, points: ok ? b2.worth : -b2.o.minus, level: levelOf(c) });
+  if (ok) {
+    b2.active = null;
+    b2.open = false;
+    c.setStage("locked", null);
+    return "reveal";
+  }
+  b2.tried.push(...mates(c, pid).filter((x3) => !b2.tried.includes(x3)));
+  const nxt = b2.o.wrong === "next" ? b2.queue.find((p) => !b2.tried.includes(p)) : void 0;
+  if (b2.o.wrong === "end" || !eligible(c, b2).length) {
+    b2.active = null;
+    b2.open = false;
+    c.setStage("locked", null);
+    return "reveal";
+  }
+  if (nxt) {
+    b2.queue = b2.queue.filter((p) => p !== nxt);
+    b2.close = null;
+    activate(c, b2, nxt);
+    return "next";
+  }
+  reopen(c, b2);
+  return "open";
+}
+function buzzHost(c, op, pid) {
+  const b2 = bzOf(c);
+  if (!b2 || c.round.stage !== "open") return false;
+  if (op === "open") {
+    hold(c, b2);
+    reopen(c, b2);
+    return true;
+  }
+  if (op === "lock") {
+    hold(c, b2);
+    b2.open = false;
+    b2.active = null;
+    b2.press = [];
+    b2.decideAt = null;
+    return true;
+  }
+  if (!pid || !c.players.some((p) => p.id === pid)) return false;
+  if (!b2.active && !b2.press.length) {
+    b2.worth = worthNow(c);
+    hold(c, b2);
+  }
+  b2.close = null;
+  activate(c, b2, pid);
+  return true;
+}
+function buzzable(base) {
+  return {
+    ...base,
+    begin(c) {
+      const o = buzzerOpts(c);
+      base.begin(c);
+      if (o?.on) c.round.m.bz = { o, gen: 1, open: true, openAt: c.now, press: [], decideAt: null, active: null, queue: [], tried: [], left: null, worth: 0, answerUntil: null, close: null, judged: [] };
+    },
+    advance(c) {
+      const b2 = bzOf(c);
+      if (!b2) return base.advance(c);
+      if (b2.active || b2.press.length || !b2.open) {
+        b2.active = null;
+        b2.press = [];
+        b2.decideAt = null;
+        b2.left = null;
+        b2.close = null;
+        c.setStage("locked", null);
+        b2.open = false;
+        return;
+      }
+      base.advance(c);
+      if (c.round.stage !== "open") b2.open = false;
+    },
+    submit(c, pid, payload) {
+      const b2 = bzOf(c);
+      return b2 ? payload?.buzz ? press(c, b2, pid, payload) : { ok: false, err: "buzzer_only" } : payload?.buzz ? { ok: false, err: "no_buzzer" } : base.submit(c, pid, payload);
+    },
+    answered(c, pid) {
+      const b2 = bzOf(c);
+      return b2 ? c.round.stage !== "open" : base.answered(c, pid);
+    },
+    complete(c) {
+      return bzOf(c) ? false : !!base.complete?.(c);
+    },
+    blockReveal(c) {
+      return bzOf(c) ? false : !!base.blockReveal?.(c);
+    },
+    score(c) {
+      const b2 = bzOf(c);
+      if (!b2) return base.score(c);
+      const r2 = base.score(c);
+      const t = c.task;
+      const rows = c.players.map((p) => {
+        const j2 = b2.judged.find((x3) => x3.pid === p.id);
+        return { pid: p.id, answer: j2?.ok ? t.answer : null, buzzed: !!j2, level: j2?.level ?? null, phase: j2?.level ?? null, correct: !!j2?.ok, points: j2?.points ?? 0 };
+      }).sort((x3, y2) => y2.points - x3.points);
+      return { entries: b2.judged.filter((j2) => j2.points !== 0).map((j2) => ({ pid: j2.pid, delta: j2.points, label: j2.ok ? "Gebuzzert und richtig" : "Gebuzzert, aber falsch" })), reveal: { ...r2.reveal, rows, buzzer: true } };
+    }
+  };
+}
+function buzzerOpts(c) {
+  return c.round.m?.buzzerSet ?? c.tile?.buzzer ?? null;
+}
+function buzzView(c, a) {
+  if (!BUZZER_MODES.includes(c.task.mode)) return void 0;
+  if (c.round.stage === "intro") {
+    const o = buzzerOpts(c);
+    return o?.on || a.role === "host" ? { on: !!o?.on, opts: o ?? void 0, gen: 0, open: false, active: null, worth: 0, tried: [], close: null, answerUntil: null, state: "locked" } : void 0;
+  }
+  const b2 = bzOf(c);
+  if (!b2) return void 0;
+  const mine = a.pid;
+  const st = c.round.stage;
+  const state = st !== "open" ? "locked" : b2.active ? b2.active === mine ? "me" : mine && b2.tried.includes(mine) ? "out" : "other" : mine && b2.tried.includes(mine) ? "out" : mine && b2.press.some((p) => p.pid === mine) ? "pressed" : b2.open ? "ready" : "locked";
+  return { on: true, opts: b2.o, gen: b2.gen, open: b2.open && !b2.press.length, active: b2.active, worth: b2.active || b2.press.length ? b2.worth : st === "open" ? worthNow(c) : 0, tried: b2.tried, close: b2.close, answerUntil: b2.answerUntil, state };
+}
+
+// server/hilo.ts
+var err4 = (e) => ({ ok: false, err: e });
+var HILO_LIVES = 2;
+var SHOW = 5;
+function validSlots(line, v2) {
+  const out = [];
+  for (let s = 0; s <= line.length; s++) if ((s === 0 || line[s - 1] <= v2) && (s === line.length || v2 <= line[s])) out.push(s);
+  return out;
+}
+var T4 = (c) => c.task;
+var addPts = (c, pid, ok) => {
+  const s = c.round.m.stat[pid] ??= { n: 0, ok: 0 };
+  s.n++;
+  if (ok) s.ok++;
+};
+function nextTurn(c) {
+  const m = c.round.m, t = T4(c);
+  m.k++;
+  const alive = (id) => (m.lives[id] ?? 0) > 0 && c.players.some((p) => p.id === id);
+  if (m.k >= t.items.length || !m.order.some(alive)) return false;
+  for (let i2 = m.ti + 1; i2 < m.order.length; i2++) if (alive(m.order[i2])) {
+    m.ti = i2;
+    return true;
+  }
+  if (t.items.length - m.k < m.order.filter(alive).length) return false;
+  m.ti = m.order.findIndex(alive);
+  return true;
+}
+var hilo = {
+  maxPoints: (t) => t.points,
+  begin(c) {
+    const t = T4(c);
+    const ids2 = c.players.map((p) => p.id);
+    const off = ids2.length ? c.round.taskIndex % ids2.length : 0;
+    c.round.m = { k: 1, line: [0], order: [...ids2.slice(off), ...ids2.slice(0, off)], ti: 0, lives: Object.fromEntries(ids2.map((i2) => [i2, HILO_LIVES])), g: {}, res: null, slot: null, stat: {} };
+    c.setStage("open", t.seconds);
+  },
+  advance(c) {
+    const t = T4(c), m = c.round.m;
+    if (c.round.stage === "open") {
+      if (t.variant === "compare") {
+        const a = t.items[m.k - 1].value, b2 = t.items[m.k].value;
+        const right = [];
+        for (const p of c.players) {
+          const g = m.g[p.id];
+          const ok = !!g && (a === b2 || g === "hi" === b2 > a);
+          addPts(c, p.id, ok);
+          if (ok) right.push(p.id);
+        }
+        m.res = { right, dir: a === b2 ? "eq" : b2 > a ? "hi" : "lo" };
+      } else {
+        const v2 = t.items[m.k].value, vals = m.line.map((i2) => t.items[i2].value), slots = validSlots(vals, v2);
+        const pid = m.order[m.ti];
+        const ok = m.slot !== null && slots.includes(m.slot);
+        addPts(c, pid, ok);
+        if (!ok) m.lives[pid]--;
+        m.res = { pid, ok, slot: m.slot, at: ok ? m.slot : slots[0] };
+        m.line.splice(m.res.at, 0, m.k);
+      }
+      c.setStage("bet", SHOW);
+      return;
+    }
+    if (c.round.stage === "bet") {
+      m.res = null;
+      m.slot = null;
+      m.g = {};
+      const more = t.variant === "compare" ? ++m.k < t.items.length : nextTurn(c);
+      if (more) c.setStage("open", t.seconds);
+      else c.setStage("locked", null);
+      return;
+    }
+    c.setStage("locked", null);
+  },
+  submit(c, pid, payload) {
+    const t = T4(c), m = c.round.m;
+    if (c.round.stage !== "open") return err4("closed");
+    if (payload?.k !== void 0 && Number(payload.k) !== m.k) return err4("closed");
+    if (t.variant === "compare") {
+      const g = payload?.guess;
+      if (g !== "hi" && g !== "lo") return err4("invalid");
+      if (m.g[pid]) return m.g[pid] === g ? { ok: true, dup: true } : err4("already_submitted");
+      m.g[pid] = g;
+      return { ok: true };
+    }
+    if (m.order[m.ti] !== pid) return err4("not_your_turn");
+    const s = Number(payload?.slot);
+    if (!Number.isInteger(s) || s < 0 || s > m.line.length) return err4("invalid");
+    if (m.slot !== null) return m.slot === s ? { ok: true, dup: true } : err4("already_submitted");
+    m.slot = s;
+    return { ok: true };
+  },
+  answered(c, pid) {
+    const m = c.round.m;
+    return T4(c).variant === "compare" ? !!m.g?.[pid] : c.round.stage !== "open" ? true : m.slot !== null && m.order[m.ti] === pid;
+  },
+  complete(c) {
+    const m = c.round.m;
+    return c.round.stage === "open" && c.players.length > 0 && (T4(c).variant === "compare" ? c.players.every((p) => !!m.g[p.id]) : m.slot !== null);
+  },
+  score(c) {
+    const t = T4(c), m = c.round.m;
+    const rows = c.players.map((p) => {
+      const s = m.stat[p.id] ?? { n: 0, ok: 0 };
+      return { pid: p.id, ok: s.ok, n: s.n, points: s.ok * t.points, correct: s.ok > 0 };
+    });
+    return { entries: rows.filter((r2) => r2.n).map((r2) => ({ pid: r2.pid, delta: r2.points, label: `${r2.ok} von ${r2.n} richtig` })), reveal: { explain: t.explain, rows, unit: t.unit, variant: t.variant, media: mediaToken(c.room, c.round), items: t.items.map((x3, i2) => ({ i: i2, name: x3.name, value: x3.value, img: !!x3.image })).sort((a, b2) => a.value - b2.value), asof: t.asof } };
+  },
+  view(c, a) {
+    const t = T4(c), m = c.round.m, done = c.round.stage === "bet";
+    const card = (i2, open) => ({ i: i2, name: t.items[i2].name, value: open ? t.items[i2].value : null, img: !!t.items[i2].image });
+    const live = c.round.stage === "open" || done;
+    const k2 = Math.min(m.k, t.items.length - 1);
+    const base = { prompt: t.prompt, variant: t.variant, unit: t.unit, asof: t.asof ?? null, lowLabel: t.lowLabel ?? "weniger", highLabel: t.highLabel ?? "mehr", points: t.points, k: m.k, total: t.items.length - 1, media: a.role === "player" ? void 0 : mediaToken(c.room, c.round), res: m.res, playerCount: c.players.length };
+    if (t.variant === "compare") {
+      base.left = card(k2 - 1, true);
+      base.right = live ? card(k2, done) : null;
+      base.answeredCount = c.players.filter((p) => m.g[p.id]).length;
+      if (done) base.guesses = m.g;
+      if (a.pid) base.mine = m.g[a.pid] ?? null;
+    } else {
+      base.line = m.line.map((i2) => card(i2, true));
+      base.card = live && !done ? card(k2, false) : null;
+      base.newIdx = done ? m.k : null;
+      base.turn = live ? m.order[m.ti] : null;
+      base.slot = m.slot;
+      base.lives = m.lives;
+    }
+    if (a.role === "host" && live) base.solution = `${t.items[k2].name}: ${t.items[k2].value.toLocaleString("de-DE", { useGrouping: t.unit !== "" && !/jahr/i.test(t.unit) })} ${t.unit}`.trim();
+    return base;
+  }
+};
+function hiloImage(t, m, done, name) {
+  const x3 = /^i(\d+)$/.exec(name);
+  return x3 && (done || Number(x3[1]) <= (m?.k ?? 0)) ? t.items[Number(x3[1])]?.image : void 0;
+}
+
 // shared/scenes.ts
 function bbox(it) {
   switch (it.t) {
@@ -36077,24 +36469,24 @@ function diffZones(scene) {
   }
   return zones;
 }
-var T4 = (id, x3, y2, text, size, fill, o = {}) => ({ id, t: "text", x: x3, y: y2, text, size, fill, ...o });
+var T5 = (id, x3, y2, text, size, fill, o = {}) => ({ id, t: "text", x: x3, y: y2, text, size, fill, ...o });
 function marketTable(id, title, rows, changes) {
   const items = [
     { id: "hdr", t: "rect", x: 0, y: 0, w: 1e3, h: 70, fill: "#12304f" },
-    T4("hdr-t", 30, 46, title, 30, "#ffffff", { weight: 700 }),
-    T4("c1", 40, 112, "SPIELER", 18, "#8aa4c0", { weight: 700 }),
-    T4("c2", 420, 112, "VEREIN", 18, "#8aa4c0", { weight: 700 }),
-    T4("c3", 700, 112, "ALTER", 18, "#8aa4c0", { weight: 700 }),
-    T4("c4", 960, 112, "MARKTWERT", 18, "#8aa4c0", { anchor: "end", weight: 700 })
+    T5("hdr-t", 30, 46, title, 30, "#ffffff", { weight: 700 }),
+    T5("c1", 40, 112, "SPIELER", 18, "#8aa4c0", { weight: 700 }),
+    T5("c2", 420, 112, "VEREIN", 18, "#8aa4c0", { weight: 700 }),
+    T5("c3", 700, 112, "ALTER", 18, "#8aa4c0", { weight: 700 }),
+    T5("c4", 960, 112, "MARKTWERT", 18, "#8aa4c0", { anchor: "end", weight: 700 })
   ];
   rows.forEach((r2, i2) => {
     const y2 = 140 + i2 * 72;
     items.push({ id: `bg${i2}`, t: "rect", x: 20, y: y2, w: 960, h: 64, fill: i2 % 2 ? "#16283d" : "#1b3047", rx: 8 });
     items.push({ id: `dot${i2}`, t: "circle", x: 56, y: y2 + 32, r: 20, fill: ["#2d7fb8", "#c0392b", "#27ae60", "#8e44ad", "#e67e22", "#16a085"][i2 % 6] });
-    items.push(T4(`n${i2}`, 90, y2 + 41, r2[0], 26, "#ffffff", { weight: 600 }));
-    items.push(T4(`v${i2}`, 420, y2 + 41, r2[1], 24, "#c7d6e6"));
-    items.push(T4(`a${i2}`, 700, y2 + 41, r2[2], 24, "#c7d6e6", { mono: true }));
-    items.push(T4(`w${i2}`, 960, y2 + 41, r2[3], 26, "#ffd34d", { anchor: "end", weight: 700 }));
+    items.push(T5(`n${i2}`, 90, y2 + 41, r2[0], 26, "#ffffff", { weight: 600 }));
+    items.push(T5(`v${i2}`, 420, y2 + 41, r2[1], 24, "#c7d6e6"));
+    items.push(T5(`a${i2}`, 700, y2 + 41, r2[2], 24, "#c7d6e6", { mono: true }));
+    items.push(T5(`w${i2}`, 960, y2 + 41, r2[3], 26, "#ffd34d", { anchor: "end", weight: 700 }));
   });
   return { id, title, bg: "#0d1b2b", items, changes };
 }
@@ -36117,7 +36509,7 @@ function emojiGrid(id, title, cols, rows, symbols, changes) {
   const items = [{ id: "panel", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#241a3a" }];
   const cw = 1e3 / cols, ch = 600 / rows;
   for (let r2 = 0; r2 < rows; r2++) for (let c = 0; c < cols; c++) {
-    items.push(T4(`e${r2}_${c}`, cw * c + cw / 2, ch * r2 + ch / 2 + 22, symbols[(r2 * cols + c) % symbols.length], 64, "#ffffff", { anchor: "middle" }));
+    items.push(T5(`e${r2}_${c}`, cw * c + cw / 2, ch * r2 + ch / 2 + 22, symbols[(r2 * cols + c) % symbols.length], 64, "#ffffff", { anchor: "middle" }));
   }
   return { id, title, bg: "#241a3a", items, changes };
 }
@@ -36166,7 +36558,7 @@ reg((() => {
     bg: "#10101a",
     items: [
       { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#10101a" },
-      T4("title", 500, 90, "BUNDESLIGA \xB7 34. SPIELTAG (fiktiv)", 34, "#ffd34d", { anchor: "middle", weight: 700 }),
+      T5("title", 500, 90, "BUNDESLIGA \xB7 34. SPIELTAG (fiktiv)", 34, "#ffd34d", { anchor: "middle", weight: 700 }),
       ...[
         ["FC Nordstern", "3 : 1", "Union Elbe"],
         ["SV Rheinblick", "0 : 0", "Real Costa II"],
@@ -36174,9 +36566,9 @@ reg((() => {
         ["Dynamo S\xFCd", "1 : 4", "Borussia Ost"],
         ["Rot-Weiss Mitte", "5 : 0", "FSV K\xFCste"]
       ].flatMap(([h2, sc, g], i2) => [
-        T4(`h${i2}`, 400, 200 + i2 * 85, h2, 30, "#ffffff", { anchor: "end" }),
-        T4(`s${i2}`, 500, 200 + i2 * 85, sc, 36, "#00e5c7", { anchor: "middle", weight: 800, mono: true }),
-        T4(`g${i2}`, 600, 200 + i2 * 85, g, 30, "#ffffff")
+        T5(`h${i2}`, 400, 200 + i2 * 85, h2, 30, "#ffffff", { anchor: "end" }),
+        T5(`s${i2}`, 500, 200 + i2 * 85, sc, 36, "#00e5c7", { anchor: "middle", weight: 800, mono: true }),
+        T5(`g${i2}`, 600, 200 + i2 * 85, g, 30, "#ffffff")
       ])
     ],
     changes: { s3: { text: "4 : 1" } }
@@ -36194,19 +36586,19 @@ reg((() => {
   ];
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#0b1f3a" },
-    T4("title", 40, 60, "ABFAHRT", 38, "#ffd34d", { weight: 800 }),
-    T4("h1", 40, 110, "ZEIT", 18, "#8aa4c0"),
-    T4("h2", 190, 110, "ZUG", 18, "#8aa4c0"),
-    T4("h3", 400, 110, "ZIEL", 18, "#8aa4c0"),
-    T4("h4", 940, 110, "GLEIS", 18, "#8aa4c0", { anchor: "end" })
+    T5("title", 40, 60, "ABFAHRT", 38, "#ffd34d", { weight: 800 }),
+    T5("h1", 40, 110, "ZEIT", 18, "#8aa4c0"),
+    T5("h2", 190, 110, "ZUG", 18, "#8aa4c0"),
+    T5("h3", 400, 110, "ZIEL", 18, "#8aa4c0"),
+    T5("h4", 940, 110, "GLEIS", 18, "#8aa4c0", { anchor: "end" })
   ];
   rows.forEach((r2, i2) => {
     const y2 = 160 + i2 * 70;
     items.push({ id: `row${i2}`, t: "line", x: 30, y: y2 + 22, x2: 970, y2: y2 + 22, stroke: "#1d3a5f", sw: 2 });
-    items.push(T4(`t${i2}`, 40, y2, r2[0], 32, "#ffffff", { mono: true }));
-    items.push(T4(`z${i2}`, 190, y2, r2[1], 30, "#c7d6e6"));
-    items.push(T4(`d${i2}`, 400, y2, r2[2], 32, "#ffffff", { weight: 600 }));
-    items.push(T4(`g${i2}`, 940, y2, r2[3], 34, "#00e5c7", { anchor: "end", weight: 800, mono: true }));
+    items.push(T5(`t${i2}`, 40, y2, r2[0], 32, "#ffffff", { mono: true }));
+    items.push(T5(`z${i2}`, 190, y2, r2[1], 30, "#c7d6e6"));
+    items.push(T5(`d${i2}`, 400, y2, r2[2], 32, "#ffffff", { weight: 600 }));
+    items.push(T5(`g${i2}`, 940, y2, r2[3], 34, "#00e5c7", { anchor: "end", weight: 800, mono: true }));
   });
   return { id: "timetable1", title: "Abfahrtstafel", bg: "#0b1f3a", items, changes: { g2: { text: "12" } } };
 })());
@@ -36214,17 +36606,17 @@ reg((() => {
   const rows = [["Vollkornbrot", "2,49"], ["Butter", "2,19"], ["Bio-Eier 10er", "3,29"], ["Milch 1 l", "1,15"], ["\xC4pfel 1 kg", "2,99"], ["Schokolade", "1,29"]];
   const items = [
     { id: "paper", t: "rect", x: 250, y: 10, w: 500, h: 580, fill: "#f6f1e4", rx: 6 },
-    T4("title", 500, 70, "SUPERMARKT HEIMAT", 30, "#222222", { anchor: "middle", weight: 800 }),
+    T5("title", 500, 70, "SUPERMARKT HEIMAT", 30, "#222222", { anchor: "middle", weight: 800 }),
     { id: "sep0", t: "line", x: 280, y: 95, x2: 720, y2: 95, stroke: "#999999", sw: 2 }
   ];
   rows.forEach((r2, i2) => {
     const y2 = 150 + i2 * 62;
-    items.push(T4(`n${i2}`, 285, y2, r2[0], 28, "#222222"));
-    items.push(T4(`p${i2}`, 715, y2, r2[1] + " \u20AC", 28, "#222222", { anchor: "end", mono: true }));
+    items.push(T5(`n${i2}`, 285, y2, r2[0], 28, "#222222"));
+    items.push(T5(`p${i2}`, 715, y2, r2[1] + " \u20AC", 28, "#222222", { anchor: "end", mono: true }));
   });
   items.push({ id: "sep1", t: "line", x: 280, y: 500, x2: 720, y2: 500, stroke: "#999999", sw: 2 });
-  items.push(T4("sum", 285, 548, "SUMME", 32, "#222222", { weight: 800 }));
-  items.push(T4("sumv", 715, 548, "13,40 \u20AC", 32, "#222222", { anchor: "end", weight: 800, mono: true }));
+  items.push(T5("sum", 285, 548, "SUMME", 32, "#222222", { weight: 800 }));
+  items.push(T5("sumv", 715, 548, "13,40 \u20AC", 32, "#222222", { anchor: "end", weight: 800, mono: true }));
   return { id: "receipt1", title: "Kassenzettel", bg: "#3a3a44", items, changes: { p1: { text: "2,91 \u20AC" } } };
 })());
 reg((() => {
@@ -36240,25 +36632,25 @@ reg((() => {
   ];
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#120c2b" },
-    T4("title", 40, 56, "\u{1F512} FINAL LOCK \xB7 TABELLE (fiktiv)", 32, "#f5b82e", { weight: 800 }),
-    T4("h0", 40, 104, "TEAM", 18, "#9a8fd0"),
-    T4("h1", 520, 104, "SP", 18, "#9a8fd0", { anchor: "end" }),
-    T4("h2", 590, 104, "S", 18, "#9a8fd0", { anchor: "end" }),
-    T4("h3", 660, 104, "U", 18, "#9a8fd0", { anchor: "end" }),
-    T4("h4", 730, 104, "N", 18, "#9a8fd0", { anchor: "end" }),
-    T4("h5", 840, 104, "TORE", 18, "#9a8fd0", { anchor: "end" }),
-    T4("h6", 960, 104, "PKT", 18, "#9a8fd0", { anchor: "end" })
+    T5("title", 40, 56, "\u{1F512} FINAL LOCK \xB7 TABELLE (fiktiv)", 32, "#f5b82e", { weight: 800 }),
+    T5("h0", 40, 104, "TEAM", 18, "#9a8fd0"),
+    T5("h1", 520, 104, "SP", 18, "#9a8fd0", { anchor: "end" }),
+    T5("h2", 590, 104, "S", 18, "#9a8fd0", { anchor: "end" }),
+    T5("h3", 660, 104, "U", 18, "#9a8fd0", { anchor: "end" }),
+    T5("h4", 730, 104, "N", 18, "#9a8fd0", { anchor: "end" }),
+    T5("h5", 840, 104, "TORE", 18, "#9a8fd0", { anchor: "end" }),
+    T5("h6", 960, 104, "PKT", 18, "#9a8fd0", { anchor: "end" })
   ];
   rows.forEach(([n, w2, d2, l, g], i2) => {
     const y2 = 160 + i2 * 54;
     items.push({ id: `bg${i2}`, t: "rect", x: 20, y: y2 - 34, w: 960, h: 48, fill: i2 % 2 ? "#1a1340" : "#211852", rx: 8 });
-    items.push(T4(`n${i2}`, 40, y2, `${i2 + 1}. ${n}`, 26, "#ffffff", { weight: 600 }));
-    items.push(T4(`sp${i2}`, 520, y2, String(w2 + d2 + l), 26, "#c9c2ee", { anchor: "end", mono: true }));
-    items.push(T4(`w${i2}`, 590, y2, String(w2), 26, "#c9c2ee", { anchor: "end", mono: true }));
-    items.push(T4(`d${i2}`, 660, y2, String(d2), 26, "#c9c2ee", { anchor: "end", mono: true }));
-    items.push(T4(`l${i2}`, 730, y2, String(l), 26, "#c9c2ee", { anchor: "end", mono: true }));
-    items.push(T4(`g${i2}`, 840, y2, g, 26, "#c9c2ee", { anchor: "end", mono: true }));
-    items.push(T4(`p${i2}`, 960, y2, String(3 * w2 + d2), 28, "#14d9c0", { anchor: "end", weight: 800, mono: true }));
+    items.push(T5(`n${i2}`, 40, y2, `${i2 + 1}. ${n}`, 26, "#ffffff", { weight: 600 }));
+    items.push(T5(`sp${i2}`, 520, y2, String(w2 + d2 + l), 26, "#c9c2ee", { anchor: "end", mono: true }));
+    items.push(T5(`w${i2}`, 590, y2, String(w2), 26, "#c9c2ee", { anchor: "end", mono: true }));
+    items.push(T5(`d${i2}`, 660, y2, String(d2), 26, "#c9c2ee", { anchor: "end", mono: true }));
+    items.push(T5(`l${i2}`, 730, y2, String(l), 26, "#c9c2ee", { anchor: "end", mono: true }));
+    items.push(T5(`g${i2}`, 840, y2, g, 26, "#c9c2ee", { anchor: "end", mono: true }));
+    items.push(T5(`p${i2}`, 960, y2, String(3 * w2 + d2), 28, "#14d9c0", { anchor: "end", weight: 800, mono: true }));
   });
   return { id: "table1", title: "Tabelle", bg: "#120c2b", items, changes: { p3: { text: "26" } } };
 })());
@@ -36267,13 +36659,13 @@ reg((() => {
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#2b1d12" },
     { id: "frame", t: "rect", x: 60, y: 30, w: 880, h: 540, fill: "#f3e7cf", rx: 14 },
-    T4("title", 500, 100, "Gasthaus \u201EZum goldenen L\xF6wen\u201C", 36, "#5a3825", { anchor: "middle", weight: 800 }),
+    T5("title", 500, 100, "Gasthaus \u201EZum goldenen L\xF6wen\u201C", 36, "#5a3825", { anchor: "middle", weight: 800 }),
     { id: "sep", t: "line", x: 140, y: 125, x2: 860, y2: 125, stroke: "#a0522d", sw: 3 }
   ];
   rows.forEach((r2, i2) => {
     const y2 = 190 + i2 * 62;
-    items.push(T4(`n${i2}`, 140, y2, r2[0], 30, "#3a2616"));
-    items.push(T4(`p${i2}`, 860, y2, r2[1] + " \u20AC", 30, "#3a2616", { anchor: "end", mono: true, weight: 700 }));
+    items.push(T5(`n${i2}`, 140, y2, r2[0], 30, "#3a2616"));
+    items.push(T5(`p${i2}`, 860, y2, r2[1] + " \u20AC", 30, "#3a2616", { anchor: "end", mono: true, weight: 700 }));
   });
   return { id: "menu1", title: "Speisekarte", bg: "#2b1d12", items, changes: { p4: { text: "19,40 \u20AC" } } };
 })());
@@ -36289,14 +36681,14 @@ reg((() => {
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#0f1b1a" },
     { id: "head", t: "rect", x: 0, y: 0, w: 1e3, h: 64, fill: "#1f3b36" },
-    T4("title", 30, 42, "Samstag-Crew \u{1F37B}", 30, "#e8fff9", { weight: 800 })
+    T5("title", 30, 42, "Samstag-Crew \u{1F37B}", 30, "#e8fff9", { weight: 800 })
   ];
   msgs.forEach(([mine, who, text, time], i2) => {
     const y2 = 84 + i2 * 84, w2 = Math.max(300, text.length * 15.5 + 40), x3 = mine ? 960 - w2 : 40;
     items.push({ id: `b${i2}`, t: "rect", x: x3, y: y2, w: w2, h: 66, fill: mine ? "#0e6b5c" : "#2a3a44", rx: 18 });
-    if (who) items.push(T4(`w${i2}`, x3 + 18, y2 + 22, who, 16, "#7fe3cf", { weight: 700 }));
-    items.push(T4(`m${i2}`, x3 + 18, y2 + (who ? 48 : 38), text, 24, "#ffffff"));
-    items.push(T4(`t${i2}`, x3 + w2 - 14, y2 + 58, time, 14, "#9fb8b2", { anchor: "end" }));
+    if (who) items.push(T5(`w${i2}`, x3 + 18, y2 + 22, who, 16, "#7fe3cf", { weight: 700 }));
+    items.push(T5(`m${i2}`, x3 + 18, y2 + (who ? 48 : 38), text, 24, "#ffffff"));
+    items.push(T5(`t${i2}`, x3 + w2 - 14, y2 + 58, time, 14, "#9fb8b2", { anchor: "end" }));
   });
   return { id: "chat1", title: "Chatverlauf", bg: "#0f1b1a", items, changes: { m2: { text: "Treffpunkt ist um 19:30 am S\xFCdeingang." } } };
 })());
@@ -36305,24 +36697,24 @@ reg((() => {
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#241a3a" },
     { id: "tk", t: "rect", x: 50, y: 70, w: 900, h: 460, fill: "#f8f0d8", rx: 26 },
     { id: "band", t: "rect", x: 50, y: 70, w: 900, h: 90, fill: "#c2185b", rx: 26 },
-    T4("title", 90, 130, "FESTHALLE LIVE", 44, "#ffffff", { weight: 800 }),
-    T4("sub", 910, 130, "EINTRITTSKARTE", 22, "#ffd1e3", { anchor: "end", weight: 700 }),
-    T4("l1", 90, 215, "DATUM", 16, "#8a7a5a"),
-    T4("v1", 90, 255, "Sa, 14.11.", 36, "#2a2016", { weight: 800 }),
-    T4("l2", 360, 215, "EINLASS", 16, "#8a7a5a"),
-    T4("v2", 360, 255, "18:30 Uhr", 36, "#2a2016", { weight: 800 }),
-    T4("l3", 660, 215, "BEGINN", 16, "#8a7a5a"),
-    T4("v3", 660, 255, "20:00 Uhr", 36, "#2a2016", { weight: 800 }),
-    T4("l4", 90, 335, "BLOCK", 16, "#8a7a5a"),
-    T4("v4", 90, 375, "C", 44, "#2a2016", { weight: 800 }),
-    T4("l5", 260, 335, "REIHE", 16, "#8a7a5a"),
-    T4("v5", 260, 375, "12", 44, "#2a2016", { weight: 800, mono: true }),
-    T4("l6", 430, 335, "PLATZ", 16, "#8a7a5a"),
-    T4("v6", 430, 375, "27", 44, "#2a2016", { weight: 800, mono: true }),
-    T4("l7", 660, 335, "PREIS", 16, "#8a7a5a"),
-    T4("v7", 660, 375, "49,00 \u20AC", 44, "#2a2016", { weight: 800, mono: true }),
+    T5("title", 90, 130, "FESTHALLE LIVE", 44, "#ffffff", { weight: 800 }),
+    T5("sub", 910, 130, "EINTRITTSKARTE", 22, "#ffd1e3", { anchor: "end", weight: 700 }),
+    T5("l1", 90, 215, "DATUM", 16, "#8a7a5a"),
+    T5("v1", 90, 255, "Sa, 14.11.", 36, "#2a2016", { weight: 800 }),
+    T5("l2", 360, 215, "EINLASS", 16, "#8a7a5a"),
+    T5("v2", 360, 255, "18:30 Uhr", 36, "#2a2016", { weight: 800 }),
+    T5("l3", 660, 215, "BEGINN", 16, "#8a7a5a"),
+    T5("v3", 660, 255, "20:00 Uhr", 36, "#2a2016", { weight: 800 }),
+    T5("l4", 90, 335, "BLOCK", 16, "#8a7a5a"),
+    T5("v4", 90, 375, "C", 44, "#2a2016", { weight: 800 }),
+    T5("l5", 260, 335, "REIHE", 16, "#8a7a5a"),
+    T5("v5", 260, 375, "12", 44, "#2a2016", { weight: 800, mono: true }),
+    T5("l6", 430, 335, "PLATZ", 16, "#8a7a5a"),
+    T5("v6", 430, 375, "27", 44, "#2a2016", { weight: 800, mono: true }),
+    T5("l7", 660, 335, "PREIS", 16, "#8a7a5a"),
+    T5("v7", 660, 375, "49,00 \u20AC", 44, "#2a2016", { weight: 800, mono: true }),
     { id: "perf", t: "line", x: 90, y: 440, x2: 910, y2: 440, stroke: "#b9a982", sw: 3 },
-    T4("foot", 90, 490, "Nr. 004 817 392 \xB7 Kein Umtausch \xB7 Nicht \xFCbertragbar", 20, "#6e6040")
+    T5("foot", 90, 490, "Nr. 004 817 392 \xB7 Kein Umtausch \xB7 Nicht \xFCbertragbar", 20, "#6e6040")
   ];
   return { id: "ticket1", title: "Eintrittskarte", bg: "#241a3a", items, changes: { v5: { text: "21" } } };
 })());
@@ -36331,17 +36723,17 @@ reg((() => {
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#0f1e14" },
     { id: "hdr", t: "rect", x: 0, y: 0, w: 1e3, h: 90, fill: "#14532d" },
-    T4("hdr-t", 40, 58, "TRANSFERMARKT \xB7 MEINE LIGA (fiktiv)", 30, "#ffffff", { weight: 800 }),
-    T4("h0", 40, 140, "SPIELER", 18, "#86efac"),
-    T4("h1", 560, 140, "AKTION", 18, "#86efac"),
-    T4("h2", 960, 140, "PREIS", 18, "#86efac", { anchor: "end" })
+    T5("hdr-t", 40, 58, "TRANSFERMARKT \xB7 MEINE LIGA (fiktiv)", 30, "#ffffff", { weight: 800 }),
+    T5("h0", 40, 140, "SPIELER", 18, "#86efac"),
+    T5("h1", 560, 140, "AKTION", 18, "#86efac"),
+    T5("h2", 960, 140, "PREIS", 18, "#86efac", { anchor: "end" })
   ];
   rows.forEach(([n, a, p], i2) => {
     const y2 = 210 + i2 * 90;
     items.push({ id: `bg${i2}`, t: "rect", x: 20, y: y2 - 44, w: 960, h: 72, fill: i2 % 2 ? "#132a1b" : "#18331f", rx: 10 });
-    items.push(T4(`n${i2}`, 40, y2, n, 34, "#ffffff", { weight: 700 }));
-    items.push(T4(`a${i2}`, 560, y2, a, 30, a === "Kauf" ? "#4ade80" : "#fca5a5"));
-    items.push(T4(i2 === 0 ? "reus-price" : `p${i2}`, 960, y2, p, 34, "#fde68a", { anchor: "end", mono: true, weight: 800 }));
+    items.push(T5(`n${i2}`, 40, y2, n, 34, "#ffffff", { weight: 700 }));
+    items.push(T5(`a${i2}`, 560, y2, a, 30, a === "Kauf" ? "#4ade80" : "#fca5a5"));
+    items.push(T5(i2 === 0 ? "reus-price" : `p${i2}`, 960, y2, p, 34, "#fde68a", { anchor: "end", mono: true, weight: 800 }));
   });
   return { id: "transfer1", title: "Transfer\xFCbersicht", bg: "#0f1e14", items, changes: { "reus-price": { text: "65,0 Mio. \u20AC" } } };
 })());
@@ -36350,13 +36742,13 @@ reg((() => {
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#1c2a3a" },
     { id: "board", t: "rect", x: 120, y: 30, w: 760, h: 540, fill: "#f8fafc", rx: 16 },
-    T4("title", 500, 110, "STADIONKIOSK \xB7 NORD", 40, "#0f172a", { anchor: "middle", weight: 800 }),
+    T5("title", 500, 110, "STADIONKIOSK \xB7 NORD", 40, "#0f172a", { anchor: "middle", weight: 800 }),
     { id: "sep", t: "line", x: 170, y: 140, x2: 830, y2: 140, stroke: "#94a3b8", sw: 3 }
   ];
   rows.forEach(([id, n, p], i2) => {
     const y2 = 235 + i2 * 85;
-    items.push(T4(id === "beer" ? "beer-name" : `n-${id}`, 180, y2, n, 40, "#0f172a", { weight: 700 }));
-    items.push(T4(`p-${id}`, 820, y2, p, 40, "#0f172a", { anchor: "end", mono: true, weight: 800 }));
+    items.push(T5(id === "beer" ? "beer-name" : `n-${id}`, 180, y2, n, 40, "#0f172a", { weight: 700 }));
+    items.push(T5(`p-${id}`, 820, y2, p, 40, "#0f172a", { anchor: "end", mono: true, weight: 800 }));
   });
   return { id: "kiosk1", title: "Stadionkiosk", bg: "#1c2a3a", items, changes: { "beer-name": { text: "Bier 0,4 l" } } };
 })());
@@ -36373,21 +36765,21 @@ reg((() => {
   const against = [8, 9, 11, 13, 14, 21];
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#111827" },
-    T4("title", 40, 60, "LIGATABELLE \xB7 10. SPIELTAG (fiktiv)", 30, "#fbbf24", { weight: 800 }),
-    T4("h0", 40, 112, "TEAM", 18, "#94a3b8"),
-    T4("h1", 520, 112, "SP", 18, "#94a3b8", { anchor: "end" }),
-    T4("h2", 600, 112, "TORE", 18, "#94a3b8", { anchor: "end" }),
-    T4("h3", 760, 112, "DIFF", 18, "#94a3b8", { anchor: "end" }),
-    T4("h4", 940, 112, "PKT", 18, "#94a3b8", { anchor: "end" })
+    T5("title", 40, 60, "LIGATABELLE \xB7 10. SPIELTAG (fiktiv)", 30, "#fbbf24", { weight: 800 }),
+    T5("h0", 40, 112, "TEAM", 18, "#94a3b8"),
+    T5("h1", 520, 112, "SP", 18, "#94a3b8", { anchor: "end" }),
+    T5("h2", 600, 112, "TORE", 18, "#94a3b8", { anchor: "end" }),
+    T5("h3", 760, 112, "DIFF", 18, "#94a3b8", { anchor: "end" }),
+    T5("h4", 940, 112, "PKT", 18, "#94a3b8", { anchor: "end" })
   ];
   rows.forEach(([n, sp, w2, d2, , gf], i2) => {
     const y2 = 172 + i2 * 74, diff = gf - against[i2];
     items.push({ id: `bg${i2}`, t: "rect", x: 20, y: y2 - 42, w: 960, h: 62, fill: i2 % 2 ? "#1f2937" : "#273449", rx: 8 });
-    items.push(T4(`n${i2}`, 40, y2, `${i2 + 1}. ${n}`, 28, "#ffffff", { weight: 600 }));
-    items.push(T4(`sp${i2}`, 520, y2, String(sp), 28, "#cbd5e1", { anchor: "end", mono: true }));
-    items.push(T4(`g${i2}`, 640, y2, `${gf}:${against[i2]}`, 28, "#cbd5e1", { anchor: "end", mono: true }));
-    items.push(T4(i2 === 0 ? "diff-first" : `df${i2}`, 760, y2, (diff > 0 ? "+" : diff < 0 ? "\u2212" : "") + Math.abs(diff), 28, "#38bdf8", { anchor: "end", mono: true, weight: 800 }));
-    items.push(T4(`p${i2}`, 940, y2, String(3 * w2 + d2), 30, "#fbbf24", { anchor: "end", weight: 800, mono: true }));
+    items.push(T5(`n${i2}`, 40, y2, `${i2 + 1}. ${n}`, 28, "#ffffff", { weight: 600 }));
+    items.push(T5(`sp${i2}`, 520, y2, String(sp), 28, "#cbd5e1", { anchor: "end", mono: true }));
+    items.push(T5(`g${i2}`, 640, y2, `${gf}:${against[i2]}`, 28, "#cbd5e1", { anchor: "end", mono: true }));
+    items.push(T5(i2 === 0 ? "diff-first" : `df${i2}`, 760, y2, (diff > 0 ? "+" : diff < 0 ? "\u2212" : "") + Math.abs(diff), 28, "#38bdf8", { anchor: "end", mono: true, weight: 800 }));
+    items.push(T5(`p${i2}`, 940, y2, String(3 * w2 + d2), 30, "#fbbf24", { anchor: "end", weight: 800, mono: true }));
   });
   return { id: "table2", title: "Tabelle mit Tordifferenz", bg: "#111827", items, changes: { "diff-first": { text: "\u221214" } } };
 })());
@@ -36396,22 +36788,22 @@ reg((() => {
   const items = [
     { id: "bg", t: "rect", x: 0, y: 0, w: 1e3, h: 600, fill: "#3a3a44" },
     { id: "paper", t: "rect", x: 230, y: 10, w: 540, h: 580, fill: "#f6f1e4", rx: 6 },
-    T4("title", 500, 70, "BIERGARTEN AM ECK", 30, "#222222", { anchor: "middle", weight: 800 }),
+    T5("title", 500, 70, "BIERGARTEN AM ECK", 30, "#222222", { anchor: "middle", weight: 800 }),
     { id: "sep0", t: "line", x: 260, y: 95, x2: 740, y2: 95, stroke: "#999999", sw: 2 }
   ];
   rows.forEach(([n, p], i2) => {
     const y2 = 170 + i2 * 70;
-    items.push(T4(`n${i2}`, 265, y2, n, 30, "#222222"));
-    items.push(T4(`p${i2}`, 735, y2, p, 30, "#222222", { anchor: "end", mono: true }));
+    items.push(T5(`n${i2}`, 265, y2, n, 30, "#222222"));
+    items.push(T5(`p${i2}`, 735, y2, p, 30, "#222222", { anchor: "end", mono: true }));
   });
   items.push({ id: "sep1", t: "line", x: 260, y: 470, x2: 740, y2: 470, stroke: "#999999", sw: 2 });
-  items.push(T4("sum", 265, 535, "SUMME", 34, "#222222", { weight: 800 }));
-  items.push(T4("sum-value", 735, 535, "52,50 \u20AC", 34, "#222222", { anchor: "end", weight: 800, mono: true }));
+  items.push(T5("sum", 265, 535, "SUMME", 34, "#222222", { weight: 800 }));
+  items.push(T5("sum-value", 735, 535, "52,50 \u20AC", 34, "#222222", { anchor: "end", weight: 800, mono: true }));
   return { id: "receipt2", title: "Kassenbon", bg: "#3a3a44", items, changes: { "sum-value": { text: "525,00 \u20AC" } } };
 })());
 
 // server/modes.ts
-var err4 = (e) => ({ ok: false, err: e });
+var err5 = (e) => ({ ok: false, err: e });
 var OK3 = { ok: true };
 var sameJson = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
 var nm2 = (c, pid) => c.players.find((p) => p.id === pid)?.name ?? "?";
@@ -36427,12 +36819,12 @@ var geo = {
     c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err4("closed");
+    if (c.round.stage !== "open") return err5("closed");
     const lat = Number(payload?.lat), lon = Number(payload?.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return err4("invalid");
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return err5("invalid");
     const cur = c.round.pm[pid];
     const val = { lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5 };
-    if (cur) return sameJson(cur, val) ? { ok: true, dup: true } : err4("already_submitted");
+    if (cur) return sameJson(cur, val) ? { ok: true, dup: true } : err5("already_submitted");
     c.round.pm[pid] = val;
     return OK3;
   },
@@ -36492,27 +36884,27 @@ var rank = {
   submit(c, pid, payload) {
     const t = c.task;
     if (c.round.m.sort) {
-      if (c.round.stage !== "open") return err4("closed");
+      if (c.round.stage !== "open") return err5("closed");
       const ord = payload?.order;
-      if (!Array.isArray(ord) || ord.length !== t.items.length) return err4("invalid");
+      if (!Array.isArray(ord) || ord.length !== t.items.length) return err5("invalid");
       const nums = ord.map(Number);
-      if (nums.some((x3) => !Number.isInteger(x3) || x3 < 0 || x3 >= t.items.length) || new Set(nums).size !== t.items.length) return err4("invalid");
+      if (nums.some((x3) => !Number.isInteger(x3) || x3 < 0 || x3 >= t.items.length) || new Set(nums).size !== t.items.length) return err5("invalid");
       const cur = c.round.pm[pid];
-      if (cur) return sameJson(cur.slots, nums) ? { ok: true, dup: true } : err4("already_submitted");
+      if (cur) return sameJson(cur.slots, nums) ? { ok: true, dup: true } : err5("already_submitted");
       c.round.pm[pid] = { slots: nums };
       return OK3;
     }
     const step = Number(payload?.step), slot = Number(payload?.slot);
-    if (!Number.isInteger(step) || !Number.isInteger(slot) || slot < 0 || slot >= t.items.length) return err4("invalid");
+    if (!Number.isInteger(step) || !Number.isInteger(slot) || slot < 0 || slot >= t.items.length) return err5("invalid");
     const pm = c.round.pm[pid] ??= { slots: new Array(t.items.length).fill(-1) };
     const item = t.order[step];
     if (step < c.round.m.step || c.round.stage !== "open") {
       if (step <= c.round.m.step && pm.slots[slot] === item) return { ok: true, dup: true };
-      return err4("closed");
+      return err5("closed");
     }
-    if (step !== c.round.m.step) return err4("wrong_step");
-    if (pm.slots.includes(item)) return pm.slots[slot] === item ? { ok: true, dup: true } : err4("already_submitted");
-    if (pm.slots[slot] !== -1) return err4("slot_taken");
+    if (step !== c.round.m.step) return err5("wrong_step");
+    if (pm.slots.includes(item)) return pm.slots[slot] === item ? { ok: true, dup: true } : err5("already_submitted");
+    if (pm.slots[slot] !== -1) return err5("slot_taken");
     pm.slots[slot] = item;
     return OK3;
   },
@@ -36591,25 +36983,25 @@ var estimate = {
     const pm = c.round.pm[pid] ??= {};
     if (c.round.stage === "open") {
       const v2 = parseNumber(payload?.value);
-      if (v2 === null || Math.abs(v2) > 1e15) return err4("invalid");
-      if (pm.guess !== void 0) return pm.guess === v2 ? { ok: true, dup: true } : err4("already_submitted");
+      if (v2 === null || Math.abs(v2) > 1e15) return err5("invalid");
+      if (pm.guess !== void 0) return pm.guess === v2 ? { ok: true, dup: true } : err5("already_submitted");
       pm.guess = v2;
       return OK3;
     }
     if (c.round.stage === "bet") {
       const amount = Number(payload?.amount);
       const target = String(payload?.target ?? "");
-      if (!Number.isInteger(amount) || amount < 0) return err4("invalid_bet");
+      if (!Number.isInteger(amount) || amount < 0) return err5("invalid_bet");
       if (amount > 0) {
-        if (amount > maxBetOf(balanceOf(c, pid))) return err4("not_enough_points");
-        if (c.round.pm[target]?.guess === void 0) return err4("invalid_target");
+        if (amount > maxBetOf(balanceOf(c, pid))) return err5("not_enough_points");
+        if (c.round.pm[target]?.guess === void 0) return err5("invalid_target");
       }
       const val = { amount, target: amount > 0 ? target : null };
-      if (pm.bet) return sameJson(pm.bet, val) ? { ok: true, dup: true } : err4("already_submitted");
+      if (pm.bet) return sameJson(pm.bet, val) ? { ok: true, dup: true } : err5("already_submitted");
       pm.bet = val;
       return OK3;
     }
-    return err4("closed");
+    return err5("closed");
   },
   answered(c, pid) {
     const pm = c.round.pm[pid];
@@ -36692,12 +37084,12 @@ var glitch = {
     else c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err4("closed");
+    if (c.round.stage !== "open") return err5("closed");
     const x3 = Number(payload?.x), y2 = Number(payload?.y);
-    if (!Number.isFinite(x3) || !Number.isFinite(y2) || x3 < 0 || x3 > 1e3 || y2 < 0 || y2 > 600) return err4("invalid");
+    if (!Number.isFinite(x3) || !Number.isFinite(y2) || x3 < 0 || x3 > 1e3 || y2 < 0 || y2 > 600) return err5("invalid");
     const val = { x: Math.round(x3), y: Math.round(y2) };
     const cur = c.round.pm[pid];
-    if (cur) return sameJson(cur, val) ? { ok: true, dup: true } : err4("already_submitted");
+    if (cur) return sameJson(cur, val) ? { ok: true, dup: true } : err5("already_submitted");
     c.round.pm[pid] = val;
     return OK3;
   },
@@ -36751,13 +37143,13 @@ var code = {
   },
   submit(c, pid, payload) {
     const t = c.task;
-    if (c.round.stage !== "open") return err4("closed");
+    if (c.round.stage !== "open") return err5("closed");
     const answer = String(payload?.answer ?? "").trim().slice(0, 80);
-    if (!answer) return err4("invalid");
+    if (!answer) return err5("invalid");
     const pm = c.round.pm[pid] ??= { hints: 0, attempts: 0, solved: false, wrong: [] };
     if (pm.solved) return { ok: true, dup: true };
     if (pm.wrong.includes(answer)) return { ok: true, dup: true, info: { correct: false, left: MAX_ATTEMPTS2 - pm.attempts } };
-    if (pm.attempts >= MAX_ATTEMPTS2) return err4("no_attempts_left");
+    if (pm.attempts >= MAX_ATTEMPTS2) return err5("no_attempts_left");
     if (codeMatches(answer, t.answers)) {
       pm.solved = true;
       pm.answer = answer;
@@ -36769,10 +37161,10 @@ var code = {
   },
   hint(c, pid) {
     const t = c.task;
-    if (c.round.stage !== "open") return err4("closed");
+    if (c.round.stage !== "open") return err5("closed");
     const pm = c.round.pm[pid] ??= { hints: 0, attempts: 0, solved: false, wrong: [] };
-    if (pm.solved) return err4("already_solved");
-    if (pm.hints >= Math.min(3, t.hints.length)) return err4("no_more_hints");
+    if (pm.solved) return err5("already_solved");
+    if (pm.hints >= Math.min(3, t.hints.length)) return err5("no_more_hints");
     pm.hints++;
     return { ok: true, info: { hints: pm.hints } };
   },
@@ -36820,11 +37212,11 @@ var unique = {
     else c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err4("closed");
+    if (c.round.stage !== "open") return err5("closed");
     const answer = String(payload?.answer ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
-    if (!answer) return err4("invalid");
+    if (!answer) return err5("invalid");
     const cur = c.round.pm[pid];
-    if (cur) return cur.answer === answer ? { ok: true, dup: true } : err4("already_submitted");
+    if (cur) return cur.answer === answer ? { ok: true, dup: true } : err5("already_submitted");
     c.round.pm[pid] = { answer };
     return OK3;
   },
@@ -36871,12 +37263,12 @@ var match = {
     c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err4("closed");
+    if (c.round.stage !== "open") return err5("closed");
     const pairs = payload?.pairs;
-    if (!validMatching(pairs)) return err4("invalid");
+    if (!validMatching(pairs)) return err5("invalid");
     const fin = payload?.final === true;
     const pm = c.round.pm[pid] ??= { pairs: blankPairs(), final: false };
-    if (pm.final) return fin && sameJson(pm.pairs, pairs) ? { ok: true, dup: true } : err4("already_submitted");
+    if (pm.final) return fin && sameJson(pm.pairs, pairs) ? { ok: true, dup: true } : err5("already_submitted");
     if (!fin && sameJson(pm.pairs, pairs)) return { ok: true, dup: true };
     pm.pairs = pairs.slice();
     if (fin) pm.final = true;
@@ -36964,13 +37356,13 @@ var link = {
     c.setStage(needs ? "review" : "locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err4("closed");
+    if (c.round.stage !== "open") return err5("closed");
     const lvl = linkLevel(c);
-    if (lvl === null) return err4("closed");
+    if (lvl === null) return err5("closed");
     const answer = String(payload?.answer ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
-    if (!normText(answer)) return err4("invalid");
+    if (!normText(answer)) return err5("invalid");
     const cur = c.round.pm[pid];
-    if (cur) return cur.answer === answer ? { ok: true, dup: true } : err4("already_submitted");
+    if (cur) return cur.answer === answer ? { ok: true, dup: true } : err5("already_submitted");
     c.round.pm[pid] = { answer, level: lvl, at: c.now };
     return OK3;
   },
@@ -37028,11 +37420,11 @@ var vote = {
     c.setStage("locked", null);
   },
   submit(c, pid, payload) {
-    if (c.round.stage !== "open") return err4("closed");
+    if (c.round.stage !== "open") return err5("closed");
     const target = String(payload?.target ?? "");
-    if (!validTarget(c, target)) return err4("invalid_target");
+    if (!validTarget(c, target)) return err5("invalid_target");
     const cur = c.round.pm[pid];
-    if (cur) return cur.target === target ? { ok: true, dup: true } : err4("already_submitted");
+    if (cur) return cur.target === target ? { ok: true, dup: true } : err5("already_submitted");
     c.round.pm[pid] = { target };
     return OK3;
   },
@@ -37073,21 +37465,48 @@ var vote = {
     return base;
   }
 };
-var MODES2 = { geo, rank, estimate, glitch, codebreak: code, unique, match, link, vote, ...NEW_MODES, ...NEW_MODES2 };
+var MODES2 = { geo, rank, estimate, glitch, codebreak: code, unique, match, link: buzzable(link), vote, ...NEW_MODES, twist: buzzable(NEW_MODES.twist), ...NEW_MODES2, pixel: buzzable(NEW_MODES2.pixel), sound: buzzable(NEW_MODES2.sound), hilo };
 
 // server/engine.ts
 var ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-var randCode = (n) => Array.from({ length: n }, () => ALPHA[randomInt(ALPHA.length)]).join("");
+var randCode = (n) => Array.from({ length: n }, () => ALPHA[randomInt2(ALPHA.length)]).join("");
 var sha2 = (s) => createHash3("sha256").update(s).digest("hex");
 var MAX_PLAYERS = 8;
 var MAX_LOG = 150;
 var MAX_PROCESSED = 600;
 var DEFAULT_PLAN = ["wall", "wall", "wall", "board", "surprise", "board", "wall", "wall", "wall", "board", "final"];
+var TEAM_NAMES = ["Team Gold", "Team Blau", "Team Gr\xFCn", "Team Pink"];
+var UNDO_LABEL = {
+  "h.introDone": "Er\xF6ffnung beendet",
+  "h.pick": "Spielwahl",
+  "h.begin": "Aufgabe gestartet",
+  "h.lock": "Antworten geschlossen",
+  "h.reveal": "Aufgel\xF6st",
+  "h.next": "Weiter",
+  "h.continue": "Zwischenstand beendet",
+  "h.adjust": "Punkte ge\xE4ndert",
+  "h.mark": "Bewertung ge\xE4ndert",
+  "h.judge": "Antwort gewertet",
+  "h.buzz": "Buzzer gesteuert",
+  "h.review": "Antwort gepr\xFCft",
+  "h.skipTask": "Frage \xFCbersprungen",
+  "h.skipTile": "Runde \xFCbersprungen",
+  "h.restartTask": "Frage neu gestartet",
+  "h.ceremonyNext": "Siegerehrung weiter",
+  "h.backToWall": "Zur\xFCck zur Spielwand",
+  "h.end": "Show beendet",
+  "h.startShow": "Show gestartet",
+  "h.scoreboard": "Zwischenstand gezeigt",
+  "h.skipPractice": "Proberunde \xFCbersprungen"
+};
+var UNDO_MAX = 25;
+var SNAP_SKIP = /* @__PURE__ */ new Set(["players", "processed", "processedOrder", "log", "seq", "code", "hostKeyHash", "hostPin", "hostPinHash", "sound", "music", "reduced", "teams", "auto", "soundTest", "nextPlayerNo", "showPaused", "frozen"]);
 var Engine = class _Engine {
   constructor(src) {
     this.src = src;
   }
   src;
+  undo = /* @__PURE__ */ new WeakMap();
   /** Fester Inhaltsstand des Raums (Paketversion) – ändert sich nach Raumerstellung nie. */
   bk(room) {
     return typeof this.src === "function" ? this.src(room.bookId ?? "legacy") : this.src;
@@ -37097,11 +37516,11 @@ var Engine = class _Engine {
   static showPlan(book) {
     return expandShowSteps(book.show ?? [], book.rules).map((s) => s.k === "board" ? "board" : `tile:${s.cat}`);
   }
-  newRoom(code2, now, bookId = "legacy", flowReq = "classic") {
+  newRoom(code2, now, bookId = "legacy", flowReq = "classic", opts = {}) {
     const book = typeof this.src === "function" ? this.src(bookId) : this.src;
     const flow = flowReq === "show" && book.show?.length ? "show" : "classic";
     const hostKey = randomBytes2(24).toString("base64url");
-    const pin = String(randomInt(1e5, 999999));
+    const pin = String(randomInt2(1e5, 999999));
     const room = {
       code: code2,
       createdAt: now,
@@ -37138,6 +37557,25 @@ var Engine = class _Engine {
       processedOrder: [],
       seed: hashSeed(code2 + now)
     };
+    if (flow === "show") {
+      const format = opts.format ?? "fixed";
+      room.format = format;
+      const isGame = (x3) => x3.startsWith("tile:") && book.tiles.find((t) => t.id === x3.slice(5))?.kind !== "final";
+      const games = room.plan.filter(isGame);
+      if (format === "random") {
+        const mix = shuffled(games, () => randomInt2(1 << 30) / (1 << 30));
+        let i2 = 0;
+        room.plan = room.plan.map((x3) => isGame(x3) ? mix[i2++] : x3);
+      }
+      if (format === "wall") {
+        room.tileStatus = Object.fromEntries(games.map((x3) => [x3.slice(5), "open"]));
+        room.plan = room.plan.map((x3) => isGame(x3) ? "wall" : x3);
+        room.pickRule = opts.pickRule ?? "turns";
+      }
+    }
+    if (opts.auto) room.auto = { on: true };
+    if (opts.noPractice) room.noPractice = true;
+    if (opts.teams) this.setTeams(room, opts.teams);
     this.log(room, now, `Raum ${code2} erstellt`);
     return { room, hostKey };
   }
@@ -37173,6 +37611,56 @@ var Engine = class _Engine {
     if (!a || typeof a !== "object") return false;
     return Object.keys(AVATAR_LIMITS).every((k2) => Number.isInteger(a[k2]) && a[k2] >= 0 && a[k2] < AVATAR_LIMITS[k2]);
   }
+  /** Nur bekannte Merkmale übernehmen; die Akzentfarbe ist je Raum einmalig (bei Bedarf nächste freie Farbe). */
+  seatAvatar(room, a, self) {
+    const out = Object.fromEntries(Object.keys(AVATAR_LIMITS).map((k2) => [k2, a[k2]]));
+    const used = new Set(this.active(room).filter((p) => p.id !== self).map((p) => p.avatar.bg));
+    if (used.has(out.bg)) for (let i2 = 1; i2 < AVATAR_LIMITS.bg; i2++) {
+      const c = (out.bg + i2) % AVATAR_LIMITS.bg;
+      if (!used.has(c)) {
+        out.bg = c;
+        break;
+      }
+    }
+    return out;
+  }
+  setPhoto(room, p, data) {
+    if (data === null) {
+      delete p.photo;
+      this.bump(room);
+      return true;
+    }
+    if (typeof data !== "string" || data.length > 6e4 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data)) return false;
+    p.photo = data;
+    p.photoV = (p.photoV ?? 0) + 1;
+    this.bump(room);
+    return true;
+  }
+  avatarOf(room, p) {
+    return p.photo ? { ...p.avatar, photo: `/api/photo/${room.code}/${p.id}?v=${p.photoV}` } : p.avatar;
+  }
+  // ---------------------------------------------------------------- Teams
+  setTeams(room, n) {
+    if (n < 2) {
+      delete room.teams;
+      for (const p of room.players) delete p.teamId;
+      return;
+    }
+    const k2 = Math.min(4, n);
+    room.teams = Array.from({ length: k2 }, (_2, i2) => room.teams?.[i2] ?? { id: "t" + (i2 + 1), name: TEAM_NAMES[i2], color: i2 });
+    this.active(room).forEach((p, i2) => {
+      p.teamId = room.teams[i2 % k2].id;
+    });
+  }
+  /** Teamstand: gleich große Teams = Summe; sonst Punkte pro Kopf, damit das kleinere Team keinen Nachteil hat. */
+  teamStand(room, score) {
+    const ts = (room.teams ?? []).map((t) => ({ t, m: this.active(room).filter((p) => p.teamId === t.id) })).filter((x3) => x3.m.length);
+    const even = new Set(ts.map((x3) => x3.m.length)).size < 2;
+    return ts.map(({ t, m }) => {
+      const sum = m.reduce((a, p) => a + score(p.id), 0);
+      return { id: t.id, score: even ? sum : Math.round(sum / m.length) };
+    }).sort((a, b2) => b2.score - a.score || a.id.localeCompare(b2.id));
+  }
   cleanName(n) {
     return String(n ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 14);
   }
@@ -37187,7 +37675,7 @@ var Engine = class _Engine {
     const player = {
       id: "p" + room.nextPlayerNo,
       name: clean,
-      avatar,
+      avatar: this.seatAvatar(room, avatar),
       tokenHash: sha2(token),
       recovery: this.uniqueRecovery(room),
       score: 0,
@@ -37195,6 +37683,10 @@ var Engine = class _Engine {
       released: false,
       lastSeen: now
     };
+    if (room.teams) {
+      const size = (id) => this.active(room).filter((p) => p.teamId === id).length;
+      player.teamId = room.teams.slice().sort((a, b2) => size(a.id) - size(b2.id))[0].id;
+    }
     room.nextPlayerNo++;
     room.players.push(player);
     this.log(room, now, `${clean} ist beigetreten`);
@@ -37231,7 +37723,7 @@ var Engine = class _Engine {
     return { ok: true, player: p, token };
   }
   releasedSeats(room) {
-    return this.active(room).filter((p) => p.released).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar }));
+    return this.active(room).filter((p) => p.released).map((p) => ({ id: p.id, name: p.name, avatar: this.avatarOf(room, p) }));
   }
   // ---------------------------------------------------------------- Hilfen
   bump(room) {
@@ -37258,6 +37750,7 @@ var Engine = class _Engine {
       room,
       round: round3,
       task,
+      tile: this.curTile(room) ?? void 0,
       now,
       players: this.active(room),
       scenes: this.bk(room).scenes ?? SCENES,
@@ -37316,8 +37809,118 @@ var Engine = class _Engine {
   // ---------------------------------------------------------------- Tick (Timer)
   /** Serverseitige Fristen. Gibt true zurück, wenn sich etwas geändert hat. */
   tick(room, now) {
+    const a = this.stageTick(room, now), b2 = this.autoTick(room, now);
+    return a || b2;
+  }
+  /** Automatik: Wartezeit bis zum nächsten Schritt; null = hier entscheidet immer der Showmaster. */
+  autoDelay(room) {
+    const r2 = room.round, done = this.ceremonySteps(room) - 1;
+    switch (room.phase) {
+      case "intro":
+        return { wait: 5 + this.active(room).length, a: { k: "h.introDone" } };
+      case "scoreboard":
+        return { wait: 11, a: { k: "h.continue" } };
+      case "ceremony":
+        return room.ceremonyStep < done ? { wait: 7, a: { k: "h.ceremonyNext" } } : null;
+      case "round":
+        if (!r2) return null;
+        if (r2.stage === "intro") return { wait: r2.taskIndex === 0 ? 15 : 5, a: { k: "h.begin" } };
+        if (r2.stage === "locked") {
+          const c = this.ctx(room, 0);
+          return c && MODES2[c.task.mode].blockReveal?.(c) ? null : { wait: 3, a: { k: "h.reveal" } };
+        }
+        if (r2.stage === "reveal") return { wait: 14, a: { k: "h.next" } };
+    }
+    return null;
+  }
+  autoKey(room) {
+    const r2 = room.round;
+    return [room.phase, room.planIdx, room.ceremonyStep, r2 ? `${r2.tileId}#${r2.taskIndex}#${r2.attempt}#${r2.stage}` : ""].join("|");
+  }
+  autoSync(room, now) {
+    const au = room.auto;
+    if (!au?.on) return;
+    if (room.frozen || room.showPaused) {
+      au.key = void 0;
+      au.at = null;
+      return;
+    }
+    const key = this.autoKey(room);
+    if (au.key === key) return;
+    const d2 = this.autoDelay(room);
+    au.key = key;
+    au.at = d2 ? now + d2.wait * 1e3 : null;
+  }
+  autoTick(room, now) {
+    const au = room.auto;
+    if (!au?.on || room.phase === "lobby" || room.phase === "ended") return false;
+    this.autoSync(room, now);
+    if (!au.at || now < au.at) return false;
+    const d2 = this.autoDelay(room);
+    au.at = null;
+    if (!d2) return false;
+    this.remember(room, d2.a, now);
+    const res = this.hostAction(room, d2.a, now);
+    if (!res.ok) {
+      this.undo.get(room)?.pop();
+      return false;
+    }
+    this.autoSync(room, now);
+    this.bump(room);
+    return true;
+  }
+  // ---------------------------------------------------------------- Rückgängig
+  remember(room, a, now) {
+    const label = UNDO_LABEL[a.k];
+    if (!label) return;
+    const list2 = this.undo.get(room) ?? [];
+    this.undo.set(room, list2);
+    list2.push({ label, at: now, frozen: room.frozen, snap: JSON.stringify(room, (k2, v2) => k2 !== "" && SNAP_SKIP.has(k2) ? void 0 : v2) });
+    if (list2.length > UNDO_MAX) list2.shift();
+  }
+  undoLast(room, now) {
+    const s = this.undo.get(room)?.pop();
+    if (!s) return { ok: false, err: "nothing_to_undo" };
+    const old = JSON.parse(s.snap);
+    const live = room;
+    for (const k2 of Object.keys(live)) if (!SNAP_SKIP.has(k2) && !(k2 in old)) delete live[k2];
+    Object.assign(live, old);
+    const r2 = room.round, dt = now - s.at;
+    if (r2) {
+      r2.stageStartedAt += dt;
+      if (r2.deadline !== null) {
+        r2.deadline += dt;
+        if (room.frozen) {
+          r2.pausedLeft = Math.max(0, r2.deadline - now);
+          r2.deadline = null;
+        }
+      } else if (r2.pausedLeft !== null && !room.frozen) {
+        r2.deadline = now + r2.pausedLeft;
+        r2.pausedLeft = null;
+      }
+      const b2 = r2.m?.bz;
+      if (b2) {
+        b2.gen += 1e3;
+        b2.openAt = now;
+        if (b2.answerUntil) b2.answerUntil += dt;
+        if (b2.decideAt) b2.decideAt += dt;
+      }
+    }
+    this.recompute(room);
+    if (room.auto) {
+      room.auto.key = this.autoKey(room);
+      room.auto.at = null;
+    }
+    this.log(room, now, `R\xFCckg\xE4ngig: ${s.label}`);
+    return { ok: true, info: { label: s.label } };
+  }
+  stageTick(room, now) {
     const c = this.ctx(room, now);
     if (!c || room.phase !== "round") return false;
+    if (!room.frozen && buzzTick(c)) {
+      this.bump(room);
+      return true;
+    }
     const r2 = c.round;
     let changed = false;
     for (let guard = 0; guard < 8; guard++) {
@@ -37344,8 +37947,14 @@ var Engine = class _Engine {
   // ---------------------------------------------------------------- Aktionen
   act(room, actor, reqId, a, now) {
     if (reqId && room.processed[reqId]) return { ...room.processed[reqId], dup: true };
+    const undoable = actor.role === "host" && !!UNDO_LABEL[a.k];
+    if (undoable) this.remember(room, a, now);
     const res = this.dispatch(room, actor, a, now);
-    if (res.ok) this.bump(room);
+    if (undoable && (!res.ok || res.dup)) this.undo.get(room)?.pop();
+    if (res.ok) {
+      this.autoSync(room, now);
+      this.bump(room);
+    }
     if (reqId) {
       room.processed[reqId] = res;
       room.processedOrder.push(reqId);
@@ -37393,7 +38002,7 @@ var Engine = class _Engine {
         }
         if (a.avatar !== void 0) {
           if (!this.validAvatar(a.avatar)) return { ok: false, err: "invalid_avatar" };
-          p.avatar = a.avatar;
+          p.avatar = this.seatAvatar(room, a.avatar, p.id);
         }
         return { ok: true };
       }
@@ -37406,6 +38015,7 @@ var Engine = class _Engine {
   blockedTiles(room) {
     const rules = this.bk(room).rules;
     const out = /* @__PURE__ */ new Set();
+    if (room.format === "wall") return out;
     if (!rules || rules.maxFootball === void 0 && rules.maxPerMode === void 0) return out;
     const tiles = this.bk(room).tiles.filter((t) => t.kind === "tile");
     const chosen = tiles.filter((t) => room.tileStatus[t.id] === "selected" || room.tileStatus[t.id] === "played");
@@ -37421,7 +38031,7 @@ var Engine = class _Engine {
   pickTile(room, tileId, now) {
     if (room.phase !== "wall") return { ok: false, err: "wrong_phase" };
     const t = this.tile(room, tileId);
-    if (!t || t.kind !== "tile") return { ok: false, err: "unknown_tile" };
+    if (!t || !(tileId in room.tileStatus)) return { ok: false, err: "unknown_tile" };
     if (room.tileStatus[tileId] !== "open") return { ok: false, err: "tile_used" };
     if (this.blockedTiles(room).has(tileId)) return { ok: false, err: "tile_limited" };
     room.tileStatus[tileId] = "selected";
@@ -37432,8 +38042,13 @@ var Engine = class _Engine {
   }
   startRound(room, t, now) {
     room.phase = "round";
-    room.round = this.freshRound(t.id, 0, now);
+    room.round = this.freshRound(t.id, Math.max(0, this.nextTask(room, t, 0)), now);
     room.scoreboard = null;
+  }
+  /** Nächste zu spielende Aufgabe ab Index i (−1 = Runde zu Ende); überspringt Proberunden, wenn der Abend ohne Proben läuft. */
+  nextTask(room, t, i2) {
+    while (i2 < t.tasks.length && room.noPractice && t.tasks[i2].practice) i2++;
+    return i2 < t.tasks.length ? i2 : -1;
   }
   freshRound(tileId, taskIndex, now, attempt = 0) {
     return { tileId, taskIndex, stage: "intro", stageStartedAt: now, deadline: null, pausedLeft: null, stageSeconds: null, m: {}, pm: {}, result: null, attempt };
@@ -37470,6 +38085,13 @@ var Engine = class _Engine {
           room.pickNo++;
           guard++;
         } while (guard <= room.pickOrder.length && !ids2.includes(room.pickerId));
+        if (room.format === "wall" && room.tilesPlayed > 0) {
+          if (room.pickRule === "last") room.pickerId = this.sortedPlayers(room).at(-1)?.p.id ?? room.pickerId;
+          if (room.pickRule === "winner") {
+            const w2 = Object.values(room.tileWinner ?? {}).at(-1);
+            if (w2 && ids2.includes(w2)) room.pickerId = w2;
+          }
+        }
         break;
       }
       case "surprise": {
@@ -37513,7 +38135,10 @@ var Engine = class _Engine {
   }
   finishTile(room, now) {
     const t = this.curTile(room);
-    if (t.kind === "tile") room.tileStatus[t.id] = "played";
+    if (t.id in room.tileStatus) room.tileStatus[t.id] = "played";
+    const sum = (pid) => room.scoreLog.reduce((a, e) => a + (e.pid === pid && e.key.startsWith(t.id + "#") ? e.applied : 0), 0);
+    const best = this.active(room).map((p) => ({ id: p.id, s: sum(p.id) })).sort((a, b2) => b2.s - a.s);
+    if (best[0]?.s > 0 && best[0].s !== best[1]?.s) (room.tileWinner ??= {})[t.id] = best[0].id;
     room.tilesPlayed++;
     this.log(room, now, `\u201E${t.title}\u201C beendet`);
     this.nextPlan(room, now);
@@ -37547,7 +38172,7 @@ var Engine = class _Engine {
     const res = MODES2[c.task.mode].score(c);
     res.reveal = { ...res.reveal, missing: c.players.filter((p) => !MODES2[c.task.mode].answered(c, p.id)).map((p) => p.id) };
     if (c.task.practice) {
-      r2.result = { entries: [], reveal: { ...res.reveal, practice: true } };
+      r2.result = { entries: [], reveal: { ...res.reveal, practice: true }, shown: res.entries };
     } else {
       r2.result = res;
       const key = this.scoreKey(room);
@@ -37654,6 +38279,39 @@ var Engine = class _Engine {
         this.log(room, now, `Punktekorrektur ${p.name}: ${d2 > 0 ? "+" : ""}${d2}`);
         return ok;
       }
+      case "h.undo":
+        return this.undoLast(room, now);
+      case "h.auto":
+        room.auto = { on: !!a.on };
+        return ok;
+      case "h.hold":
+        if (room.auto) {
+          room.auto.key = this.autoKey(room);
+          room.auto.at = null;
+        }
+        return ok;
+      case "h.teams": {
+        if (room.phase !== "lobby" && room.phase !== "intro") return bad("only_in_lobby");
+        this.setTeams(room, Math.trunc(Number(a.n)) || 0);
+        return ok;
+      }
+      case "h.setTeam": {
+        const p = this.active(room).find((x3) => x3.id === a.pid);
+        if (!p || !room.teams?.some((t) => t.id === a.teamId)) return bad("invalid");
+        p.teamId = a.teamId;
+        return ok;
+      }
+      case "h.teamName": {
+        const t = room.teams?.find((x3) => x3.id === a.teamId), n = this.cleanName(a.name);
+        if (!t || !n) return bad("invalid");
+        t.name = n;
+        return ok;
+      }
+      case "h.pickRule": {
+        if (room.format !== "wall" || !["turns", "last", "winner"].includes(a.rule)) return bad("invalid");
+        room.pickRule = a.rule;
+        return ok;
+      }
       case "h.release": {
         const p = this.active(room).find((x3) => x3.id === a.pid);
         if (!p) return bad("unknown_player");
@@ -37682,10 +38340,10 @@ var Engine = class _Engine {
       case "h.startFinal":
         return bad("use_begin");
       case "h.backToWall": {
-        if (room.flow === "show") return bad("not_allowed");
+        if (room.flow === "show" && room.format !== "wall") return bad("not_allowed");
         if (room.phase !== "round" || !room.round) return bad("wrong_phase");
         const t = this.curTile(room);
-        if (t.kind !== "tile") return bad("not_allowed");
+        if (!(t.id in room.tileStatus)) return bad("not_allowed");
         room.tileStatus[t.id] = "open";
         for (let i2 = 0; i2 < t.tasks.length; i2++) this.dropEntries(room, `${t.id}#${i2}`);
         this.recompute(room);
@@ -37723,12 +38381,54 @@ var Engine = class _Engine {
       }
       case "h.reveal":
         return this.doReveal(room, c, now);
+      case "h.judge": {
+        const res = judge(c, !!a.ok);
+        if (!res) return bad("nobody_active");
+        return res === "reveal" ? this.doReveal(room, c, now) : ok;
+      }
+      case "h.buzz":
+        return buzzHost(c, a.op, a.pid) ? ok : bad("no_buzzer");
+      case "h.buzzer": {
+        if (r2.stage !== "intro" || !BUZZER_MODES.includes(c.task.mode)) return bad("wrong_phase");
+        const o = normalizeBuzzer(a.opts);
+        if (!o) return bad("invalid");
+        r2.m = { ...r2.m ?? {}, buzzerSet: o };
+        return ok;
+      }
+      case "h.mark": {
+        if (r2.stage !== "reveal" || !r2.result) return bad("not_revealed");
+        if (c.task.practice) return bad("practice");
+        const pts = Math.trunc(Number(a.points));
+        if (!c.players.some((p) => p.id === a.pid) || !Number.isFinite(pts) || Math.abs(pts) > 2e3) return bad("invalid");
+        const key = this.scoreKey(room);
+        room.scoreLog = room.scoreLog.filter((e) => !(e.key === key && e.pid === a.pid));
+        if (pts !== 0) this.addEntry(room, key, a.pid, pts, "Vom Showmaster korrigiert", now, true);
+        this.recompute(room);
+        for (const row of [...r2.result.reveal?.rows ?? [], ...r2.result.reveal?.guesses ?? []]) if (row.pid === a.pid) {
+          row.points = pts;
+          if ("correct" in row && typeof row.correct === "boolean") row.correct = pts > 0;
+          row.marked = true;
+        }
+        this.log(room, now, `Bewertung ${c.players.find((p) => p.id === a.pid).name}: ${pts} Punkte`);
+        return ok;
+      }
+      case "h.skipPractice": {
+        if (!c.task.practice) return bad("not_allowed");
+        const tile = this.curTile(room);
+        let i2 = r2.taskIndex;
+        while (i2 < tile.tasks.length && tile.tasks[i2].practice) i2++;
+        if (i2 < tile.tasks.length) room.round = this.freshRound(tile.id, i2, now);
+        else this.finishTile(room, now);
+        return ok;
+      }
       case "h.next": {
         if (r2.stage !== "reveal") return bad("not_revealed");
         const tile = this.curTile(room);
-        if (r2.taskIndex + 1 < tile.tasks.length) {
-          room.round = this.freshRound(tile.id, r2.taskIndex + 1, now);
-          room.round.stageStartedAt = now;
+        const nt = this.nextTask(room, tile, r2.taskIndex + 1);
+        if (nt >= 0) {
+          const keep = r2.m?.buzzerSet;
+          room.round = this.freshRound(tile.id, nt, now);
+          if (keep) room.round.m = { buzzerSet: keep };
           return ok;
         }
         this.finishTile(room, now);
@@ -37745,7 +38445,9 @@ var Engine = class _Engine {
       case "h.restartTask": {
         this.dropEntries(room, this.scoreKey(room));
         this.recompute(room);
+        const keep = r2.m?.buzzerSet;
         room.round = this.freshRound(r2.tileId, r2.taskIndex, now, r2.attempt + 1);
+        if (keep) room.round.m = { buzzerSet: keep };
         this.log(room, now, `Aufgabe ${r2.taskIndex + 1} wurde neu gestartet`);
         return ok;
       }
@@ -37753,8 +38455,12 @@ var Engine = class _Engine {
         this.dropEntries(room, this.scoreKey(room));
         this.recompute(room);
         const tile = this.curTile(room);
-        if (r2.taskIndex + 1 < tile.tasks.length) room.round = this.freshRound(tile.id, r2.taskIndex + 1, now);
-        else this.finishTile(room, now);
+        const nt = this.nextTask(room, tile, r2.taskIndex + 1);
+        if (nt >= 0) {
+          const keep = r2.m?.buzzerSet;
+          room.round = this.freshRound(tile.id, nt, now);
+          if (keep) room.round.m = { buzzerSet: keep };
+        } else this.finishTile(room, now);
         return ok;
       }
       case "h.skipTile":
@@ -37794,7 +38500,8 @@ var Engine = class _Engine {
     const players = active.map((p) => ({
       id: p.id,
       name: p.name,
-      avatar: p.avatar,
+      avatar: this.avatarOf(room, p),
+      ...p.teamId && room.teams ? { teamId: p.teamId } : {},
       score: hide ? null : p.score,
       rank: hide ? null : rankOf.get(p.id) ?? null,
       connected: this.liveSet.has(room.code + ":" + p.id),
@@ -37802,7 +38509,6 @@ var Engine = class _Engine {
       seatReleased: p.released,
       joinedOrder: p.joinedOrder
     }));
-    const planStep = room.plan[room.planIdx];
     const view = {
       v: 1,
       seq: room.seq,
@@ -37816,14 +38522,17 @@ var Engine = class _Engine {
         reduced: room.reduced,
         hideScores: hide,
         act: this.actLabel(room),
-        progress: { tilesPlayed: room.tilesPlayed, tilesTotal: room.flow === "show" ? room.plan.filter((x3) => x3.startsWith("tile:")).length : room.plan.filter((s) => s === "wall").length + 2 },
+        progress: { tilesPlayed: room.tilesPlayed, tilesTotal: room.flow === "show" ? room.plan.filter((x3) => x3 !== "board").length : room.plan.filter((s) => s === "wall").length + 2 },
         flow: room.flow ?? "classic",
         boardName: this.boardName(room),
         brand: { title: this.bk(room).rules?.showTitle || BRAND_NAME, winner: this.bk(room).rules?.winnerTitle || BRAND_NAME + "-Champion", tagline: this.bk(room).rules?.tagline || void 0, winnerLine: this.bk(room).rules?.winnerLine || void 0 },
         liveRank: room.liveRank ?? true,
         music: room.music ?? { on: false, vol: 25 },
         soundTest: room.soundTest ?? 0,
-        ...room.flow === "show" ? { agenda: this.agenda(room) } : {}
+        ...room.flow === "show" ? { agenda: this.agenda(room, aud) } : {},
+        format: room.format ?? "fixed",
+        auto: { on: !!room.auto?.on, at: room.auto?.on ? room.auto.at ?? null : null },
+        ...room.teams ? { teams: this.teamViews(room, hide) } : {}
       },
       players,
       wall: null,
@@ -37831,12 +38540,11 @@ var Engine = class _Engine {
       scoreboard: null,
       ceremony: null
     };
-    void planStep;
     if (room.phase === "wall") {
       const picker = aud.role === "player" && aud.pid === room.pickerId;
       const blocked = this.blockedTiles(room);
       view.wall = {
-        tiles: this.bk(room).tiles.filter((t) => t.kind === "tile").map((t) => ({
+        tiles: this.bk(room).tiles.filter((t) => t.id in room.tileStatus).map((t) => ({
           id: t.id,
           title: t.title,
           topic: t.topic,
@@ -37845,7 +38553,8 @@ var Engine = class _Engine {
           kind: t.kind,
           status: room.tileStatus[t.id] ?? "open",
           ...blocked.has(t.id) ? { blocked: true } : {},
-          ...room.tileStatus[t.id] === "played" ? { mode: t.tasks[0].mode } : {}
+          ...room.tileStatus[t.id] === "played" || room.format === "wall" ? { mode: t.tasks[0].mode } : {},
+          ...room.tileWinner?.[t.id] ? { winner: room.tileWinner[t.id] } : {}
         })),
         pickerId: room.pickerId,
         pickNo: room.pickNo,
@@ -37858,7 +38567,11 @@ var Engine = class _Engine {
       view.scoreboard = {
         title: room.scoreboard.title,
         reason: room.scoreboard.reason,
-        standings: sorted.map((s) => ({ id: s.p.id, score: s.score, prev: room.scoreboard.prev[s.p.id] ?? 0 }))
+        standings: sorted.map((s) => ({ id: s.p.id, score: s.score, prev: room.scoreboard.prev[s.p.id] ?? 0 })),
+        ...room.teams ? { teams: (() => {
+          const pv = new Map(this.teamStand(room, (id) => room.scoreboard.prev[id] ?? 0).map((t) => [t.id, t.score]));
+          return this.teamStand(room, (id) => sorted.find((s) => s.p.id === id).score).map((t) => ({ ...t, prev: pv.get(t.id) ?? 0 }));
+        })() } : {}
       };
     }
     if (room.phase === "ceremony" || room.phase === "ended") {
@@ -37874,7 +38587,8 @@ var Engine = class _Engine {
         step,
         steps,
         stepTitle: titles[Math.min(step, titles.length - 1)],
-        standings: aud.role === "player" && step < steps - 1 ? [] : cur.map((s, i2) => ({ id: s.p.id, score: s.score, delta: through > 0 && step <= k2 ? s.score - (prevScore.get(s.p.id) ?? 0) : 0, place: i2 + 1 }))
+        standings: aud.role === "player" && step < steps - 1 ? [] : cur.map((s, i2) => ({ id: s.p.id, score: s.score, delta: through > 0 && step <= k2 ? s.score - (prevScore.get(s.p.id) ?? 0) : 0, place: i2 + 1 })),
+        ...room.teams && (aud.role !== "player" || step === steps - 1) ? { teams: this.teamStand(room, (id) => cur.find((s) => s.p.id === id).score).map((t, i2) => ({ ...t, place: i2 + 1 })) } : {}
       };
     }
     if (aud.role === "player" && aud.pid) {
@@ -37888,7 +38602,9 @@ var Engine = class _Engine {
         log: room.log.slice(-40),
         scoreLog: room.scoreLog.slice(-60),
         tilesLeft: Object.entries(room.tileStatus).filter(([, s]) => s === "open").map(([id]) => id),
-        planNext: this.planNextLabel(room)
+        planNext: this.planNextLabel(room),
+        undo: this.undo.get(room)?.at(-1)?.label ?? null,
+        ...room.pickRule ? { pickRule: room.pickRule } : {}
       };
     }
     return view;
@@ -37896,7 +38612,14 @@ var Engine = class _Engine {
   liveSet = /* @__PURE__ */ new Set();
   // "ROOM:pid" – von der Verbindungsschicht gepflegt
   /** Programm der festen Show (für TV und Showmaster). */
-  agenda(room) {
+  teamViews(room, hide) {
+    const st = this.teamStand(room, (id) => room.players.find((p) => p.id === id)?.score ?? 0);
+    return (room.teams ?? []).map((t) => {
+      const i2 = st.findIndex((x3) => x3.id === t.id);
+      return { id: t.id, name: t.name, color: t.color, size: this.active(room).filter((p) => p.teamId === t.id).length, score: hide || i2 < 0 ? null : st[i2].score, rank: hide || i2 < 0 ? null : 1 + st.filter((x3) => x3.score > st[i2].score).length };
+    });
+  }
+  agenda(room, aud) {
     const list2 = [];
     room.plan.forEach((s, i2) => {
       const state = room.phase === "ceremony" || room.phase === "ended" || i2 < room.planIdx ? "done" : i2 === room.planIdx && room.phase !== "lobby" && room.phase !== "intro" ? "now" : "todo";
@@ -37904,7 +38627,15 @@ var Engine = class _Engine {
         list2.push({ k: "board", title: this.boardName(room), state });
         return;
       }
+      if (s === "wall") {
+        list2.push({ k: "round", title: "Freie Spielwahl", state });
+        return;
+      }
       const t = s.startsWith("tile:") ? this.tile(room, s.slice(5)) : void 0;
+      if (t && room.format === "random" && state === "todo" && t.kind !== "final" && aud && aud.role !== "host") {
+        list2.push({ k: "round", title: "\xDCberraschung", state });
+        return;
+      }
       if (t) list2.push({ k: t.kind === "tile" ? "round" : t.kind, title: t.title, icon: t.icon, mode: t.tasks[0]?.mode, tasks: t.tasks.filter((x3) => !x3.practice).length, state });
     });
     return list2;
@@ -37912,7 +38643,7 @@ var Engine = class _Engine {
   roundNumber(room, idx) {
     let n = 0, of = 0;
     room.plan.forEach((_2, i2) => {
-      if (this.stepKind(room, i2) === "round") {
+      if (["round", "wall"].includes(this.stepKind(room, i2))) {
         of++;
         if (i2 <= idx) n++;
       }
@@ -37983,6 +38714,13 @@ var Engine = class _Engine {
     const mode = MODES2[c.task.mode];
     const data = r2.stage === "intro" ? { preview: true } : mode.view(c, aud);
     const reveal = r2.stage === "reveal" ? this.revealView(r2.result?.reveal, aud) : null;
+    const buzzer = buzzView(c, aud);
+    let results;
+    if (r2.stage === "reveal") {
+      const key = this.scoreKey(room);
+      results = Object.fromEntries(c.players.map((p) => [p.id, 0]));
+      for (const e of c.task.practice ? (r2.result?.shown ?? []).map((x3) => ({ pid: x3.pid, v: x3.delta })) : room.scoreLog.filter((x3) => x3.key === key).map((x3) => ({ pid: x3.pid, v: x3.applied }))) if (e.pid in results) results[e.pid] += e.v;
+    }
     return {
       rid: `${tile.id}#${r2.taskIndex}#${r2.attempt}`,
       tileId: tile.id,
@@ -38005,6 +38743,8 @@ var Engine = class _Engine {
       points: c.task.mode === "unique" && c.rules?.uniquePoints ? c.rules.uniquePoints : mode.maxPoints(c.task),
       data,
       reveal,
+      ...buzzer ? { buzzer } : {},
+      ...results ? { results } : {},
       ...aud.role === "host" && r2.stage === "intro" && mode.propose ? { assign: mode.propose(c) ?? void 0 } : {}
     };
   }
@@ -38021,7 +38761,7 @@ var Engine = class _Engine {
     } else if (t.mode === "sound") {
       if (name === "a1" && c.round.stage !== "intro") uri = t.audio;
       else if (name === "a2" && c.round.stage !== "intro" && ((c.round.m?.phase ?? 0) >= 1 || done)) uri = t.audio2 ?? t.audio;
-    }
+    } else if (t.mode === "hilo") uri = hiloImage(t, c.round.m, done, name);
     const mm = uri ? /^data:([a-z0-9.+\/-]+);base64,(.+)$/i.exec(uri) : null;
     return mm ? { mime: mm[1], data: Buffer.from(mm[2], "base64") } : null;
   }
@@ -38050,6 +38790,7 @@ var FORMULAS = {
   panic: "Kooperativ: Gel\xF6st = 200 Punkte f\xFCr jeden Spieler, blitzschnell (mehr als die halbe Zeit \xFCbrig) zus\xE4tzlich 50. Drei Versuche f\xFCr den Entsch\xE4rfer, sonst 0.",
   impostor: "Hochstapler nicht enttarnt 300; enttarnt, aber Wort erraten 150; jeder, der den Hochstapler richtig verd\xE4chtigt, 100.",
   bluff: "Richtige Antwort erkannt = Punkte (z. B. 200); f\xFCr jeden Mitspieler, der auf deine erfundene Antwort hereinf\xE4llt, gibt es T\xE4uschungspunkte (z. B. 100). Gleiche L\xFCgen werden zusammengefasst. Die eigene L\xFCge ist nicht w\xE4hlbar. Keine Minuspunkte.",
+  hilo: "Je richtiger Karte die eingestellten Punkte (Standard 100). Vergleich: alle tippen gleichzeitig, bei gleichem Wert sind beide Tipps richtig. Einordnen: reihum, zwei Fehler und man ist raus; bei gleichem Wert gilt jede angrenzende Stelle.",
   corridor: "Nur Treffer z\xE4hlen (L\xF6sung liegt im Korridor): Punkte = Maximalpunkte \xD7 (1 \u2212 Breite \xF7 (2 \xD7 |L\xF6sung|)), mindestens 10 %. Schmal = viel, sehr breit = wenig, daneben = 0. Keine Minuspunkte.",
   twist: "Richtiges Original = Punkte; Schnelligkeit z\xE4hlt: sofort 100 %, kurz vor Ablauf 50 %. Falsch = 0, ein Versuch. Tippfehler werden bei l\xE4ngeren Begriffen toleriert.",
   unique: "Nur eine g\xFCltige, einmalige Antwort bringt Punkte. Mehrfach genannte g\xFCltige Antworten und ung\xFCltige Antworten = 0. Bei \u201Evollst\xE4ndiger Antwortliste\u201C wird Unbekanntes automatisch ung\xFCltig, sonst pr\xFCft der Showmaster."
@@ -38280,6 +39021,29 @@ function buildPreview(rawTask, scenes, meta = {}) {
       snap("Wahl abgegeben");
       H3({ k: "h.lock" });
       snap("Gesperrt");
+      break;
+    }
+    case "hilo": {
+      snap("Erste Karte");
+      const last = t.items.length + 2;
+      for (let i2 = 0; i2 < last && room.round.stage === "open"; i2++) {
+        const v2 = eng.buildView(room, { role: "host" }, now).round.data;
+        if (t.variant === "compare") {
+          const up = t.items[v2.k].value >= t.items[v2.k - 1].value;
+          P3(0, { k: "submit", payload: { guess: up ? "hi" : "lo" } });
+          P3(1, { k: "submit", payload: { guess: i2 % 2 ? "hi" : "lo" } });
+          P3(2, { k: "submit", payload: { guess: up ? "lo" : "hi" } });
+          H3({ k: "h.lock" });
+        } else {
+          const w2 = ids2.indexOf(v2.turn), val = t.items[v2.k].value;
+          const good = v2.line.findIndex((x3) => x3.value >= val);
+          const s = good < 0 ? v2.line.length : good;
+          P3(w2, { k: "submit", payload: { slot: w2 === 2 ? s === 0 ? v2.line.length : 0 : s } });
+        }
+        if (i2 === 0) snap("Aufgedeckt");
+        if (i2 === 1) snap("N\xE4chste Karte");
+        H3({ k: "h.lock" });
+      }
       break;
     }
     case "corridor": {

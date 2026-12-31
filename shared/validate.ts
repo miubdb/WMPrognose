@@ -1,17 +1,25 @@
 // Validierung und Normalisierung von Aufgaben/Kategorien (Server UND Admin-Oberfläche verwenden dieselben Regeln).
-import type { TaskDef, Mode, GeoTask, RankTask, EstimateTask, GlitchTask, CodeTask, UniqueTask, MatchTask, LinkTask, VoteTask, BluffTask, CorridorTask, TwistTask, PixelTask, DuelTask, ArenaTask, SoundTask, TimelineTask, PanicTask, ImpostorTask } from './types';
+import type { TaskDef, Mode, GeoTask, RankTask, EstimateTask, GlitchTask, CodeTask, UniqueTask, MatchTask, LinkTask, VoteTask, BluffTask, CorridorTask, TwistTask, PixelTask, DuelTask, ArenaTask, SoundTask, TimelineTask, PanicTask, ImpostorTask, HiloTask, BuzzerOpts } from './types';
 import { LINK_POINTS, MATCH_PAIRS, MATCH_PAIR_POINTS } from './scoring';
 
 /** Alle Modi, die gespeicherte Inhalte enthalten dürfen (inkl. Altmodus). */
-export const MODES: Mode[] = ['geo', 'rank', 'estimate', 'glitch', 'unique', 'match', 'link', 'vote', 'codebreak', 'bluff', 'corridor', 'twist', 'pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor'];
+export const MODES: Mode[] = ['geo', 'rank', 'estimate', 'glitch', 'unique', 'match', 'link', 'vote', 'codebreak', 'bluff', 'corridor', 'twist', 'pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor', 'hilo'];
+/** Modi, die mit Buzzer gespielt werden können. */
+export const BUZZER_MODES: Mode[] = ['link', 'pixel', 'sound', 'twist'];
+export const DEFAULT_BUZZER: BuzzerOpts = { on: true, wrong: 'open', minus: 0, answerSeconds: 10 };
+export function normalizeBuzzer(b: any): BuzzerOpts | undefined {
+  if (!b || typeof b !== 'object') return undefined;
+  const n = (v: unknown, d: number, lo: number, hi: number) => { const x = Math.trunc(Number(v)); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
+  return { on: b.on === true, wrong: b.wrong === 'next' || b.wrong === 'end' ? b.wrong : 'open', minus: n(b.minus, 0, 0, 500), answerSeconds: n(b.answerSeconds, 10, 3, 60) };
+}
 /** Die sieben aktiven Modi (Auswahl im Editor, neue Pakete). */
 /** Nur im Finale einsetzbarer Zusatzmodus (zählt nicht zu den sieben Modi, die jede Show enthält). */
 export const FINAL_ONLY_MODES: Mode[] = ['vote'];
-export const ACTIVE_MODES: Mode[] = ['geo', 'rank', 'estimate', 'glitch', 'unique', 'match', 'link', 'bluff', 'corridor', 'twist', 'pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor'];
+export const ACTIVE_MODES: Mode[] = ['geo', 'rank', 'estimate', 'glitch', 'unique', 'match', 'link', 'bluff', 'corridor', 'twist', 'pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor', 'hilo'];
 /** Die sieben Spielmodi der Best-of-Show (für die Vollständigkeitsprüfung des Showablaufs). */
 export const CORE_MODES: Mode[] = ['geo', 'rank', 'estimate', 'glitch', 'unique', 'match', 'link'];
 export const isLegacyMode = (m: string) => m === 'codebreak';
-export const MODE_LABEL: Record<Mode, string> = { pixel: 'PIXELPANIK', duel: 'DUELL DER DEPPEN', arena: 'DIE ARENA', sound: 'TONSPUR', timeline: 'ZEITSPRUNG', panic: 'PANIK', impostor: 'HOCHSTAPLER', bluff: 'LÜGEN HABEN KURZE BEINE', corridor: 'SCHÄTZKORRIDOR', twist: 'VERDREHTE WELT', geo: 'WO ZUR HÖLLE?', rank: 'SORTIER’S! (BLIND RANK)', estimate: 'SETZ AUF MICH', glitch: 'GLITCH', unique: 'EINZIGARTIG', match: 'MATCHMAKER', link: 'DIE VERBINDUNG', vote: 'KICKBASE-KONSENS', codebreak: 'CODEBREAK (veraltet)' };
+export const MODE_LABEL: Record<Mode, string> = { pixel: 'PIXELPANIK', duel: 'DUELL DER DEPPEN', arena: 'DIE ARENA', sound: 'TONSPUR', timeline: 'ZEITSPRUNG', panic: 'PANIK', impostor: 'HOCHSTAPLER', bluff: 'LÜGEN HABEN KURZE BEINE', corridor: 'SCHÄTZKORRIDOR', twist: 'VERDREHTE WELT', geo: 'WO ZUR HÖLLE?', rank: 'SORTIER’S! (BLIND RANK)', estimate: 'SETZ AUF MICH', glitch: 'GLITCH', unique: 'EINZIGARTIG', match: 'MATCHMAKER', link: 'DIE VERBINDUNG', vote: 'KICKBASE-KONSENS', codebreak: 'CODEBREAK (veraltet)', hilo: 'HIGHER OR LOWER' };
 
 export function taskMax(t: TaskDef): number {
   if (t.practice) return 0;                          // Proberunden zählen nie zu den Punkten
@@ -25,6 +33,7 @@ export function taskMax(t: TaskDef): number {
     case 'duel': return t.points + 100;
     case 'panic': return t.points + 50;
     case 'impostor': return t.points + 100;
+    case 'hilo': return t.points * (t.variant === 'compare' ? Math.max(1, t.items.length - 1) : Math.max(1, Math.ceil((t.items.length - 1) / 3)));
     default: return t.points;
   }
 }
@@ -69,6 +78,8 @@ function normalizeTaskCore(raw: any): TaskDef {
     case 'impostor': return { mode: 'impostor', prompt: str(r.prompt, 80), word: str(r.word, 40), accept: strList(r.accept, 8, 40), seconds: num(r.seconds, 40), voteSeconds: num(r.voteSeconds, 45), points: 300, explain: str(r.explain, 500) } as ImpostorTask;
     case 'bluff': return { mode: 'bluff', prompt: str(r.prompt, 240), answer: str(r.answer, 60), accept: strList(r.accept, 8, 60), seconds: num(r.seconds, 45), pickSeconds: num(r.pickSeconds, 30), points: num(r.points, 200), bluffPoints: num(r.bluffPoints, 100), explain: str(r.explain, 500) } as BluffTask;
     case 'corridor': return { mode: 'corridor', prompt: str(r.prompt, 240), unit: str(r.unit, 30), answer: num(r.answer), seconds: num(r.seconds, 45), points: num(r.points, 300), explain: str(r.explain, 500) } as CorridorTask;
+    case 'hilo': return { mode: 'hilo', prompt: str(r.prompt, 160), variant: r.variant === 'place' ? 'place' : 'compare', unit: str(r.unit, 24), ...(str(r.asof, 60) ? { asof: str(r.asof, 60) } : {}), ...(str(r.lowLabel, 24) ? { lowLabel: str(r.lowLabel, 24) } : {}), ...(str(r.highLabel, 24) ? { highLabel: str(r.highLabel, 24) } : {}),
+      items: (Array.isArray(r.items) ? r.items : []).slice(0, 14).map((x: any) => ({ name: str(x?.name, 48), value: num(x?.value), ...(typeof x?.image === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(x.image) ? { image: x.image.slice(0, 400_000) } : {}) })), seconds: num(r.seconds, 20), points: num(r.points, 100), explain: str(r.explain, 500) } as HiloTask;
     case 'twist': return { mode: 'twist', prompt: str(r.prompt, 200), twisted: str(r.twisted, 200), answer: str(r.answer, 80), accept: strList(r.accept, 12, 80), seconds: num(r.seconds, 40), points: num(r.points, 300), explain: str(r.explain, 500) } as TwistTask;
     case 'link': return { mode: 'link', prompt: str(r.prompt, 200), clues: (Array.isArray(r.clues) ? r.clues : []).slice(0, 4).map((c: unknown) => str(c, 220)), answer: str(r.answer, 80), accept: strList(r.accept, 12, 80),
       clueSeconds: num(r.clueSeconds, 20), points: LINK_POINTS[0], explain: str(r.explain, 500) } as LinkTask;
@@ -177,6 +188,13 @@ export function validateTask(t: TaskDef, sceneExists: (id: string) => boolean = 
       if (!t.unit) e.push('Einheit fehlt (z. B. „Meter“)');
       if (!inRange(t.seconds, 10, 180)) e.push('Zeitlimit 10–180 Sekunden');
       break;
+    case 'hilo':
+      if (t.items.length < (t.variant === 'place' ? 4 : 2)) e.push(t.variant === 'place' ? 'Mindestens vier Karten eintragen' : 'Mindestens zwei Karten eintragen');
+      if (t.items.some(i => !i.name)) e.push('Jede Karte braucht einen Namen');
+      if (t.items.some(i => !Number.isFinite(i.value))) e.push('Jede Karte braucht einen Zahlenwert');
+      if (new Set(t.items.map(i => i.name.toLowerCase())).size !== t.items.length) e.push('Jede Karte darf nur einmal vorkommen');
+      if (!inRange(t.seconds, 5, 90)) e.push('Zeit je Karte 5–90 Sekunden');
+      break;
     case 'twist':
       if (!t.twisted) e.push('Der verdrehte Text fehlt');
       if (!t.answer) e.push('Originalantwort fehlt');
@@ -200,12 +218,12 @@ export function validateTask(t: TaskDef, sceneExists: (id: string) => boolean = 
 
 export const CATEGORY_KINDS = ['tile', 'surprise', 'final'] as const;
 export type CategoryKind = typeof CATEGORY_KINDS[number];
-export interface CategoryData { title: string; topic: string; icon: string; color: string; kind: CategoryKind; football: boolean; blurb: string; taskIds: string[]; disabled?: boolean }
+export interface CategoryData { title: string; topic: string; icon: string; color: string; kind: CategoryKind; football: boolean; blurb: string; taskIds: string[]; disabled?: boolean; buzzer?: BuzzerOpts }
 export const BUDGET: Record<CategoryKind, number> = { tile: 1800, surprise: 3000, final: 2000 };
 
 export function normalizeCategory(raw: any): CategoryData {
-  const r = raw ?? {};
-  return { title: str(r.title, 40), topic: str(r.topic, 80), icon: str(r.icon, 8) || '❓', color: /^#[0-9a-fA-F]{6}$/.test(r.color ?? '') ? r.color : '#8b5cf6',
+  const r = raw ?? {}; const bz = normalizeBuzzer(r.buzzer);
+  return { ...(bz ? { buzzer: bz } : {}), title: str(r.title, 40), topic: str(r.topic, 80), icon: str(r.icon, 8) || '❓', color: /^#[0-9a-fA-F]{6}$/.test(r.color ?? '') ? r.color : '#8b5cf6',
     kind: CATEGORY_KINDS.includes(r.kind) ? r.kind : 'tile', football: !!r.football, blurb: str(r.blurb, 300), taskIds: Array.isArray(r.taskIds) ? r.taskIds.map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 12) : [], disabled: !!r.disabled };
 }
 export function validateCategory(c: CategoryData): string[] {

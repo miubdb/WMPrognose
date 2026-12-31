@@ -1,7 +1,7 @@
 // Gemeinsame Typen für Server, Inhalte und Client.
 
 /** 'codebreak' ist ein Altmodus: wird nicht mehr angeboten, bestehende Inhalte/Pakete bleiben aber les- und spielbar. */
-export type Mode = 'geo' | 'rank' | 'estimate' | 'glitch' | 'codebreak' | 'unique' | 'match' | 'link' | 'vote' | 'bluff' | 'corridor' | 'twist' | 'pixel' | 'duel' | 'arena' | 'sound' | 'timeline' | 'panic' | 'impostor';
+export type Mode = 'geo' | 'rank' | 'estimate' | 'glitch' | 'codebreak' | 'unique' | 'match' | 'link' | 'vote' | 'bluff' | 'corridor' | 'twist' | 'pixel' | 'duel' | 'arena' | 'sound' | 'timeline' | 'panic' | 'impostor' | 'hilo';
 export type MapKind = 'world' | 'europe' | 'germany';
 
 // ---------- Avatar ----------
@@ -14,9 +14,11 @@ export interface Avatar {
   shirt: number; // Trikot-Stil
   shirtColor: number;
   acc: number; // Accessoire
-  bg: number; // Hintergrundfarbe
+  bg: number; // Akzentfarbe (je Raum einmalig)
+  /** eigenes Bild: Adresse auf dem Spielserver (setzt nur der Server) */
+  photo?: string;
 }
-export const AVATAR_LIMITS: Record<keyof Avatar, number> = {
+export const AVATAR_LIMITS: Record<Exclude<keyof Avatar, 'photo'>, number> = {
   face: 8, skin: 6, hair: 9, hairColor: 8, hat: 6, shirt: 5, shirtColor: 10, acc: 7, bg: 8,
 };
 
@@ -139,6 +141,16 @@ export interface ArenaTask { mode: 'arena'; prompt: string; questions: McQuestio
 export interface SoundTask { mode: 'sound'; prompt: string; answer: string; accept: string[]; audio: string; audio2?: string; hint: string; playSeconds: number; points: number; explain: string }
 /** ZEITSPRUNG: Ein Ereignis zwischen vier feste Ankerereignisse einordnen. */
 export interface TimelineTask { mode: 'timeline'; prompt: string; anchors: { year: number; label: string }[]; answerYear: number; answerLabel: string; seconds: number; points: number; explain: string }
+/** HIGHER OR LOWER: Karten mit Zahlenwert; 'compare' = höher oder niedriger, 'place' = in die Reihe einordnen. items[0] liegt zu Beginn offen. */
+export interface HiloTask { mode: 'hilo'; prompt: string; variant: 'compare' | 'place'; unit: string; /** Datenstand, z. B. „Stand 2025“ */ asof?: string; lowLabel?: string; highLabel?: string; items: { name: string; value: number; image?: string }[]; seconds: number; /** Punkte je richtiger Karte */ points: number; explain: string }
+/** Buzzer-Regeln einer Spielrunde. wrong: was nach einer falschen Antwort passiert. */
+export interface BuzzerOpts { on: boolean; wrong: 'open' | 'next' | 'end'; minus: number; answerSeconds: number }
+export interface BuzzerView {
+  on: boolean; opts?: BuzzerOpts; gen: number; open: boolean; active: string | null; worth: number; tried: string[]; answerUntil: number | null;
+  /** knappe Entscheidung: Abstand in ms bzw. Los, wenn nicht messbar */
+  close: { order: { pid: string; d: number }[]; lot: boolean } | null;
+  state: 'locked' | 'ready' | 'pressed' | 'me' | 'other' | 'out';
+}
 /** PANIK / HOT WIRE: Kooperativ einen Code entschärfen – jeder Spieler kennt nur einen Teil der Hinweise. */
 export interface PanicTask { mode: 'panic'; prompt: string; code: string; clues: string[]; seconds: number; points: number; explain: string }
 /** HOCHSTAPLER: Alle kennen ein geheimes Wort – bis auf einen. Hinweise geben, den Hochstapler enttarnen. */
@@ -147,7 +159,7 @@ export interface ImpostorTask { mode: 'impostor'; prompt: string; word: string; 
 export interface TaskBase { practice?: boolean; /** Redaktionshinweis: offene Prüfpflicht / Vorbehalt – erscheint als Warnung bei der Paketprüfung */ review?: string }
 /** KICKBASE-KONSENS (nur Finale): alle beantworten dieselbe Gruppenfrage, indem sie geheim einen Mitspieler wählen; Punkte für die Wahl(en) mit den meisten Stimmen. */
 export interface VoteTask { mode: 'vote'; prompt: string; seconds: number; points: number; explain: string; /** zusätzlicher wählbarer Kandidat ohne Spielerkonto (z. B. „Michael (Showmaster)“) */ candidate?: string }
-export type TaskDef = (GeoTask | RankTask | EstimateTask | GlitchTask | CodeTask | UniqueTask | MatchTask | LinkTask | VoteTask | BluffTask | CorridorTask | TwistTask | PixelTask | DuelTask | ArenaTask | SoundTask | TimelineTask | PanicTask | ImpostorTask) & TaskBase;
+export type TaskDef = (GeoTask | RankTask | EstimateTask | GlitchTask | CodeTask | UniqueTask | MatchTask | LinkTask | VoteTask | BluffTask | CorridorTask | TwistTask | PixelTask | DuelTask | ArenaTask | SoundTask | TimelineTask | PanicTask | ImpostorTask | HiloTask) & TaskBase;
 
 /** Regeln eines Spielepakets (fairere Verteilung bei freier Kategorienwahl, Startguthaben). */
 export interface PackRules {
@@ -169,6 +181,10 @@ export interface PackRules {
 }
 /** Ablaufmodell eines Raums: fester Showablauf (Standard) oder klassische Kategorienwand. */
 export type Flow = 'show' | 'classic';
+/** Showformat eines Raums mit festem Paketablauf: Reihenfolge wie geplant, Spielwand (Spieler wählen) oder Überraschungsshow (zufällig). */
+export type ShowFormat = 'fixed' | 'wall' | 'random';
+export type PickRule = 'turns' | 'last' | 'winner';
+export interface TeamView { id: string; name: string; color: number; score: number | null; rank: number | null; size: number }
 /** Schritt der festen Show: eine Runde (Kategorie/Kachel), die Überraschungsrunde, das Finale oder ein Zwischenstand. */
 export type ShowStep = { k: 'round' | 'surprise' | 'final'; cat: string } | { k: 'board' };
 /** Fester Inhaltsstand, mit dem ein Raum läuft (unveränderlich nach Veröffentlichung). */
@@ -194,6 +210,8 @@ export interface TileDef {
   kind: 'tile' | 'surprise' | 'final';
   football: boolean;
   blurb: string; // Regelkarte (Kurz)
+  /** Buzzer statt Texteingabe (nur Verbindung, Pixelpanik, Tonspur, Verdrehte Welt) */
+  buzzer?: BuzzerOpts;
   tasks: TaskDef[];
 }
 
@@ -211,6 +229,7 @@ export interface PlayerPublic {
   answered: boolean;
   seatReleased: boolean;
   joinedOrder: number;
+  teamId?: string;
 }
 
 export interface TileView {
@@ -224,6 +243,8 @@ export interface TileView {
   blocked?: boolean;
   kind: 'tile' | 'surprise' | 'final';
   mode?: Mode; // erst nach dem Öffnen sichtbar
+  /** Sieger der gespielten Runde */
+  winner?: string;
 }
 
 export interface RoundView {
@@ -254,12 +275,16 @@ export interface RoundView {
   assign?: { kind: string; need: number; pids: string[] };
   /** Auflösung (nur im Stage 'reveal') */
   reveal: any | null;
+  buzzer?: BuzzerView;
+  /** gebuchte Punkte dieser Aufgabe je Spieler (nur Auflösung; Proberunde: so wäre es gewesen) */
+  results?: Record<string, number>;
 }
 
 export interface ScoreboardView {
   title: string;
   reason: string;
   standings: { id: string; score: number; prev: number }[];
+  teams?: { id: string; score: number; prev: number }[];
 }
 
 export interface View {
@@ -289,14 +314,18 @@ export interface View {
     soundTest?: number;
     agenda?: { k: 'round' | 'surprise' | 'final' | 'board'; title: string; icon?: string; mode?: Mode; tasks?: number; state: 'done' | 'now' | 'todo' }[];
     progress: { tilesPlayed: number; tilesTotal: number };
+    format?: ShowFormat;
+    /** Automatik: nächster Schritt von selbst (at = Serverzeit, null = wartet auf den Showmaster) */
+    auto?: { on: boolean; at: number | null };
+    teams?: TeamView[];
   };
   players: PlayerPublic[];
   wall: null | { tiles: TileView[]; pickerId: string | null; pickNo: number; pickerMayPick: boolean };
   round: RoundView | null;
   scoreboard: ScoreboardView | null;
-  ceremony: null | { step: number; steps: number; stepTitle: string; standings: { id: string; score: number; delta: number; place: number }[] };
+  ceremony: null | { step: number; steps: number; stepTitle: string; standings: { id: string; score: number; delta: number; place: number }[]; teams?: { id: string; score: number; place: number }[] };
   me?: { id: string; recovery: string; score: number | null; rank: number | null };
-  host?: { pin: string; recoveries: Record<string, string>; log: LogLine[]; scoreLog: ScoreEntry[]; tilesLeft: string[]; planNext: string };
+  host?: { pin: string; recoveries: Record<string, string>; log: LogLine[]; scoreLog: ScoreEntry[]; tilesLeft: string[]; planNext: string; undo: string | null; pickRule?: PickRule };
   isPicker?: boolean;
 }
 
@@ -307,13 +336,15 @@ export interface ScoreEntry { id: number; key: string; pid: string; requested: n
 export type ClientMsg =
   | { t: 'hello'; role: 'tv' | 'host' | 'player'; room: string; key?: string }
   | { t: 'act'; reqId: string; a: Action }
-  | { t: 'pong' };
+  | { t: 'pong' }
+  | { t: 'sync'; c: number };
 
 export type ServerMsg =
   | { t: 'state'; view: View }
   | { t: 'hello_ok'; role: string; now: number }
   | { t: 'ack'; reqId: string; ok: boolean; err?: string; dup?: boolean; info?: any }
   | { t: 'ping' }
+  | { t: 'sync'; c: number; s: number }
   | { t: 'kicked'; reason: string }
   | { t: 'error'; err: string };
 
@@ -354,4 +385,16 @@ export type Action =
   | { k: 'h.sound'; on: boolean }
   | { k: 'h.reduced'; on: boolean }
   | { k: 'h.showPause'; paused: boolean }
-  | { k: 'h.backToWall' };
+  | { k: 'h.backToWall' }
+  | { k: 'h.undo' }                                   // letzten Schritt des Showmasters zurücknehmen
+  | { k: 'h.auto'; on: boolean }
+  | { k: 'h.hold' }                                   // nächsten automatischen Schritt einmal anhalten
+  | { k: 'h.judge'; ok: boolean }                     // Buzzer: mündliche Antwort werten
+  | { k: 'h.buzz'; op: 'open' | 'lock' | 'give'; pid?: string }
+  | { k: 'h.buzzer'; opts: BuzzerOpts }               // Buzzer für die laufende Runde ein-/ausschalten (vor dem Start)
+  | { k: 'h.mark'; pid: string; points: number }      // Bewertung dieser Aufgabe korrigieren
+  | { k: 'h.teams'; n: number }                       // 0 = Einzelwertung, sonst 2–4 Teams (automatisch verteilt)
+  | { k: 'h.setTeam'; pid: string; teamId: string }
+  | { k: 'h.teamName'; teamId: string; name: string }
+  | { k: 'h.pickRule'; rule: PickRule }
+  | { k: 'h.skipPractice' };

@@ -329,7 +329,7 @@ export class ContentService {
       }
       for (const t of tasks) if (t.review) warnings.push(`${label} · „${('prompt' in t ? t.prompt : '').slice(0, 45)}“: Redaktion – ${t.review}`);
       if (c.points < c.budget * 0.8 && !c.problems.length && c.mode !== 'estimate') warnings.push(`${label}: nur ${c.points} von ${c.budget} Punkten verteilt`);
-      tiles.push({ id: c.id, title: c.title, topic: c.topic, icon: c.icon, color: c.color, mode: (tasks[0]?.mode ?? 'geo'), kind, football: c.football, blurb: c.blurb, tasks: JSON.parse(JSON.stringify(tasks)) });
+      tiles.push({ id: c.id, title: c.title, topic: c.topic, icon: c.icon, color: c.color, mode: (tasks[0]?.mode ?? 'geo'), kind, football: c.football, blurb: c.blurb, ...(c.buzzer?.on ? { buzzer: c.buzzer } : {}), tasks: JSON.parse(JSON.stringify(tasks)) });
     };
     const hasShow = !!pack.show?.length;
     const classic = !hasShow || pack.categoryIds.length > 0 || !!pack.surprise || !!pack.final;   // Wand-Modus ist optional, sobald ein fester Showablauf existiert

@@ -27,6 +27,7 @@ export const FORMULAS: Record<string, string> = {
   panic: 'Kooperativ: Gelöst = 200 Punkte für jeden Spieler, blitzschnell (mehr als die halbe Zeit übrig) zusätzlich 50. Drei Versuche für den Entschärfer, sonst 0.',
   impostor: 'Hochstapler nicht enttarnt 300; enttarnt, aber Wort erraten 150; jeder, der den Hochstapler richtig verdächtigt, 100.',
   bluff: 'Richtige Antwort erkannt = Punkte (z. B. 200); für jeden Mitspieler, der auf deine erfundene Antwort hereinfällt, gibt es Täuschungspunkte (z. B. 100). Gleiche Lügen werden zusammengefasst. Die eigene Lüge ist nicht wählbar. Keine Minuspunkte.',
+  hilo: 'Je richtiger Karte die eingestellten Punkte (Standard 100). Vergleich: alle tippen gleichzeitig, bei gleichem Wert sind beide Tipps richtig. Einordnen: reihum, zwei Fehler und man ist raus; bei gleichem Wert gilt jede angrenzende Stelle.',
   corridor: 'Nur Treffer zählen (Lösung liegt im Korridor): Punkte = Maximalpunkte × (1 − Breite ÷ (2 × |Lösung|)), mindestens 10 %. Schmal = viel, sehr breit = wenig, daneben = 0. Keine Minuspunkte.',
   twist: 'Richtiges Original = Punkte; Schnelligkeit zählt: sofort 100 %, kurz vor Ablauf 50 %. Falsch = 0, ein Versuch. Tippfehler werden bei längeren Begriffen toleriert.',
   unique: 'Nur eine gültige, einmalige Antwort bringt Punkte. Mehrfach genannte gültige Antworten und ungültige Antworten = 0. Bei „vollständiger Antwortliste“ wird Unbekanntes automatisch ungültig, sonst prüft der Showmaster.',
@@ -154,6 +155,17 @@ export function buildPreview(rawTask: unknown, scenes: Record<string, Scene>, me
       const opts = (eng.buildView(room, { role: 'host' }, now).round?.data.options ?? []) as any[]; const truth = opts.find(o => o.truth), lie = opts.find(o => !o.truth);
       P(0, { k: 'submit', payload: { option: truth.id } }); P(1, { k: 'submit', payload: { option: lie.id } }); P(2, { k: 'submit', payload: { option: truth.id } });
       snap('Wahl abgegeben'); H({ k: 'h.lock' }); snap('Gesperrt'); break;
+    }
+    case 'hilo': {
+      snap('Erste Karte'); const last = t.items.length + 2;
+      for (let i = 0; i < last && room.round!.stage === 'open'; i++) {
+        const v = eng.buildView(room, { role: 'host' }, now).round!.data;
+        if (t.variant === 'compare') { const up = t.items[v.k].value >= t.items[v.k - 1].value; P(0, { k: 'submit', payload: { guess: up ? 'hi' : 'lo' } }); P(1, { k: 'submit', payload: { guess: i % 2 ? 'hi' : 'lo' } }); P(2, { k: 'submit', payload: { guess: up ? 'lo' : 'hi' } }); H({ k: 'h.lock' }); }
+        else { const w = ids.indexOf(v.turn), val = t.items[v.k].value; const good = v.line.findIndex((x: any) => x.value >= val); const s = good < 0 ? v.line.length : good; P(w, { k: 'submit', payload: { slot: w === 2 ? (s === 0 ? v.line.length : 0) : s } }); }
+        if (i === 0) snap('Aufgedeckt'); if (i === 1) snap('Nächste Karte');
+        H({ k: 'h.lock' });
+      }
+      break;
     }
     case 'corridor': {
       snap('Aufgabe läuft');

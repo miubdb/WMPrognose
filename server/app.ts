@@ -117,7 +117,7 @@ export class App {
       this.wss.handleUpgrade(req, socket, head, ws => this.onSocket(ws));
     });
     // Fristen-Ticker + Heartbeat
-    this.timers.push(setInterval(() => this.tick(), opts.tickMs ?? 250));
+    this.timers.push(setInterval(() => this.tick(), opts.tickMs ?? 100));
     this.timers.push(setInterval(() => this.heartbeat(), 5000));
     if (opts.backupDir) {
       const dir = opts.backupDir;
@@ -191,6 +191,7 @@ export class App {
       try { msg = JSON.parse(String(raw)); } catch { return; }
       if (conn) conn.alive = this.clock();
       if (msg.t === 'pong') return;
+      if (msg.t === 'sync') { ws.send(JSON.stringify({ t: 'sync', c: Number(msg.c) || 0, s: this.clock() })); return; }
       if (msg.t === 'hello') {
         const room = this.rooms.get(String(msg.room ?? '').toUpperCase());
         if (!room) { ws.send(JSON.stringify({ t: 'error', err: 'unknown_room' })); ws.close(4004, 'unknown_room'); return; }
@@ -268,6 +269,11 @@ export class App {
       if (!m) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'content-type': m.mime, 'cache-control': 'private, max-age=60', 'content-length': m.data.length }); res.end(m.data); return;
     }
+    if (parts[1] === 'photo' && parts.length === 4 && req.method === 'GET') {        // eigenes Bild eines Mitspielers
+      const p = this.rooms.get(String(parts[2]).toUpperCase())?.players.find(x => x.id === parts[3]); const m = /^data:([a-z/]+);base64,(.+)$/.exec(p?.photo ?? '');
+      if (!m) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'content-type': m[1], 'cache-control': 'private, max-age=86400' }); res.end(Buffer.from(m[2], 'base64')); return;
+    }
     if (path === '/api/health') return this.json(res, 200, { ok: true, mode: 'local', rooms: this.rooms.size, now, backup: this.lastBackup ? { at: this.lastBackup.at } : null });
     if (parts[1] === 'admin') return handleAdmin(this.adminCtx, req, res, parts, _url, limit => this.body(req, limit));
     if (path === '/api/netinfo') return this.json(res, 200, netInfo((this.http.address() as any)?.port ?? 8080, this.opts.publicHost));
@@ -283,7 +289,7 @@ export class App {
       const flow: 'show' | 'classic' = b.flow === 'classic' || b.flow === 'show' ? b.flow : flows.show ? 'show' : 'classic';        // Standard: fester Showablauf, sofern das Paket ihn enthält
       if (!flows[flow]) return this.json(res, 400, { err: 'flow_unsupported', message: flow === 'show' ? 'Dieses Paket hat keinen festen Showablauf.' : 'Dieses Paket unterstützt den klassischen Modus nicht.' });
       const code = Engine.newCode(c => this.rooms.has(c));
-      const { room, hostKey } = this.engine.newRoom(code, now, pick.ref, flow);
+      const { room, hostKey } = this.engine.newRoom(code, now, pick.ref, flow, { format: ['wall', 'random'].includes(b.format) ? b.format : 'fixed', pickRule: ['last', 'winner'].includes(b.pickRule) ? b.pickRule : 'turns', auto: b.auto === true, noPractice: b.noPractice === true, teams: Math.max(0, Math.min(4, Math.trunc(Number(b.teams)) || 0)) });
       this.rooms.set(code, room);
       this.persist(room);
       return this.json(res, 200, { code, hostKey, hostPin: room.hostPin, pack: pick.name, version: pick.version, flow: room.flow });
@@ -296,8 +302,13 @@ export class App {
       return this.json(res, 200, { code, phase: room.phase, joinOpen: room.joinOpen, players: this.engine.active(room).length, seats: this.engine.releasedSeats(room) });
     }
     if (req.method !== 'POST') return this.json(res, 405, { err: 'method' });
-    const b = await this.body(req);
+    const b = await this.body(req, act === 'photo' ? 80 * 1024 : undefined);
     switch (act) {
+      case 'photo': {
+        const p = this.engine.playerByToken(room, b.token); if (!p) return this.json(res, 403, { err: 'bad_token' });
+        if (!this.engine.setPhoto(room, p, b.photo ?? null)) return this.json(res, 400, { err: 'invalid_photo' });
+        this.commit(room); return this.json(res, 200, { ok: true });
+      }
       case 'join': {
         const r = this.engine.join(room, b.name, b.avatar, now);
         if (!r.ok) return this.json(res, 400, { err: r.err });

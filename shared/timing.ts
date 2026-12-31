@@ -35,6 +35,7 @@ export function taskSeconds(t: TaskDef, m: TimeMode = 'expected'): { play: numbe
     case 'timeline': return { play: t.seconds * a, reveal: rv(40) };
     case 'panic': return { play: t.seconds * a + 20, reveal: rv(40) };
     case 'impostor': return { play: (t.seconds + t.voteSeconds) * a, reveal: rv(60) };
+    case 'hilo': return { play: (t.items.length - 1) * (t.seconds * (m === 'max' ? 1 : 0.6) + 5), reveal: rv(20) };
     case 'unique': return { play: t.seconds * a + (m === 'max' ? 60 : 30) /* Host-Prüfung */, reveal: rv(50) };
   }
 }

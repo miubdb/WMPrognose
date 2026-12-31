@@ -1,5 +1,5 @@
 // Interner (persistenter) Zustand eines Raums.
-import type { Avatar, Phase, Stage, ScoreEntry, LogLine, Flow } from '../shared/types';
+import type { Avatar, Phase, Stage, ScoreEntry, LogLine, Flow, ShowFormat, PickRule } from '../shared/types';
 
 export interface PlayerRec {
   id: string;
@@ -12,6 +12,10 @@ export interface PlayerRec {
   released: boolean;
   lastSeen: number;
   removed?: boolean;
+  teamId?: string;
+  /** eigenes Bild (kleine Data-URL); in Ansichten steht nur die Adresse */
+  photo?: string;
+  photoV?: number;
 }
 
 /** 'tile:<id>' = feste Show: diese Kachel direkt starten. */
@@ -30,7 +34,7 @@ export interface RoundState {
   /** je Spieler: Antworten/Zustand */
   pm: Record<string, any>;
   /** Ergebnis (nach Auflösung) */
-  result: { entries: { pid: string; delta: number; label: string }[]; reveal: any } | null;
+  result: { entries: { pid: string; delta: number; label: string }[]; reveal: any; /** Proberunde: Punkte, die es gegeben hätte */ shown?: { pid: string; delta: number; label: string }[] } | null;
   /** Anzahl Neustarts dieser Aufgabe (für Schlüssel/Audit) */
   attempt: number;
 }
@@ -80,4 +84,13 @@ export interface Room {
   rot?: Record<string, Record<string, number>>;
   /** Zähler für den Ton-Test des Showmasters */
   soundTest?: number;
+  format?: ShowFormat;
+  pickRule?: PickRule;
+  /** Sieger je gespielter Runde (Spielwand) */
+  tileWinner?: Record<string, string>;
+  teams?: { id: string; name: string; color: number }[];
+  /** Automatik: key = Situation, für die at berechnet wurde */
+  auto?: { on: boolean; key?: string; at?: number | null };
+  /** übersprungene Proberunden dieses Abends */
+  noPractice?: boolean;
 }

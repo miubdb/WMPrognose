@@ -18,6 +18,7 @@
 | ⚔️ **DUELL DER DEPPEN** | Zwei duellieren sich (3 Fragen), andere tippen auf den Sieger; Duellanten rotieren fair | Sieg 250 · Tipp 100 · Remis 75 |
 | 🏟️ **DIE ARENA** | 3 Fragen für alle, Falsche scheiden aus | 3 × 50 + 150 Bonus |
 | 🎧 **TONSPUR** | Geräusch erkennen (1. Hören, 2. Hören, Hinweis) | 300 / 200 / 100 |
+| ⏫ **HIGHER OR LOWER** | Höher oder niedriger tippen, oder reihum Karten einordnen | 100 je Karte |
 | ⏳ **ZEITSPRUNG** | Ereignis zwischen vier Anker-Ereignisse einordnen | 250 (Nachbarfeld 100) |
 | 🚨 **PANIK** | Teamspiel: verteilte Hinweise → Code; Entschärfer rotiert | 200 für alle (+50 schnell) |
 | 🕵️ **HOCHSTAPLER** | Alle kennen das Wort bis auf einen; Hinweise, Abstimmung | 300 unentdeckt · 100 erkannt |

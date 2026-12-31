@@ -8,6 +8,8 @@ import {
 import { normText } from '../shared/util';
 import { NEW_MODES } from './newmodes';
 import { NEW_MODES2 } from './newmodes2';
+import { buzzable } from './buzzer';
+import { hilo } from './hilo';
 import { SCENES, diffZones, variantItems, type Scene } from '../shared/scenes';
 import { parseNumber } from '../shared/util';
 
@@ -15,6 +17,7 @@ export interface Ctx {
   room: Room;
   round: RoundState;
   task: TaskDef;
+  tile?: import('../shared/types').TileDef;
   now: number;
   players: PlayerRec[]; // aktive Spieler
   scenes: Record<string, Scene>;
@@ -654,5 +657,5 @@ const vote: ModeImpl = {
   },
 };
 
-export const MODES: Record<TaskDef['mode'], ModeImpl> = { geo, rank, estimate, glitch, codebreak: code, unique, match, link, vote, ...NEW_MODES, ...NEW_MODES2 };
+export const MODES: Record<TaskDef['mode'], ModeImpl> = { geo, rank, estimate, glitch, codebreak: code, unique, match, link: buzzable(link), vote, ...NEW_MODES, twist: buzzable(NEW_MODES.twist), ...NEW_MODES2, pixel: buzzable(NEW_MODES2.pixel), sound: buzzable(NEW_MODES2.sound), hilo };
 export { rankPairs };

@@ -1,7 +1,7 @@
 // Autoritative Spiel-Engine: State-Machine, Aktionen, Wertung, Sichten.
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type {
-  Book, Action, Avatar, PlayerPublic, Phase, RoundView, ScoreEntry, TaskDef, TileDef, TileView, View, Flow,
+  Book, Action, Avatar, PlayerPublic, Phase, RoundView, ScoreEntry, TaskDef, TileDef, TileView, View, Flow, ShowFormat, PickRule, TeamView,
 } from '../shared/types';
 import { AVATAR_LIMITS } from '../shared/types';
 import { applyClamped } from '../shared/scoring';
@@ -10,6 +10,9 @@ import { mediaToken } from './newmodes2';
 import { expandShowSteps, hashSeed, rng, shuffled } from '../shared/util';
 import type { PlanStep, PlayerRec, Room, RoundState } from './model';
 import { MODES, type Audience, type Ctx } from './modes';
+import { buzzHost, buzzTick, buzzView, BUZZER_MODES, judge } from './buzzer';
+import { hiloImage } from './hilo';
+import { normalizeBuzzer } from '../shared/validate';
 import { SCENES } from '../shared/scenes';
 
 export type { Book };
@@ -26,7 +29,21 @@ const MAX_PROCESSED = 600;
 
 export const DEFAULT_PLAN: PlanStep[] = ['wall', 'wall', 'wall', 'board', 'surprise', 'board', 'wall', 'wall', 'wall', 'board', 'final'];
 
+/** Startoptionen eines Raums. */
+export interface RoomOpts { format?: ShowFormat; pickRule?: PickRule; auto?: boolean; noPractice?: boolean; teams?: number }
+export const TEAM_NAMES = ['Team Gold', 'Team Blau', 'Team Grün', 'Team Pink'];
+/** Rücknehmbare Schritte des Showmasters (mit verständlicher Bezeichnung für das Handy). */
+const UNDO_LABEL: Record<string, string> = {
+  'h.introDone': 'Eröffnung beendet', 'h.pick': 'Spielwahl', 'h.begin': 'Aufgabe gestartet', 'h.lock': 'Antworten geschlossen', 'h.reveal': 'Aufgelöst', 'h.next': 'Weiter', 'h.continue': 'Zwischenstand beendet',
+  'h.adjust': 'Punkte geändert', 'h.mark': 'Bewertung geändert', 'h.judge': 'Antwort gewertet', 'h.buzz': 'Buzzer gesteuert', 'h.review': 'Antwort geprüft', 'h.skipTask': 'Frage übersprungen', 'h.skipTile': 'Runde übersprungen',
+  'h.restartTask': 'Frage neu gestartet', 'h.ceremonyNext': 'Siegerehrung weiter', 'h.backToWall': 'Zurück zur Spielwand', 'h.end': 'Show beendet', 'h.startShow': 'Show gestartet', 'h.scoreboard': 'Zwischenstand gezeigt', 'h.skipPractice': 'Proberunde übersprungen',
+};
+const UNDO_MAX = 25;
+const SNAP_SKIP = new Set(['players', 'processed', 'processedOrder', 'log', 'seq', 'code', 'hostKeyHash', 'hostPin', 'hostPinHash', 'sound', 'music', 'reduced', 'teams', 'auto', 'soundTest', 'nextPlayerNo', 'showPaused', 'frozen']);
+interface UndoStep { label: string; at: number; snap: string; frozen: boolean }
+
 export class Engine {
+  private undo = new WeakMap<Room, UndoStep[]>();
   constructor(public src: BookSource) {}
   /** Fester Inhaltsstand des Raums (Paketversion) – ändert sich nach Raumerstellung nie. */
   bk(room: Room): Book { return typeof this.src === 'function' ? this.src(room.bookId ?? 'legacy') : this.src; }
@@ -36,7 +53,7 @@ export class Engine {
   static showPlan(book: Book): PlanStep[] {
     return expandShowSteps(book.show ?? [], book.rules).map(s => (s.k === 'board' ? 'board' : (`tile:${s.cat}` as PlanStep)));
   }
-  newRoom(code: string, now: number, bookId = 'legacy', flowReq: Flow = 'classic'): { room: Room; hostKey: string } {
+  newRoom(code: string, now: number, bookId = 'legacy', flowReq: Flow = 'classic', opts: RoomOpts = {}): { room: Room; hostKey: string } {
     const book = typeof this.src === 'function' ? this.src(bookId) : this.src;
     const flow: Flow = flowReq === 'show' && book.show?.length ? 'show' : 'classic';
     const hostKey = randomBytes(24).toString('base64url');
@@ -49,6 +66,16 @@ export class Engine {
       pickOrder: [], pickNo: 0, pickerId: null, round: null, scoreLog: [], scoreSeq: 1, scoreboard: null, lastBoard: {},
       ceremonyStep: 0, tilesPlayed: 0, log: [], processed: {}, processedOrder: [], seed: hashSeed(code + now),
     };
+    if (flow === 'show') {
+      const format = opts.format ?? 'fixed'; room.format = format;
+      const isGame = (x: PlanStep) => x.startsWith('tile:') && book.tiles.find(t => t.id === x.slice(5))?.kind !== 'final';
+      const games = room.plan.filter(isGame);
+      if (format === 'random') { const mix = shuffled(games, () => randomInt(1 << 30) / (1 << 30)); let i = 0; room.plan = room.plan.map(x => (isGame(x) ? mix[i++] : x)); }
+      if (format === 'wall') { room.tileStatus = Object.fromEntries(games.map(x => [x.slice(5), 'open' as const])); room.plan = room.plan.map(x => (isGame(x) ? 'wall' : x)); room.pickRule = opts.pickRule ?? 'turns'; }
+    }
+    if (opts.auto) room.auto = { on: true };
+    if (opts.noPractice) room.noPractice = true;
+    if (opts.teams) this.setTeams(room, opts.teams);
     this.log(room, now, `Raum ${code} erstellt`);
     return { room, hostKey };
   }
@@ -78,8 +105,34 @@ export class Engine {
   }
   validAvatar(a: any): a is Avatar {
     if (!a || typeof a !== 'object') return false;
-    return (Object.keys(AVATAR_LIMITS) as (keyof Avatar)[]).every(k => Number.isInteger(a[k]) && a[k] >= 0 && a[k] < AVATAR_LIMITS[k]);
+    return (Object.keys(AVATAR_LIMITS) as (keyof typeof AVATAR_LIMITS)[]).every(k => Number.isInteger(a[k]) && a[k] >= 0 && a[k] < AVATAR_LIMITS[k]);
   }
+  /** Nur bekannte Merkmale übernehmen; die Akzentfarbe ist je Raum einmalig (bei Bedarf nächste freie Farbe). */
+  private seatAvatar(room: Room, a: Avatar, self?: string): Avatar {
+    const out = Object.fromEntries((Object.keys(AVATAR_LIMITS) as (keyof typeof AVATAR_LIMITS)[]).map(k => [k, a[k]])) as unknown as Avatar;
+    const used = new Set(this.active(room).filter(p => p.id !== self).map(p => p.avatar.bg));
+    if (used.has(out.bg)) for (let i = 1; i < AVATAR_LIMITS.bg; i++) { const c = (out.bg + i) % AVATAR_LIMITS.bg; if (!used.has(c)) { out.bg = c; break; } }
+    return out;
+  }
+  setPhoto(room: Room, p: PlayerRec, data: unknown): boolean {
+    if (data === null) { delete p.photo; this.bump(room); return true; }
+    if (typeof data !== 'string' || data.length > 60_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data)) return false;
+    p.photo = data; p.photoV = (p.photoV ?? 0) + 1; this.bump(room); return true;
+  }
+  private avatarOf(room: Room, p: PlayerRec): Avatar { return p.photo ? { ...p.avatar, photo: `/api/photo/${room.code}/${p.id}?v=${p.photoV}` } : p.avatar; }
+
+  // ---------------------------------------------------------------- Teams
+  setTeams(room: Room, n: number) {
+    if (n < 2) { delete room.teams; for (const p of room.players) delete p.teamId; return; }
+    const k = Math.min(4, n); room.teams = Array.from({ length: k }, (_, i) => room.teams?.[i] ?? { id: 't' + (i + 1), name: TEAM_NAMES[i], color: i });
+    this.active(room).forEach((p, i) => { p.teamId = room.teams![i % k].id; });
+  }
+  /** Teamstand: gleich große Teams = Summe; sonst Punkte pro Kopf, damit das kleinere Team keinen Nachteil hat. */
+  teamStand(room: Room, score: (pid: string) => number): { id: string; score: number }[] {
+    const ts = (room.teams ?? []).map(t => ({ t, m: this.active(room).filter(p => p.teamId === t.id) })).filter(x => x.m.length); const even = new Set(ts.map(x => x.m.length)).size < 2;
+    return ts.map(({ t, m }) => { const sum = m.reduce((a, p) => a + score(p.id), 0); return { id: t.id, score: even ? sum : Math.round(sum / m.length) }; }).sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  }
+
   cleanName(n: any): string {
     return String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
   }
@@ -92,9 +145,10 @@ export class Engine {
     if (this.active(room).some(p => p.name.toLowerCase() === clean.toLowerCase())) return { ok: false, err: 'name_taken' };
     const token = randomBytes(24).toString('base64url');
     const player: PlayerRec = {
-      id: 'p' + room.nextPlayerNo, name: clean, avatar, tokenHash: sha(token),
+      id: 'p' + room.nextPlayerNo, name: clean, avatar: this.seatAvatar(room, avatar), tokenHash: sha(token),
       recovery: this.uniqueRecovery(room), score: 0, joinedOrder: room.nextPlayerNo, released: false, lastSeen: now,
     };
+    if (room.teams) { const size = (id: string) => this.active(room).filter(p => p.teamId === id).length; player.teamId = room.teams.slice().sort((a, b) => size(a.id) - size(b.id))[0].id; }
     room.nextPlayerNo++;
     room.players.push(player);
     this.log(room, now, `${clean} ist beigetreten`);
@@ -128,7 +182,7 @@ export class Engine {
     return { ok: true, player: p, token };
   }
   releasedSeats(room: Room) {
-    return this.active(room).filter(p => p.released).map(p => ({ id: p.id, name: p.name, avatar: p.avatar }));
+    return this.active(room).filter(p => p.released).map(p => ({ id: p.id, name: p.name, avatar: this.avatarOf(room, p) }));
   }
 
   // ---------------------------------------------------------------- Hilfen
@@ -147,7 +201,7 @@ export class Engine {
     const round = room.round, task = this.curTask(room);
     if (!round || !task) return null;
     return {
-      room, round, task, now, players: this.active(room), scenes: this.bk(room).scenes ?? SCENES, rules: this.bk(room).rules,
+      room, round, task, tile: this.curTile(room) ?? undefined, now, players: this.active(room), scenes: this.bk(room).scenes ?? SCENES, rules: this.bk(room).rules,
       setStage: (stage, seconds) => {
         round.stage = stage; round.stageStartedAt = now; round.stageSeconds = seconds;
         if (seconds == null) { round.deadline = null; round.pausedLeft = null; }
@@ -194,8 +248,65 @@ export class Engine {
   // ---------------------------------------------------------------- Tick (Timer)
   /** Serverseitige Fristen. Gibt true zurück, wenn sich etwas geändert hat. */
   tick(room: Room, now: number): boolean {
+    const a = this.stageTick(room, now), b = this.autoTick(room, now);
+    return a || b;
+  }
+  /** Automatik: Wartezeit bis zum nächsten Schritt; null = hier entscheidet immer der Showmaster. */
+  private autoDelay(room: Room): { wait: number; a: Action } | null {
+    const r = room.round, done = this.ceremonySteps(room) - 1;
+    switch (room.phase) {
+      case 'intro': return { wait: 5 + this.active(room).length, a: { k: 'h.introDone' } };
+      case 'scoreboard': return { wait: 11, a: { k: 'h.continue' } };
+      case 'ceremony': return room.ceremonyStep < done ? { wait: 7, a: { k: 'h.ceremonyNext' } } : null;
+      case 'round': if (!r) return null;
+        if (r.stage === 'intro') return { wait: r.taskIndex === 0 ? 15 : 5, a: { k: 'h.begin' } };
+        if (r.stage === 'locked') { const c = this.ctx(room, 0); return c && MODES[c.task.mode].blockReveal?.(c) ? null : { wait: 3, a: { k: 'h.reveal' } }; }
+        if (r.stage === 'reveal') return { wait: 14, a: { k: 'h.next' } };
+    }
+    return null;
+  }
+  private autoKey(room: Room) { const r = room.round; return [room.phase, room.planIdx, room.ceremonyStep, r ? `${r.tileId}#${r.taskIndex}#${r.attempt}#${r.stage}` : ''].join('|'); }
+  private autoSync(room: Room, now: number) {
+    const au = room.auto; if (!au?.on) return;
+    if (room.frozen || room.showPaused) { au.key = undefined; au.at = null; return; }
+    const key = this.autoKey(room); if (au.key === key) return;
+    const d = this.autoDelay(room); au.key = key; au.at = d ? now + d.wait * 1000 : null;
+  }
+  private autoTick(room: Room, now: number): boolean {
+    const au = room.auto; if (!au?.on || room.phase === 'lobby' || room.phase === 'ended') return false;
+    this.autoSync(room, now); if (!au.at || now < au.at) return false;
+    const d = this.autoDelay(room); au.at = null; if (!d) return false;
+    this.remember(room, d.a, now);
+    const res = this.hostAction(room, d.a, now); if (!res.ok) { this.undo.get(room)?.pop(); return false; }
+    this.autoSync(room, now); this.bump(room); return true;
+  }
+  // ---------------------------------------------------------------- Rückgängig
+  private remember(room: Room, a: Action, now: number) {
+    const label = UNDO_LABEL[a.k]; if (!label) return;
+    const list = this.undo.get(room) ?? []; this.undo.set(room, list);
+    list.push({ label, at: now, frozen: room.frozen, snap: JSON.stringify(room, (k, v) => (k !== '' && SNAP_SKIP.has(k) ? undefined : v)) });
+    if (list.length > UNDO_MAX) list.shift();
+  }
+  private undoLast(room: Room, now: number): ActResult {
+    const s = this.undo.get(room)?.pop(); if (!s) return { ok: false, err: 'nothing_to_undo' };
+    const old = JSON.parse(s.snap); const live = room as any;
+    for (const k of Object.keys(live)) if (!SNAP_SKIP.has(k) && !(k in old)) delete live[k];
+    Object.assign(live, old);
+    const r = room.round, dt = now - s.at;
+    if (r) {                                            // Uhr dort fortsetzen, wo sie stand
+      r.stageStartedAt += dt; if (r.deadline !== null) { r.deadline += dt; if (room.frozen) { r.pausedLeft = Math.max(0, r.deadline - now); r.deadline = null; } }
+      else if (r.pausedLeft !== null && !room.frozen) { r.deadline = now + r.pausedLeft; r.pausedLeft = null; }
+      const b = r.m?.bz; if (b) { b.gen += 1000; b.openAt = now; if (b.answerUntil) b.answerUntil += dt; if (b.decideAt) b.decideAt += dt; }
+    }
+    this.recompute(room);
+    if (room.auto) { room.auto.key = this.autoKey(room); room.auto.at = null; }      // nach „Rückgängig“ wartet die Automatik auf den Showmaster
+    this.log(room, now, `Rückgängig: ${s.label}`);
+    return { ok: true, info: { label: s.label } };
+  }
+  private stageTick(room: Room, now: number): boolean {
     const c = this.ctx(room, now);
     if (!c || room.phase !== 'round') return false;
+    if (!room.frozen && buzzTick(c)) { this.bump(room); return true; }
     const r = c.round;
     let changed = false;
     for (let guard = 0; guard < 8; guard++) {
@@ -218,8 +329,11 @@ export class Engine {
   // ---------------------------------------------------------------- Aktionen
   act(room: Room, actor: Actor, reqId: string, a: Action, now: number): ActResult {
     if (reqId && room.processed[reqId]) return { ...room.processed[reqId], dup: true };
+    const undoable = actor.role === 'host' && !!UNDO_LABEL[a.k];
+    if (undoable) this.remember(room, a, now);
     const res = this.dispatch(room, actor, a, now);
-    if (res.ok) this.bump(room);
+    if (undoable && (!res.ok || res.dup)) this.undo.get(room)?.pop();
+    if (res.ok) { this.autoSync(room, now); this.bump(room); }
     if (reqId) {
       room.processed[reqId] = res;
       room.processedOrder.push(reqId);
@@ -265,7 +379,7 @@ export class Engine {
           if (this.active(room).some(x => x.id !== pid && x.name.toLowerCase() === n.toLowerCase())) return { ok: false, err: 'name_taken' };
           p.name = n;
         }
-        if (a.avatar !== undefined) { if (!this.validAvatar(a.avatar)) return { ok: false, err: 'invalid_avatar' }; p.avatar = a.avatar; }
+        if (a.avatar !== undefined) { if (!this.validAvatar(a.avatar)) return { ok: false, err: 'invalid_avatar' }; p.avatar = this.seatAvatar(room, a.avatar, p.id); }
         return { ok: true };
       }
       default: return { ok: false, err: 'forbidden' };
@@ -277,6 +391,7 @@ export class Engine {
   blockedTiles(room: Room): Set<string> {
     const rules = this.bk(room).rules;
     const out = new Set<string>();
+    if (room.format === 'wall') return out;
     if (!rules || (rules.maxFootball === undefined && rules.maxPerMode === undefined)) return out;
     const tiles = this.bk(room).tiles.filter(t => t.kind === 'tile');
     const chosen = tiles.filter(t => room.tileStatus[t.id] === 'selected' || room.tileStatus[t.id] === 'played');
@@ -292,7 +407,7 @@ export class Engine {
   private pickTile(room: Room, tileId: string, now: number): ActResult {
     if (room.phase !== 'wall') return { ok: false, err: 'wrong_phase' };
     const t = this.tile(room, tileId);
-    if (!t || t.kind !== 'tile') return { ok: false, err: 'unknown_tile' };
+    if (!t || !(tileId in room.tileStatus)) return { ok: false, err: 'unknown_tile' };
     if (room.tileStatus[tileId] !== 'open') return { ok: false, err: 'tile_used' };
     if (this.blockedTiles(room).has(tileId)) return { ok: false, err: 'tile_limited' };
     room.tileStatus[tileId] = 'selected';
@@ -303,9 +418,11 @@ export class Engine {
   }
   private startRound(room: Room, t: TileDef, now: number) {
     room.phase = 'round';
-    room.round = this.freshRound(t.id, 0, now);
+    room.round = this.freshRound(t.id, Math.max(0, this.nextTask(room, t, 0)), now);
     room.scoreboard = null;
   }
+  /** Nächste zu spielende Aufgabe ab Index i (−1 = Runde zu Ende); überspringt Proberunden, wenn der Abend ohne Proben läuft. */
+  private nextTask(room: Room, t: TileDef, i: number): number { while (i < t.tasks.length && room.noPractice && t.tasks[i].practice) i++; return i < t.tasks.length ? i : -1; }
   private freshRound(tileId: string, taskIndex: number, now: number, attempt = 0): RoundState {
     return { tileId, taskIndex, stage: 'intro', stageStartedAt: now, deadline: null, pausedLeft: null, stageSeconds: null, m: {}, pm: {}, result: null, attempt };
   }
@@ -330,6 +447,10 @@ export class Engine {
         let guard = 0;
         do { room.pickerId = room.pickOrder[room.pickNo % room.pickOrder.length]; room.pickNo++; guard++; }
         while (guard <= room.pickOrder.length && !ids.includes(room.pickerId!));
+        if (room.format === 'wall' && room.tilesPlayed > 0) {
+          if (room.pickRule === 'last') room.pickerId = this.sortedPlayers(room).at(-1)?.p.id ?? room.pickerId;
+          if (room.pickRule === 'winner') { const w = Object.values(room.tileWinner ?? {}).at(-1); if (w && ids.includes(w)) room.pickerId = w; }
+        }
         break;
       }
       case 'surprise': {
@@ -373,7 +494,10 @@ export class Engine {
   }
   private finishTile(room: Room, now: number) {
     const t = this.curTile(room)!;
-    if (t.kind === 'tile') room.tileStatus[t.id] = 'played';
+    if (t.id in room.tileStatus) room.tileStatus[t.id] = 'played';
+    const sum = (pid: string) => room.scoreLog.reduce((a, e) => a + (e.pid === pid && e.key.startsWith(t.id + '#') ? e.applied : 0), 0);
+    const best = this.active(room).map(p => ({ id: p.id, s: sum(p.id) })).sort((a, b) => b.s - a.s);
+    if (best[0]?.s > 0 && best[0].s !== best[1]?.s) (room.tileWinner ??= {})[t.id] = best[0].id;
     room.tilesPlayed++;
     this.log(room, now, `„${t.title}“ beendet`);
     this.nextPlan(room, now);
@@ -402,7 +526,7 @@ export class Engine {
     res.reveal = { ...res.reveal, missing: c.players.filter(p => !MODES[c.task.mode].answered(c, p.id)).map(p => p.id) };   // wer nichts abgegeben hat (für die TV-Auflösung)
     if (c.task.practice) {
       // Proberunde: Auflösung wie gewohnt, aber niemals Punkte buchen (gezeigte Punkte = „so wäre es gewertet worden“)
-      r.result = { entries: [], reveal: { ...res.reveal, practice: true } };
+      r.result = { entries: [], reveal: { ...res.reveal, practice: true }, shown: res.entries };
     } else {
       r.result = res;
       const key = this.scoreKey(room);
@@ -485,6 +609,13 @@ export class Engine {
         this.log(room, now, `Punktekorrektur ${p.name}: ${d > 0 ? '+' : ''}${d}`);
         return ok;
       }
+      case 'h.undo': return this.undoLast(room, now);
+      case 'h.auto': room.auto = { on: !!a.on }; return ok;
+      case 'h.hold': if (room.auto) { room.auto.key = this.autoKey(room); room.auto.at = null; } return ok;
+      case 'h.teams': { if (room.phase !== 'lobby' && room.phase !== 'intro') return bad('only_in_lobby'); this.setTeams(room, Math.trunc(Number(a.n)) || 0); return ok; }
+      case 'h.setTeam': { const p = this.active(room).find(x => x.id === a.pid); if (!p || !room.teams?.some(t => t.id === a.teamId)) return bad('invalid'); p.teamId = a.teamId; return ok; }
+      case 'h.teamName': { const t = room.teams?.find(x => x.id === a.teamId), n = this.cleanName(a.name); if (!t || !n) return bad('invalid'); t.name = n; return ok; }
+      case 'h.pickRule': { if (room.format !== 'wall' || !['turns', 'last', 'winner'].includes(a.rule)) return bad('invalid'); room.pickRule = a.rule; return ok; }
       case 'h.release': {
         const p = this.active(room).find(x => x.id === a.pid);
         if (!p) return bad('unknown_player');
@@ -507,10 +638,10 @@ export class Engine {
       }
       case 'h.startFinal': return bad('use_begin');
       case 'h.backToWall': {
-        if (room.flow === 'show') return bad('not_allowed');        // feste Show kennt keine Wand
+        if (room.flow === 'show' && room.format !== 'wall') return bad('not_allowed');        // feste Show kennt keine Wand
         if (room.phase !== 'round' || !room.round) return bad('wrong_phase');
         const t = this.curTile(room)!;
-        if (t.kind !== 'tile') return bad('not_allowed');
+        if (!(t.id in room.tileStatus)) return bad('not_allowed');
         // Kachel wieder freigeben, Punkte dieser Kachel verwerfen, Auswahl bleibt beim selben Spieler
         room.tileStatus[t.id] = 'open';
         for (let i = 0; i < t.tasks.length; i++) this.dropEntries(room, `${t.id}#${i}`);
@@ -542,10 +673,42 @@ export class Engine {
         this.afterSubmit(room, c); return ok;
       }
       case 'h.reveal': return this.doReveal(room, c, now);
+      case 'h.judge': {
+        const res = judge(c, !!a.ok); if (!res) return bad('nobody_active');
+        return res === 'reveal' ? this.doReveal(room, c, now) : ok;
+      }
+      case 'h.buzz': return buzzHost(c, a.op, a.pid) ? ok : bad('no_buzzer');
+      case 'h.buzzer': {
+        if (r.stage !== 'intro' || !BUZZER_MODES.includes(c.task.mode)) return bad('wrong_phase');
+        const o = normalizeBuzzer(a.opts); if (!o) return bad('invalid');
+        r.m = { ...(r.m ?? {}), buzzerSet: o }; return ok;
+      }
+      case 'h.mark': {
+        if (r.stage !== 'reveal' || !r.result) return bad('not_revealed');
+        if (c.task.practice) return bad('practice');
+        const pts = Math.trunc(Number(a.points)); if (!c.players.some(p => p.id === a.pid) || !Number.isFinite(pts) || Math.abs(pts) > 2000) return bad('invalid');
+        const key = this.scoreKey(room);
+        room.scoreLog = room.scoreLog.filter(e => !(e.key === key && e.pid === a.pid));
+        if (pts !== 0) this.addEntry(room, key, a.pid, pts, 'Vom Showmaster korrigiert', now, true);
+        this.recompute(room);
+        for (const row of [...(r.result.reveal?.rows ?? []), ...(r.result.reveal?.guesses ?? [])]) if (row.pid === a.pid) { row.points = pts; if ('correct' in row && typeof row.correct === 'boolean') row.correct = pts > 0; row.marked = true; }
+        this.log(room, now, `Bewertung ${c.players.find(p => p.id === a.pid)!.name}: ${pts} Punkte`);
+        return ok;
+      }
+      case 'h.skipPractice': {
+        if (!c.task.practice) return bad('not_allowed');
+        const tile = this.curTile(room)!; let i = r.taskIndex; while (i < tile.tasks.length && tile.tasks[i].practice) i++;
+        if (i < tile.tasks.length) room.round = this.freshRound(tile.id, i, now); else this.finishTile(room, now);
+        return ok;
+      }
       case 'h.next': {
         if (r.stage !== 'reveal') return bad('not_revealed');
         const tile = this.curTile(room)!;
-        if (r.taskIndex + 1 < tile.tasks.length) { room.round = this.freshRound(tile.id, r.taskIndex + 1, now); room.round.stageStartedAt = now; return ok; }
+        const nt = this.nextTask(room, tile, r.taskIndex + 1);
+        if (nt >= 0) {
+          const keep = r.m?.buzzerSet; room.round = this.freshRound(tile.id, nt, now); if (keep) room.round.m = { buzzerSet: keep };       // Buzzer-Wahl gilt für die ganze Runde
+          return ok;
+        }
         this.finishTile(room, now); return ok;
       }
       case 'h.addTime': {
@@ -558,14 +721,15 @@ export class Engine {
       }
       case 'h.restartTask': {
         this.dropEntries(room, this.scoreKey(room)); this.recompute(room);
-        room.round = this.freshRound(r.tileId, r.taskIndex, now, r.attempt + 1);
+        const keep = r.m?.buzzerSet; room.round = this.freshRound(r.tileId, r.taskIndex, now, r.attempt + 1); if (keep) room.round.m = { buzzerSet: keep };
         this.log(room, now, `Aufgabe ${r.taskIndex + 1} wurde neu gestartet`);
         return ok;
       }
       case 'h.skipTask': {
         this.dropEntries(room, this.scoreKey(room)); this.recompute(room);
         const tile = this.curTile(room)!;
-        if (r.taskIndex + 1 < tile.tasks.length) room.round = this.freshRound(tile.id, r.taskIndex + 1, now);
+        const nt = this.nextTask(room, tile, r.taskIndex + 1);
+        if (nt >= 0) { const keep = r.m?.buzzerSet; room.round = this.freshRound(tile.id, nt, now); if (keep) room.round.m = { buzzerSet: keep }; }
         else this.finishTile(room, now);
         return ok;
       }
@@ -602,34 +766,34 @@ export class Engine {
       return MODES[c.task.mode].answered(c, pid);
     };
     const players: PlayerPublic[] = active.map(p => ({
-      id: p.id, name: p.name, avatar: p.avatar,
+      id: p.id, name: p.name, avatar: this.avatarOf(room, p), ...(p.teamId && room.teams ? { teamId: p.teamId } : {}),
       score: hide ? null : p.score, rank: hide ? null : rankOf.get(p.id) ?? null,
       connected: this.liveSet.has(room.code + ':' + p.id),
       answered: answeredFor(p.id), seatReleased: p.released, joinedOrder: p.joinedOrder,
     }));
-        const planStep = room.plan[room.planIdx];
     const view: View = {
       v: 1, seq: room.seq, now,
       room: {
         code: room.code, phase: room.phase, joinOpen: room.joinOpen, showPaused: room.showPaused, sound: room.sound,
         reduced: room.reduced, hideScores: hide,
         act: this.actLabel(room),
-        progress: { tilesPlayed: room.tilesPlayed, tilesTotal: room.flow === 'show' ? room.plan.filter(x => x.startsWith('tile:')).length : room.plan.filter(s => s === 'wall').length + 2 },
+        progress: { tilesPlayed: room.tilesPlayed, tilesTotal: room.flow === 'show' ? room.plan.filter(x => x !== 'board').length : room.plan.filter(s => s === 'wall').length + 2 },
         flow: room.flow ?? 'classic', boardName: this.boardName(room),
         brand: { title: this.bk(room).rules?.showTitle || BRAND_NAME, winner: this.bk(room).rules?.winnerTitle || BRAND_NAME + '-Champion', tagline: this.bk(room).rules?.tagline || undefined, winnerLine: this.bk(room).rules?.winnerLine || undefined },
         liveRank: room.liveRank ?? true, music: room.music ?? { on: false, vol: 25 }, soundTest: room.soundTest ?? 0,
-        ...(room.flow === 'show' ? { agenda: this.agenda(room) } : {}),
+        ...(room.flow === 'show' ? { agenda: this.agenda(room, aud) } : {}),
+        format: room.format ?? 'fixed', auto: { on: !!room.auto?.on, at: room.auto?.on ? room.auto.at ?? null : null },
+        ...(room.teams ? { teams: this.teamViews(room, hide) } : {}),
       },
       players, wall: null, round: null, scoreboard: null, ceremony: null,
     };
-    void planStep;
     if (room.phase === 'wall') {
       const picker = aud.role === 'player' && aud.pid === room.pickerId;
       const blocked = this.blockedTiles(room);
       view.wall = {
-        tiles: this.bk(room).tiles.filter(t => t.kind === 'tile').map<TileView>(t => ({
+        tiles: this.bk(room).tiles.filter(t => t.id in room.tileStatus).map<TileView>(t => ({
           id: t.id, title: t.title, topic: t.topic, icon: t.icon, color: t.color, kind: t.kind, status: room.tileStatus[t.id] ?? 'open', ...(blocked.has(t.id) ? { blocked: true } : {}),
-          ...(room.tileStatus[t.id] === 'played' ? { mode: t.tasks[0].mode } : {}),
+          ...(room.tileStatus[t.id] === 'played' || room.format === 'wall' ? { mode: t.tasks[0].mode } : {}), ...(room.tileWinner?.[t.id] ? { winner: room.tileWinner[t.id] } : {}),
         })),
         pickerId: room.pickerId, pickNo: room.pickNo, pickerMayPick: !!picker,
       };
@@ -640,6 +804,7 @@ export class Engine {
       view.scoreboard = {
         title: room.scoreboard.title, reason: room.scoreboard.reason,
         standings: sorted.map(s => ({ id: s.p.id, score: s.score, prev: room.scoreboard!.prev[s.p.id] ?? 0 })),
+        ...(room.teams ? { teams: (() => { const pv = new Map(this.teamStand(room, id => room.scoreboard!.prev[id] ?? 0).map(t => [t.id, t.score])); return this.teamStand(room, id => sorted.find(s => s.p.id === id)!.score).map(t => ({ ...t, prev: pv.get(t.id) ?? 0 })); })() } : {}),
       };
     }
     if (room.phase === 'ceremony' || room.phase === 'ended') {
@@ -654,6 +819,7 @@ export class Engine {
       view.ceremony = {
         step, steps, stepTitle: titles[Math.min(step, titles.length - 1)],
         standings: aud.role === 'player' && step < steps - 1 ? [] : cur.map((s, i) => ({ id: s.p.id, score: s.score, delta: through > 0 && step <= k ? s.score - (prevScore.get(s.p.id) ?? 0) : 0, place: i + 1 })),
+        ...(room.teams && (aud.role !== 'player' || step === steps - 1) ? { teams: this.teamStand(room, id => cur.find(s => s.p.id === id)!.score).map((t, i) => ({ ...t, place: i + 1 })) } : {}),
       };
     }
     if (aud.role === 'player' && aud.pid) {
@@ -664,7 +830,7 @@ export class Engine {
       view.host = {
         pin: room.hostPin, recoveries: Object.fromEntries(active.map(p => [p.id, p.recovery])), log: room.log.slice(-40), scoreLog: room.scoreLog.slice(-60),
         tilesLeft: Object.entries(room.tileStatus).filter(([, s]) => s === 'open').map(([id]) => id),
-        planNext: this.planNextLabel(room),
+        planNext: this.planNextLabel(room), undo: this.undo.get(room)?.at(-1)?.label ?? null, ...(room.pickRule ? { pickRule: room.pickRule } : {}),
       };
     }
     return view;
@@ -673,19 +839,25 @@ export class Engine {
   liveSet = new Set<string>(); // "ROOM:pid" – von der Verbindungsschicht gepflegt
 
   /** Programm der festen Show (für TV und Showmaster). */
-  agenda(room: Room) {
+  private teamViews(room: Room, hide: boolean): TeamView[] {
+    const st = this.teamStand(room, id => room.players.find(p => p.id === id)?.score ?? 0);
+    return (room.teams ?? []).map(t => { const i = st.findIndex(x => x.id === t.id); return { id: t.id, name: t.name, color: t.color, size: this.active(room).filter(p => p.teamId === t.id).length, score: hide || i < 0 ? null : st[i].score, rank: hide || i < 0 ? null : 1 + st.filter(x => x.score > st[i].score).length }; });
+  }
+  agenda(room: Room, aud?: Audience) {
     const list: NonNullable<View['room']['agenda']> = [];
     room.plan.forEach((s, i) => {
       const state: 'done' | 'now' | 'todo' = room.phase === 'ceremony' || room.phase === 'ended' || i < room.planIdx ? 'done' : i === room.planIdx && room.phase !== 'lobby' && room.phase !== 'intro' ? 'now' : 'todo';
       if (s === 'board') { list.push({ k: 'board', title: this.boardName(room), state }); return; }
+      if (s === 'wall') { list.push({ k: 'round', title: 'Freie Spielwahl', state }); return; }
       const t = s.startsWith('tile:') ? this.tile(room, s.slice(5)) : undefined;
+      if (t && room.format === 'random' && state === 'todo' && t.kind !== 'final' && aud && aud.role !== 'host') { list.push({ k: 'round', title: 'Überraschung', state }); return; }
       if (t) list.push({ k: t.kind === 'tile' ? 'round' : t.kind, title: t.title, icon: t.icon, mode: t.tasks[0]?.mode, tasks: t.tasks.filter(x => !x.practice).length, state });
     });
     return list;
   }
   private roundNumber(room: Room, idx: number): { n: number; of: number } {
     let n = 0, of = 0;
-    room.plan.forEach((_, i) => { if (this.stepKind(room, i) === 'round') { of++; if (i <= idx) n++; } });
+    room.plan.forEach((_, i) => { if (['round', 'wall'].includes(this.stepKind(room, i)!)) { of++; if (i <= idx) n++; } });
     return { n, of };
   }
   private actLabel(room: Room): string {
@@ -736,12 +908,17 @@ export class Engine {
     // Fragetext/Daten erst nach dem Start der Aufgabe
     const data = r.stage === 'intro' ? { preview: true } : mode.view(c, aud);
     const reveal = r.stage === 'reveal' ? this.revealView(r.result?.reveal, aud) : null;
+    const buzzer = buzzView(c, aud); let results: Record<string, number> | undefined;
+    if (r.stage === 'reveal') {
+      const key = this.scoreKey(room); results = Object.fromEntries(c.players.map(p => [p.id, 0]));
+      for (const e of c.task.practice ? (r.result?.shown ?? []).map(x => ({ pid: x.pid, v: x.delta })) : room.scoreLog.filter(x => x.key === key).map(x => ({ pid: x.pid, v: x.applied }))) if (e.pid in results) results[e.pid] += e.v;
+    }
     return {
       rid: `${tile.id}#${r.taskIndex}#${r.attempt}`, tileId: tile.id, title: tile.title, topic: tile.topic, icon: tile.icon, color: tile.color, mode: c.task.mode, kind: tile.kind,
       blurb: tile.blurb, taskIndex: r.taskIndex, taskCount: tile.tasks.length, practice: !!c.task.practice,
       scoredIndex: c.task.practice ? 0 : tile.tasks.slice(0, r.taskIndex + 1).filter(x => !x.practice).length, scoredCount: tile.tasks.filter(x => !x.practice).length, stage: r.stage,
       deadline: r.deadline, pausedLeft: r.pausedLeft, stageSeconds: r.stageSeconds,
-      points: c.task.mode === 'unique' && c.rules?.uniquePoints ? c.rules.uniquePoints : mode.maxPoints(c.task), data, reveal,
+      points: c.task.mode === 'unique' && c.rules?.uniquePoints ? c.rules.uniquePoints : mode.maxPoints(c.task), data, reveal, ...(buzzer ? { buzzer } : {}), ...(results ? { results } : {}),
       ...(aud.role === 'host' && r.stage === 'intro' && mode.propose ? { assign: mode.propose(c) ?? undefined } : {}),
     };
   }
@@ -752,8 +929,10 @@ export class Engine {
     let uri: string | undefined;
     if (t.mode === 'pixel') { const m = /^l([0-4])$/.exec(name); if (m && (done || Number(m[1]) <= (c.round.m?.level ?? 0))) uri = t.levels[Number(m[1])]; }
     else if (t.mode === 'sound') { if (name === 'a1' && c.round.stage !== 'intro') uri = t.audio; else if (name === 'a2' && c.round.stage !== 'intro' && ((c.round.m?.phase ?? 0) >= 1 || done)) uri = t.audio2 ?? t.audio; }
+    else if (t.mode === 'hilo') uri = hiloImage(t, c.round.m, done, name);
     const mm = uri ? /^data:([a-z0-9.+\/-]+);base64,(.+)$/i.exec(uri) : null;
     return mm ? { mime: mm[1], data: Buffer.from(mm[2], 'base64') } : null;
   }
   private revealView(rev: any, _aud: Audience) { return rev ?? null; }
 }
+

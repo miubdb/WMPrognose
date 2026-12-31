@@ -31,9 +31,9 @@ function game(n: number, book: Book = BOOK) {
 }
 const data = (g: ReturnType<typeof game>, w: 'host' | 'tv' | number = 'host') => g.view(w).round!.data;
 
-test('17 aktive reguläre Spielmodi, alle verschieden, alle in der Spieleliste; Testpaket veröffentlicht und alle Aufgaben gültig', () => {
-  assert.equal(ACTIVE_MODES.length, 17); assert.equal(new Set(ACTIVE_MODES).size, 17); assert.ok(!ACTIVE_MODES.includes('codebreak' as any));
-  for (const m of ACTIVE_MODES) assert.ok(GAMES.some(g => g.mode === m), m); assert.equal(GAMES.filter(g => g.kind === 'Spiel').length, 17);
+test('18 aktive reguläre Spielmodi, alle verschieden, alle in der Spieleliste; Testpaket veröffentlicht und alle Aufgaben gültig', () => {
+  assert.equal(ACTIVE_MODES.length, 18); assert.equal(new Set(ACTIVE_MODES).size, 18); assert.ok(!ACTIVE_MODES.includes('codebreak' as any));
+  for (const m of ACTIVE_MODES) assert.ok(GAMES.some(g => g.mode === m), m); assert.equal(GAMES.filter(g => g.kind === 'Spiel').length, 18);
   const modes = new Set(BOOK.tiles.flatMap(t => t.tasks.map(x => x.mode))); for (const m of ['pixel', 'duel', 'arena', 'sound', 'timeline', 'panic', 'impostor']) assert.ok(modes.has(m as any), m);
   for (const t of BOOK.tiles.filter(x => x.kind === 'tile')) { assert.ok(t.tasks.length >= 3, t.title); for (const k of t.tasks) assert.deepEqual(validateTask(normalizeTask(k)), [], t.title + ': ' + (k as any).prompt); }
   assert.ok(CS.listPublished().some(p => p.id === 'show-modes'));
