@@ -9,7 +9,7 @@ import { QR, remaining, useBaseUrl, useTick } from '../ui/widgets';
 import { gameName, nameOf, rulesOf } from '../tv/meta';
 import { TEAM_COLORS } from '../tv/Pods';
 import { nameOfPid, Wait } from '../phone/parts';
-import { Check, HostLogin, PICK_RULES, Seg, type HostSession } from './Login';
+import { Check, HostLogin, pinFromHash, PICK_RULES, Seg, type HostSession } from './Login';
 import { Review } from './Review';
 import '../phone/phone.css';
 import './host.css';
@@ -20,11 +20,14 @@ interface Ctx { view: View; run: Run; busy: boolean; serverNow: () => number }
 const ERR: Record<string, string> = { review_needed: 'Prüf zuerst die offenen Antworten.', no_players: 'Es ist noch niemand da.', nothing_to_undo: 'Hier gibt es nichts zurückzunehmen.', paused: 'Die Show ist pausiert.', network: 'Keine Verbindung zum Laptop.', practice: 'In der Proberunde gibt es keine Punkte.' };
 
 export function Host({ code }: { code?: string }) {
-  const [sess, setSess] = useState<HostSession | null>(() => { const s = store.get<HostSession>(SK); return s && (!code || s.code === code) && !new URLSearchParams(location.search).has('abend') ? s : null; });
+  const [sess, setSess] = useState<HostSession | null>(() => { const s = store.get<HostSession>(SK); return s && !pinFromHash() && (!code || s.code === code) && !new URLSearchParams(location.search).has('abend') ? s : null; });
+  /* QR-Code vom Laptop gescannt: neu anmelden, auch wenn hier noch eine alte Anmeldung liegt */
   if (!sess) return <HostLogin code={code} onSession={s => { store.set(SK, s); if (location.search) history.replaceState(null, '', '/host'); setSess(s); }} />;
   return <Panel key={sess.key} sess={sess} onLeave={() => { store.del(SK); setSess(null); }} />;
 }
-type Sheet = null | { k: 'more' } | { k: 'people' } | { k: 'player'; pid: string } | { k: 'tv' };
+type Sheet = null | { k: 'more' } | { k: 'people' } | { k: 'player'; pid: string } | { k: 'tv' } | { k: 'link' };
+/** Nur ein Gerät mit Maus (der Laptop) zeigt den Showmaster-Code; der Fernseher bekommt die PIN vom Server gar nicht erst. */
+const isLaptop = () => matchMedia('(hover:hover) and (pointer:fine)').matches;
 
 function Panel({ sess, onLeave }: { sess: HostSession; onLeave: () => void }) {
   const { view, conn, act, serverNow } = useGame('host', sess.code, sess.key), [busy, setBusy] = useState(false), [toast, setToast] = useState(''), [sheet, setSheet] = useState<Sheet>(null), lock = useRef(false); useWakeLock(true);
@@ -32,9 +35,9 @@ function Panel({ sess, onLeave }: { sess: HostSession; onLeave: () => void }) {
   const run: Run = async a => { if (lock.current) return false; lock.current = true; setBusy(true); const r = await act(a); lock.current = false; setBusy(false); if (!r.ok) setToast(ERR[r.err ?? ''] ?? 'Das geht gerade nicht.'); return r.ok; };
   if (conn === 'denied' || conn === 'kicked') return <div className="ph hs"><Wait icon="lock" t={conn === 'kicked' ? 'Ein anderes Gerät führt jetzt durch die Show' : 'Diese Show gibt es nicht mehr'} /><div className="ask-f"><button className="p-btn" onClick={onLeave}>Neu anmelden</button></div></div>;
   if (!view) return <div className="ph hs"><Wait icon="wifi" t="Verbinde …" s={`Raum ${sess.code}`} /></div>;
-  const c: Ctx = { view, run, busy, serverNow }, ph = view.room.phase, r = view.round, paused = view.room.showPaused;
+  const c: Ctx = { view, run, busy, serverNow }, ph = view.room.phase, r = view.round, paused = view.room.showPaused, live = ph !== 'lobby' && ph !== 'ended';
   return <div className="ph hs">
-    <header className="p-top"><div className="h-act"><b>{ph === 'round' && r ? gameName(r) : ph === 'lobby' ? `Raum ${view.room.code}` : view.room.act}</b><small>{ph === 'round' && r ? `${r.practice ? 'Proberunde' : `Frage ${r.scoredIndex} von ${r.scoredCount}`} · ${view.room.act}` : ph === 'lobby' ? `${view.players.length} Spieler` : ''}</small></div><span className="sp" />{ph === 'round' && r && <Clock r={r} serverNow={serverNow} />}<button type="button" className="p-ic" aria-label="Spieler und Punkte" onClick={() => setSheet({ k: 'people' })}><Icon n="users" /></button><button type="button" className="p-ic" aria-label="Mehr" onClick={() => setSheet({ k: 'more' })}><Icon n="more" /></button></header>
+    <header className="p-top"><div className="h-act"><b>{ph === 'round' && r ? gameName(r) : ph === 'lobby' ? `Raum ${view.room.code}` : view.room.act}</b><small>{ph === 'round' && r ? `${r.practice ? 'Proberunde' : `Frage ${r.scoredIndex} von ${r.scoredCount}`} · ${view.room.act}` : ph === 'lobby' ? `${view.players.length} Spieler` : ''}</small></div><span className="sp" />{ph === 'round' && r && <Clock r={r} serverNow={serverNow} />}{!live && <button type="button" className="p-ic" aria-label="Spieler und Punkte" onClick={() => setSheet({ k: 'people' })}><Icon n="users" /></button>}<button type="button" className="p-ic" aria-label="Mehr" onClick={() => setSheet({ k: 'more' })}><Icon n="more" /></button></header>
     {conn !== 'online' && <p className="p-conn" role="status">Verbindung wird wiederhergestellt …</p>}
     {paused ? <div className="ask"><Wait icon="pause" t="Show pausiert" s="Alle Uhren stehen still." /><Foot c={c} main={{ t: 'Show fortsetzen', a: { k: 'h.showPause', paused: false } }} /></div>
       : ph === 'lobby' ? <Lobby c={c} open={setSheet} /> : ph === 'intro' ? <Simple c={c} icon="users" t="Vorstellung läuft" s="Die Spieler werden auf dem Fernseher vorgestellt." main={{ t: 'Zum ersten Spiel', a: { k: 'h.introDone' } }} />
@@ -42,9 +45,10 @@ function Panel({ sess, onLeave }: { sess: HostSession; onLeave: () => void }) {
       : ph === 'ceremony' ? <Simple c={c} icon="cup" t={view.ceremony!.stepTitle} s={`Siegerehrung, Schritt ${view.ceremony!.step + 1} von ${view.ceremony!.steps}`} main={view.ceremony!.step < view.ceremony!.steps - 1 ? { t: 'Weiter', a: { k: 'h.ceremonyNext' } } : { t: 'Show beenden', a: { k: 'h.end' } }} />
       : ph === 'ended' ? <div className="ask"><Wait icon="check" t="Das war’s!" s="Danke fürs Moderieren. Der Endstand bleibt auf dem Fernseher stehen." /><Foot c={c}><button className="p-btn sec" onClick={onLeave}>Neue Show vorbereiten</button></Foot></div>
       : r ? <Round key={r.tileId} c={c} r={r} /> : null}
+    {live && <Quick c={c} points={() => setSheet({ k: 'people' })} say={setToast} />}
     {toast && <div className="h-toast" role="alert">{toast}</div>}
-    {sheet && <div className="h-sheet" role="dialog" aria-modal="true"><div className="h-sh"><b>{sheet.k === 'more' ? 'Mehr' : sheet.k === 'tv' ? 'Fernseher verbinden' : 'Spieler und Punkte'}</b><button type="button" className="p-ic" aria-label="Schließen" onClick={() => setSheet(null)}><Icon n="x" /></button></div>
-      {sheet.k === 'more' ? <More c={c} close={() => setSheet(null)} open={setSheet} onLeave={onLeave} /> : sheet.k === 'tv' ? <TvSheet code={view.room.code} /> : sheet.k === 'player' ? <PlayerSheet key={sheet.pid} c={c} pid={sheet.pid} back={() => setSheet({ k: 'people' })} /> : <div className="ask-b"><People c={c} onPick={pid => setSheet({ k: 'player', pid })} />{!view.players.length && <p className="ask-h">Noch ist niemand da.</p>}</div>}</div>}
+    {sheet && <div className="h-sheet" role="dialog" aria-modal="true"><div className="h-sh"><b>{sheet.k === 'more' ? 'Mehr' : sheet.k === 'tv' ? 'Fernseher verbinden' : sheet.k === 'link' ? 'Showmaster-Handy verbinden' : 'Spieler und Punkte'}</b><button type="button" className="p-ic" aria-label="Schließen" onClick={() => setSheet(null)}><Icon n="x" /></button></div>
+      {sheet.k === 'more' ? <More c={c} close={() => setSheet(null)} open={setSheet} onLeave={onLeave} /> : sheet.k === 'tv' ? <TvSheet code={view.room.code} /> : sheet.k === 'link' ? <LinkSheet code={view.room.code} pin={view.host?.pin ?? ''} /> : sheet.k === 'player' ? <PlayerSheet key={sheet.pid} c={c} pid={sheet.pid} back={() => setSheet({ k: 'people' })} /> : <div className="ask-b"><People c={c} onPick={pid => setSheet({ k: 'player', pid })} />{!view.players.length && <p className="ask-h">Noch ist niemand da.</p>}</div>}</div>}
   </div>;
 }
 function Clock({ r, serverNow }: { r: RoundView; serverNow: () => number }) { useTick(200); const s = remaining(r, serverNow); if (s === null || r.stage === 'reveal' || r.stage === 'intro') return null; return <b className={`p-time ${s <= 5 && r.pausedLeft === null ? 'hot' : ''} ${r.pausedLeft !== null ? 'stop' : ''}`}>{s}</b>; }
@@ -57,7 +61,7 @@ function Foot({ c, main, children }: { c: Ctx; main?: Step; children?: ReactNode
   useEffect(() => { setReady(false); const t = setTimeout(() => setReady(true), 450); return () => clearTimeout(t); }, [key]);
   const left = au?.on && au.at ? Math.max(0, Math.ceil((au.at - serverNow()) / 1000)) : null;
   return <div className="ask-f">{children}{main && <button type="button" className="p-btn h-main" disabled={busy || main.off || !ready} onClick={() => (main.do ? main.do() : main.a && run(main.a))}><span>{main.t}{main.s && <small>{main.s}</small>}</span>{left !== null && !main.off && <i>{left}</i>}</button>}
-    {(view.host?.undo || left !== null) && <div className="h-row">{view.host?.undo && <button type="button" className="h-sm" disabled={busy} onClick={() => run({ k: 'h.undo' })}><Icon n="undo" /><span>Rückgängig: {view.host.undo}</span></button>}{left !== null && <button type="button" className="h-sm" disabled={busy} onClick={() => run({ k: 'h.hold' })}><Icon n="pause" /><span>Anhalten</span></button>}</div>}</div>;
+    {left !== null && <div className="h-row"><button type="button" className="h-sm" disabled={busy} onClick={() => run({ k: 'h.hold' })}><Icon n="pause" /><span>Automatik anhalten</span></button></div>}</div>;
 }
 function Simple({ c, icon, t, s, main }: { c: Ctx; icon: string; t: string; s?: string; main: Step }) { return <div className="ask"><Wait icon={icon} t={t} s={s} /><Foot c={c} main={main} /></div>; }
 
@@ -71,6 +75,7 @@ function Lobby({ c, open }: { c: Ctx; open: (s: Sheet) => void }) {
     <Seg label="Wertung" v={teams?.length ?? 0} set={(n: number) => run({ k: 'h.teams', n })} o={[{ id: 0, t: 'Einzeln' }, { id: 2, t: '2 Teams' }, { id: 3, t: '3 Teams' }, { id: 4, t: '4 Teams' }]} />
     {teams && view.players.length > 0 && <p className="ask-h">Tippe auf einen Spieler, um das Team zu wechseln.</p>}
     {teams && <div className="h-f"><span>Teamnamen</span><div className="h-teams">{teams.map(t => <TeamName key={t.id} t={t} save={name => run({ k: 'h.teamName', teamId: t.id, name })} />)}</div></div>}
+    {isLaptop() && <button type="button" className="p-btn sec" onClick={() => open({ k: 'link' })}><Icon n="phone" /> Showmaster-Handy verbinden</button>}
     <button type="button" className="p-btn sec" onClick={() => open({ k: 'tv' })}><Icon n="tv" /> Fernseher verbinden</button></div>
     <Foot c={c} main={{ t: 'Show starten', s: view.players.length ? undefined : 'Es ist noch niemand da', off: !view.players.length, a: { k: 'h.startShow' } }} /></div>;
 }
@@ -79,6 +84,26 @@ function TeamName({ t, save }: { t: { id: string; name: string; color: number };
   const [v, setV] = useState(t.name); useEffect(() => setV(t.name), [t.name]);
   const done = () => { const n = v.trim(); if (!n) setV(t.name); else if (n !== t.name) void save(n); };
   return <input className="p-in" aria-label={`Name von ${t.name}`} value={v} maxLength={14} enterKeyHint="done" style={{ borderColor: TEAM_COLORS[t.color] }} onChange={e => setV(e.target.value)} onBlur={done} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
+}
+/** Schnellzugriff während der Show. Überspringen braucht einen zweiten Tipp und lässt sich zurücknehmen. */
+function Quick({ c, points, say }: { c: Ctx; points: () => void; say: (t: string) => void }) {
+  const { view, run, busy } = c, R = view.room, r = R.phase === 'round' && !R.showPaused ? view.round : null, u = view.host?.undo, [ask, setAsk] = useState('');
+  useEffect(() => { if (!ask) return; const t = setTimeout(() => setAsk(''), 3500); return () => clearTimeout(t); }, [ask]); useEffect(() => setAsk(''), [r?.rid]);
+  const sure = (k: string, a: Action) => { if (ask === k) { setAsk(''); void run(a); } else setAsk(k); };
+  const B = (k: string, i: string, t: string, l: string, on: () => void, off = false) => <button key={k} type="button" aria-label={ask === k ? `${l}: noch einmal tippen` : l} className={ask === k ? 'sure' : ''} disabled={busy || off} onClick={on}><Icon n={i} /><span>{ask === k ? 'Sicher?' : t}</span></button>;
+  return <nav className="h-quick" aria-label="Schnellzugriff">
+    {B('pause', R.showPaused ? 'play' : 'pause', R.showPaused ? 'Fortsetzen' : 'Pause', R.showPaused ? 'Show fortsetzen' : 'Pause machen', () => void run({ k: 'h.showPause', paused: !R.showPaused }))}
+    {B('pts', 'pts', 'Punkte', 'Spieler und Punkte', points)}
+    {B('undo', 'undo', 'Zurück', u ? `Rückgängig: ${u}` : 'Rückgängig', () => void run({ k: 'h.undo' }).then(ok => { if (ok) say(`Rückgängig: ${u}`); }), !u || R.showPaused)}
+    {B('q', 'skip', 'Frage', 'Frage überspringen', () => sure('q', { k: 'h.skipTask' }), !r)}
+    {B('g', 'dice', 'Spiel', 'Nächstes Spiel', () => sure('g', { k: 'h.skipTile' }), !r)}
+    {B('snd', R.sound ? 'vol' : 'mute', R.sound ? 'Ton an' : 'Ton aus', R.sound ? 'Ton ausschalten' : 'Ton einschalten', () => void run({ k: 'h.sound', on: !R.sound }))}</nav>;
+}
+/** Die PIN steht hinter dem #: Browser schicken diesen Teil nie über das Netz. */
+function LinkSheet({ code, pin }: { code: string; pin: string }) {
+  const nb = useBaseUrl(); if (!isLaptop()) return <div className="ask-b"><p className="ask-h">Diesen Code zeigt nur der Laptop an.</p></div>;
+  return <div className="ask-b"><p className="h-warn">Nur für dich. Achte darauf, dass dieses Fenster gerade nicht auf dem Fernseher zu sehen ist.</p>
+    {!nb.ready ? <p className="ask-h">Moment …</p> : !nb.base ? <p className="h-warn">Der Laptop ist mit keinem Netzwerk verbunden. Verbinde ihn zuerst mit dem WLAN.</p> : <div className="h-join"><QR text={`${nb.base}/host/${code}#pin=${pin}`} size={220} /><p>Mit deinem Handy scannen. Danach führst du die Show von dort, dieses Fenster hier meldet sich ab.</p></div>}</div>;
 }
 function TvSheet({ code }: { code: string }) {
   const nb = useBaseUrl(), url = `${nb.base || location.origin}/tv/${code}`;
@@ -169,14 +194,14 @@ function Sure({ t, sure, onYes, icon }: { t: string; sure: string; onYes: () => 
 function More({ c, close, open, onLeave }: { c: Ctx; close: () => void; open: (s: Sheet) => void; onLeave: () => void }) {
   const { view, run } = c, R = view.room, r = R.phase === 'round' ? view.round : null, go = async (a: Action) => { if (await run(a)) close(); }, It = ({ i, t, on }: { i: string; t: string; on: () => void }) => <button type="button" className="h-item" onClick={on}><Icon n={i} /><span>{t}</span></button>;
   return <div className="ask-b">
-    {R.phase !== 'lobby' && R.phase !== 'ended' && <It i="pause" t={R.showPaused ? 'Show fortsetzen' : 'Pause machen'} on={() => void go({ k: 'h.showPause', paused: !R.showPaused })} />}
-    {r && <><It i="undo" t="Frage neu starten" on={() => void go({ k: 'h.restartTask' })} /><It i="skip" t="Frage überspringen" on={() => void go({ k: 'h.skipTask' })} /><It i="skip" t="Ganze Runde überspringen" on={() => void go({ k: 'h.skipTile' })} />{R.format === 'wall' || R.flow !== 'show' ? r.kind === 'tile' && <It i="wall" t="Zurück zur Spielwand" on={() => void go({ k: 'h.backToWall' })} /> : null}</>}
-    <Check on={!!R.auto?.on} set={on => void run({ k: 'h.auto', on })} t="Automatisch weiterschalten" /><Check on={R.sound} set={on => void run({ k: 'h.sound', on })} t="Ton" /><Check on={!!R.music?.on} set={on => void run({ k: 'h.music', on })} t="Hintergrundmusik" />
+    {r && <><It i="undo" t="Frage neu starten" on={() => void go({ k: 'h.restartTask' })} />{R.format === 'wall' || R.flow !== 'show' ? r.kind === 'tile' && <It i="wall" t="Zurück zur Spielwand" on={() => void go({ k: 'h.backToWall' })} /> : null}</>}
+    <Check on={!!R.auto?.on} set={on => void run({ k: 'h.auto', on })} t="Automatisch weiterschalten" />{R.phase === 'lobby' && <Check on={R.sound} set={on => void run({ k: 'h.sound', on })} t="Ton" />}<Check on={!!R.music?.on} set={on => void run({ k: 'h.music', on })} t="Hintergrundmusik" />
     {R.music?.on && <label className="h-f"><span>Lautstärke der Musik</span><input type="range" min={0} max={100} step={5} value={R.music.vol} onChange={e => void run({ k: 'h.music', vol: Number(e.target.value) })} /></label>}
     <Check on={!R.reduced} set={on => void run({ k: 'h.reduced', on: !on })} t="Animationen" /><Check on={!!R.liveRank} set={on => void run({ k: 'h.liveRank', on })} t="Punkte unten am Fernseher" />
     {R.format === 'wall' && <Seg label="Wer darf wählen?" v={view.host?.pickRule ?? 'turns'} set={(rule: any) => void run({ k: 'h.pickRule', rule })} o={PICK_RULES} />}
     <It i="vol" t="Testton abspielen" on={() => void run({ k: 'h.soundTest' })} /><It i="tv" t="Fernseher verbinden" on={() => open({ k: 'tv' })} />
     {R.agenda && <details className="h-det"><summary>Ablauf</summary><ol className="h-ag">{R.agenda.map((a, i) => <li key={i} className={a.state}><Icon n={a.state === 'done' ? 'check' : a.k === 'board' ? 'list' : a.mode ?? 'quest'} />{a.k === 'board' ? R.boardName ?? 'Zwischenstand' : a.title}</li>)}</ol></details>}
+    {isLaptop() && R.phase !== 'ended' && <It i="phone" t="Showmaster-Handy verbinden" on={() => open({ k: 'link' })} />}
     <details className="h-det"><summary>Showmaster-Gerät wechseln</summary><p className="ask-h">Auf dem neuen Gerät /host öffnen und „Laufende Show übernehmen“ wählen.</p><p className="h-prev"><span>Raum {R.code}</span><b>PIN {view.host?.pin}</b></p></details>
     <details className="h-det"><summary>Protokoll</summary><ul className="h-log">{view.host?.log.slice().reverse().map((l, i) => <li key={i}><time>{new Date(l.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time> {l.text}</li>)}</ul></details>
     {R.phase !== 'ended' && <Sure icon="x" t="Show beenden" sure="Show wirklich beenden?" onYes={() => go({ k: 'h.end' })} />}<Sure icon="back" t="Dieses Gerät abmelden" sure="Wirklich abmelden?" onYes={onLeave} /></div>;

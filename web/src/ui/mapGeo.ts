@@ -35,7 +35,7 @@ function makeProjection(kind: MapKind): GeoProjection {
   const poly: any = { type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [(x0 + x1) / 2, y1], [(x0 + x1) / 2, y0], [x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2]] } };
   const proj = kind === 'world' ? geoNaturalEarth1() : kind === 'europe' ? geoConicConformal().rotate([-12, 0]).parallels([40, 62]) : geoMercator();
   proj.fitExtent([[10, 10], [W - 10, H - 10]], poly);
-  if (kind !== 'world') proj.clipExtent([[-60, -60], [W + 60, H + 60]]);
+  if (kind !== 'world') proj.clipExtent([[-W, -60], [2 * W, H + 60]]);   // seitlich großzügig: am Fernseher ist das Kartenfeld viel breiter als die Karte
   return proj;
 }
 

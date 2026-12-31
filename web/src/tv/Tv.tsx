@@ -22,7 +22,7 @@ export function Tv({ code }: { code: string }) {
   useEffect(() => { if (view) setSoundEnabled(view.room.sound); }, [view?.room.sound]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastTest = useRef<number | null>(null);
   useEffect(() => { const v = view?.room.soundTest; if (v === undefined) return; if (lastTest.current === null) { lastTest.current = v; return; } if (v !== lastTest.current) { lastTest.current = v; testTone(); } }, [view?.room.soundTest]);
-  useEffect(() => { setMusic(!!view?.room.music?.on && started && !view?.room.showPaused, view?.room.music?.vol ?? 25); }, [view?.room.music?.on, view?.room.music?.vol, view?.room.sound, view?.room.showPaused, started]);
+  useEffect(() => { setMusic(!!view?.room.music?.on && view.room.sound && started && !view?.room.showPaused, view?.room.music?.vol ?? 25); }, [view?.room.music?.on, view?.room.music?.vol, view?.room.sound, view?.room.showPaused, started]);
   useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === 'k' || e.key === 'K') setSetup(s => !s); if (e.key === 'f' || e.key === 'F') goFull(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
   useSounds(view, started);
   const tint = view?.round && view.room.phase === 'round' ? META[view.round.mode]?.tint : undefined;

@@ -1,5 +1,6 @@
 // Vorschau einer Frage mit der echten Spiel-Engine und den echten Bildschirmen (Fernseher und Handy). Es wird kein Raum angelegt.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { BuzzerOpts, View } from '../../../shared/types';
 import { TvStill } from '../tv/Tv';
 import { PhoneRound } from '../phone/Modes';
@@ -24,6 +25,17 @@ function Steps({ frames, i, set }: { frames: Frame[]; i: number; set: (i: number
   return <div className="psteps"><button className="iconbtn" aria-label="Vorheriger Schritt" disabled={i === 0} onClick={() => set(i - 1)}><Icon n="back" /></button><span aria-live="polite"><b>{short(frames[i].label)}</b> <small>{i + 1} von {frames.length}</small></span><button className="iconbtn" aria-label="Nächster Schritt" disabled={i === frames.length - 1} onClick={() => set(i + 1)}><Icon n="play" /></button></div>;
 }
 
+/** Klick auf den Fernseher zeigt ihn so groß wie das Fenster. Esc schließt nur die große Ansicht, Pfeiltasten blättern. */
+function BigTv({ frames, i, set }: { frames: Frame[]; i: number; set: (i: number) => void }) {
+  const [on, setOn] = useState(false), cur = useRef(i); cur.current = i;
+  useEffect(() => {
+    if (!on) return; const k = (e: KeyboardEvent) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (e.key !== 'Escape' && !d) return; e.preventDefault(); e.stopImmediatePropagation(); if (!d) setOn(false); else set(Math.max(0, Math.min(frames.length - 1, cur.current + d))); };
+    window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true);
+  }, [on, frames, set]);
+  return <><button type="button" className="tvzoom" aria-label="Fernsehbild groß anzeigen" onClick={() => setOn(true)}><TvStill view={frames[i].tv} /><span><Icon n="full" />Groß anzeigen</span></button>
+    {on && createPortal(<div className="ad bigtv" role="dialog" aria-modal="true" aria-label="Fernsehbild"><div className="bigbar"><Steps frames={frames} i={i} set={set} /><button className="iconbtn" autoFocus aria-label="Schließen" onClick={() => setOn(false)}><Icon n="x" /></button></div><div className="bigbox"><TvStill view={frames[i].tv} /></div></div>, document.body)}</>;
+}
+
 /** Läuft neben dem Frageneditor mit und bleibt beim zuletzt gültigen Stand, solange noch etwas fehlt. */
 export function LivePreview({ task, problems }: { task: any; problems: string[] }) {
   const ok = problems.length === 0, last = useRef<any>(null); if (ok) last.current = task;
@@ -33,7 +45,7 @@ export function LivePreview({ task, problems }: { task: any; problems: string[] 
 function LiveFrames({ task, stale }: { task: any; stale: boolean }) {
   const { res, err } = useFrames(task, undefined, 450), [i, setI] = useState(1), frames: Frame[] = res?.frames ?? [], f = frames[Math.min(i, frames.length - 1)];
   if (!f) return <div className="livewait"><p>{err || 'Vorschau wird erstellt …'}</p></div>;
-  return <div className={stale ? 'stale' : ''}><Steps frames={frames} i={Math.min(i, frames.length - 1)} set={setI} /><TvStill view={f.tv} /><Phone f={f} /></div>;
+  return <div className={stale ? 'stale' : ''}><Steps frames={frames} i={Math.min(i, frames.length - 1)} set={setI} /><BigTv frames={frames} i={Math.min(i, frames.length - 1)} set={setI} /><Phone f={f} /></div>;
 }
 
 /** Fragen in Ruhe durchspielen: Schritt für Schritt, auf Wunsch gleich mehrere hintereinander. */
@@ -45,7 +57,7 @@ export function Preview({ items, start = 0, onClose }: { items: PreviewItem[]; s
       {!last ? <button className="btn primary" disabled={!f} onClick={() => setI(i + 1)}>Weiter</button> : n < items.length - 1 ? <button className="btn primary" onClick={() => go(1)}>Nächste Frage</button> : <button className="btn primary" onClick={onClose}>Fertig</button>}</>}>
       {err && <p className="bad" role="alert">{err}</p>}{!f && !err && !res && <p className="mut">Vorschau wird erstellt …</p>}
       {res && !res.ok && <div className="todo"><b>Die Frage ist noch nicht vollständig</b><ul>{res.problems.map((p: string) => <li key={p}>{p}</li>)}</ul></div>}
-      {f && <><Steps frames={frames} i={Math.min(i, frames.length - 1)} set={setI} /><div className="prevgrid"><div><TvStill view={f.tv} />
+      {f && <><Steps frames={frames} i={Math.min(i, frames.length - 1)} set={setI} /><div className="prevgrid"><div><BigTv frames={frames} i={Math.min(i, frames.length - 1)} set={setI} />
         {last && <table className="pts"><tbody>{res.scores.map((s: any) => <tr key={s.name}><td>{s.name}</td><td>{s.points > 0 ? '+' : ''}{s.points}</td><td>{s.label}</td></tr>)}</tbody></table>}</div><Phone f={f} /></div>
         <p className="mut">Vier erfundene Mitspieler geben Beispielantworten: Anna sehr gut, Ben mittel, Cem schwach, Dana gar nicht.</p></>}
     </Dialog>

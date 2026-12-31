@@ -1,5 +1,5 @@
 // Raum erstellen: Spieleabend, Showformat, Teams – mehr Entscheidungen sind nicht nötig.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PickRule, ShowFormat } from '../../../shared/types';
 import { api } from '../net';
 import { Brand } from '../ui/Brand';
@@ -14,9 +14,12 @@ export const FORMATS: { id: ShowFormat; icon: string; t: string; d: string }[] =
 ];
 export const PICK_RULES: { id: PickRule; t: string }[] = [{ id: 'turns', t: 'Reihum' }, { id: 'last', t: 'Letzter Platz wählt' }, { id: 'winner', t: 'Sieger der Runde wählt' }];
 
+/** PIN aus dem Showmaster-QR-Code (…/host/CODE#pin=123456). */
+export const pinFromHash = () => /^#pin=(\d{6})$/.exec(location.hash)?.[1] ?? '';
 export function HostLogin({ code, onSession }: { code?: string; onSession: (s: HostSession) => void }) {
   const [packs, setPacks] = useState<Pack[] | null>(null), [pack, setPack] = useState(''), [format, setFormat] = useState<ShowFormat>('fixed'), [rule, setRule] = useState<PickRule>('turns'), [teams, setTeams] = useState(0), [auto, setAuto] = useState(false), [prac, setPrac] = useState(true);
-  const [pw, setPw] = useState(''), [askPw, setAskPw] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [join, setJoin] = useState(!!code), [rc, setRc] = useState(code ?? ''), [pin, setPin] = useState('');
+  const [pw, setPw] = useState(''), [askPw, setAskPw] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [join, setJoin] = useState(!!code), [rc, setRc] = useState(code ?? ''), [pin, setPin] = useState(pinFromHash), scanned = useRef(!!pin);
+  useEffect(() => { if (!scanned.current) return; scanned.current = false; history.replaceState(null, '', location.pathname); void login(); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const load = () => api('/api/packs').then(r => { if (!r.ok) return setErr('Der Laptop antwortet nicht. Läuft JANIQUIZITION noch?'); setErr(''); const l = r.data as Pack[], q = new URLSearchParams(location.search).get('abend'); setPacks(l); setPack(p => p || (l.find(x => x.id === q) ?? l.find(x => x.show) ?? l[0])?.id || ''); }); void load(); }, []);
   useEffect(() => { const p = packs?.find(x => x.id === pack); if (p) { setFormat(p.format ?? 'fixed'); setTeams(p.teams ?? 0); } }, [packs, pack]);      // Vorauswahl aus der Vorbereitung
   const cur = packs?.find(p => p.id === pack), fixedOnly = !!cur && cur.show === false;

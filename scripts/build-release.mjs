@@ -9,7 +9,9 @@ import { join } from 'node:path';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const NODE_VERSION = process.env.NODE_VERSION || (await (await fetch('https://nodejs.org/dist/index.json')).json()).find(x => x.lts).version;   // neueste LTS
-const OUT = 'release-out', STAGE = join(OUT, 'JANIQUIZITION'), CACHE = join(OUT, '.cache');
+// --test: eigener Ordner und Dateiname, damit eine Testversion nie eine bestehende Installation überschreibt
+const TEST = process.argv.includes('--test'), DIR = TEST ? 'JANIQUIZITION-Testversion' : 'JANIQUIZITION', ZIP = TEST ? 'JANIQUIZITION-Testversion-Windows.zip' : 'JANIQUIZITION-Windows.zip', VERSION = pkg.version + (TEST ? '-test' : '');
+const OUT = 'release-out', STAGE = join(OUT, DIR), CACHE = join(OUT, '.cache');
 rmSync(STAGE, { recursive: true, force: true }); mkdirSync(STAGE, { recursive: true }); mkdirSync(CACHE, { recursive: true });
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { stdio: 'inherit' }); if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} fehlgeschlagen`); };
 
@@ -45,7 +47,7 @@ cpSync(join(nd, 'node.exe'), join(STAGE, 'runtime/node.exe')); cpSync(join(nd, '
 // 4) Startdateien, Anleitung (Windows-Zeilenenden), Version
 const crlf = s => s.replace(/\r?\n/g, '\r\n');
 for (const f of readdirSync('release/win')) writeFileSync(join(STAGE, f), crlf(readFileSync(join('release/win', f), 'utf8')));
-writeFileSync(join(STAGE, 'VERSION'), pkg.version + '\r\n');
+writeFileSync(join(STAGE, 'VERSION'), VERSION + '\r\n');
 
 // 5) Sicherheitsprüfung: nichts Privates im Paket
 const bad = [];
@@ -53,7 +55,7 @@ const walk = d => { for (const f of readdirSync(d)) { const p = join(d, f); if (
 walk(STAGE); if (bad.length) throw new Error('Unerlaubte Dateien im Release: ' + bad.join(', '));
 
 // 6) ZIP (stabiler Dateiname, damit der Link „releases/latest/download/…“ immer funktioniert)
-const zip = join(OUT, 'JANIQUIZITION-Windows.zip'); rmSync(zip, { force: true });
-const r = spawnSync('zip', ['-q', '-r', '-9', 'JANIQUIZITION-Windows.zip', 'JANIQUIZITION'], { cwd: OUT, stdio: 'inherit' }); if (r.status !== 0) throw new Error('zip fehlgeschlagen');
-const sha = createHash('sha256').update(readFileSync(zip)).digest('hex'); writeFileSync(join(OUT, 'JANIQUIZITION-Windows.zip.sha256'), `${sha}  JANIQUIZITION-Windows.zip\n`);
-console.log(`\n✓ ${zip} (${(statSync(zip).size / 1048576).toFixed(1)} MB) · Version ${pkg.version} · Node ${NODE_VERSION}\n  SHA-256 ${sha}`);
+const zip = join(OUT, ZIP); rmSync(zip, { force: true });
+const r = spawnSync('zip', ['-q', '-r', '-9', ZIP, DIR], { cwd: OUT, stdio: 'inherit' }); if (r.status !== 0) throw new Error('zip fehlgeschlagen');
+const sha = createHash('sha256').update(readFileSync(zip)).digest('hex'); writeFileSync(join(OUT, ZIP + '.sha256'), `${sha}  ${ZIP}\n`);
+console.log(`\n✓ ${zip} (${(statSync(zip).size / 1048576).toFixed(1)} MB) · Version ${VERSION} · Node ${NODE_VERSION}\n  SHA-256 ${sha}`);
