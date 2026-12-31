@@ -11,7 +11,7 @@ import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const NODE_VERSION = process.env.NODE_VERSION || (await (await fetch('https://nodejs.org/dist/index.json')).json()).find(x => x.lts).version;   // neueste LTS
 // --test: eigener Ordner und Dateiname, damit eine Testversion nie eine bestehende Installation überschreibt
-const TEST = process.argv.includes('--test'), DIR = TEST ? 'JANIQUIZITION-Testversion' : 'JANIQUIZITION', ZIP = TEST ? 'JANIQUIZITION-Testversion-Windows.zip' : 'JANIQUIZITION-Windows.zip', VERSION = pkg.version + (TEST ? '-test3' : '');
+const TEST = process.argv.includes('--test'), DIR = TEST ? 'JANIQUIZITION-Testversion' : 'JANIQUIZITION', ZIP = TEST ? 'JANIQUIZITION-Testversion-Windows.zip' : 'JANIQUIZITION-Windows.zip', VERSION = pkg.version + (TEST ? '-test4' : '');
 const OUT = 'release-out', STAGE = join(OUT, DIR), CACHE = join(OUT, '.cache');
 rmSync(STAGE, { recursive: true, force: true }); mkdirSync(STAGE, { recursive: true }); mkdirSync(CACHE, { recursive: true });
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { stdio: 'inherit' }); if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} fehlgeschlagen`); };
@@ -27,7 +27,7 @@ mkdirSync(join(STAGE, 'app'));
 await build({ ...common, entryPoints: ['server/index.ts'], outfile: join(STAGE, 'app/server.mjs') });
 await build({ ...common, entryPoints: ['scripts/start-local.ts'], outfile: join(STAGE, 'app/launcher.mjs') });
 await build({ ...common, entryPoints: ['scripts/build-maps.mjs'], outfile: join(STAGE, 'app/karte-laden.mjs') });
-for (const f of ['reset-admin.mjs', 'restore-backup.mjs']) cpSync(join('scripts', f), join(STAGE, 'app', f));
+for (const f of ['reset-admin.mjs', 'restore-backup.mjs', 'update.mjs']) cpSync(join('scripts', f), join(STAGE, 'app', f));
 // Kartenprogramm außerhalb des Projekts starten: Hier darf kein node_modules in der Nähe aushelfen.
 { const t = mkdtempSync(join(tmpdir(), 'jq-karte-')); cpSync(join(STAGE, 'app/karte-laden.mjs'), join(t, 'karte-laden.mjs')); const r = spawnSync(process.execPath, [join(t, 'karte-laden.mjs'), '--pruefen'], { cwd: t, stdio: 'inherit' }); rmSync(t, { recursive: true, force: true }); if (r.status !== 0) throw new Error('Kartenprogramm ist unvollständig gebündelt'); }
 mkdirSync(join(STAGE, 'app/mapdata')); cpSync('web/src/mapdata/detail.json', join(STAGE, 'app/mapdata/detail.json'));

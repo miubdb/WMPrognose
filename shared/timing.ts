@@ -2,7 +2,7 @@
 // Annahmen (Moderator-Rhythmus): Antworten dauern im Schnitt ~85 % des Limits (die Runde endet früher, wenn alle abgegeben haben),
 // Regelkarte lesen, Auflösung ansehen und Host-Klicks sind pauschal berücksichtigt.
 import type { TaskDef, TileDef } from './types';
-import { clueSecs } from './scoring';
+import { clueSecs, lineupSecs } from './scoring';
 
 export const OVERHEAD = {
   lobby: 8 * 60, intro: 90, scoreboard: 45, ceremony: 210,
@@ -36,7 +36,7 @@ export function taskSeconds(t: TaskDef, m: TimeMode = 'expected'): { play: numbe
     case 'panic': return { play: t.seconds * a + 20, reveal: rv(40) };
     case 'impostor': return { play: (t.seconds + t.voteSeconds) * a, reveal: rv(60) };
     case 'hilo': return { play: (t.items.length - 1) * (t.seconds * (m === 'max' ? 1 : 0.6) + 5), reveal: rv(20) };
-    case 'lineup': return { play: (t.items.length - 1) * (Math.min(t.seconds, 40) * (m === 'max' ? 1 : 0.5) + 6), reveal: rv(20) };
+    case 'lineup': return { play: (t.items.length - 1) * (lineupSecs(t) * (m === 'max' ? 1 : 0.5) + 5), reveal: rv(20) };
     case 'unique': return { play: t.seconds * a + (m === 'max' ? 60 : 30) /* Host-Prüfung */, reveal: rv(50) };
   }
 }

@@ -33,7 +33,7 @@ export function newTask(mode: Mode): any {
     case 'twist': return { mode, prompt: 'Welcher bekannte Titel steckt dahinter?', twisted: '', answer: '', accept: [], seconds: 40, points: 300, explain: '' };
     case 'link': return { mode, prompt: 'Was oder wer wird gesucht?', clues: ['', '', '', ''], answer: '', accept: [], clueSeconds: 20, points: 300, explain: '' };
     case 'hilo': return { mode, variant: 'compare', prompt: '', unit: '', asof: '', lowLabel: '', highLabel: '', items: [0, 1, 2, 3, 4, 5].map(() => ({ name: '', value: '' })), seconds: 20, points: 100, explain: '' };
-    case 'lineup': return { mode, variant: 'line', place: 'exact', prompt: '', unit: '', asof: '', lowLabel: '', highLabel: '', items: [0, 1, 2, 3, 4, 5].map(() => ({ name: '', value: '' })), start: 0, lives: 2, seconds: 45, points: 100, bonus: 100, explain: '' };
+    case 'lineup': return { mode, variant: 'line', place: 'exact', prompt: '', unit: '', asof: '', lowLabel: '', highLabel: '', items: [0, 1, 2, 3, 4, 5].map(() => ({ name: '', value: '' })), start: 0, lives: 2, seconds: 20, points: 100, bonus: 100, explain: '' };
     default: return { mode: 'unique', prompt: '', closed: false, placeholder: 'Deine Antwort', valid: [], seconds: 45, pointsUnique: 300, pointsShared: 0, explain: '' };
   }
 }
@@ -59,8 +59,7 @@ const FIXED: Mode[] = ['link', 'pixel', 'sound', 'twist', 'glitch'];
 
 export function TaskForm(p: FormProps) {
   const { task, set } = p, m = task.mode as Mode, q = PROMPT[m], C = FORMS[m];
-  return <>{q && <Field label={q[0]}><textarea autoFocus rows={2} value={task.prompt} maxLength={300} placeholder={q[1]} onChange={e => set({ prompt: e.target.value })} /></Field>}{C && <C {...p} />}{IMAGE_MODES.includes(m) && <SolutionImg {...p} />}
-    <Field label="Dazu erzählen (freiwillig)" hint="Ein Satz, der nach der Auflösung auf dem Fernseher steht."><textarea rows={2} value={task.explain} maxLength={500} onChange={e => set({ explain: e.target.value })} /></Field></>;
+  return <>{q && <Field label={q[0]}><textarea autoFocus rows={2} value={task.prompt} maxLength={300} placeholder={q[1]} onChange={e => set({ prompt: e.target.value })} /></Field>}{C && <C {...p} />}{IMAGE_MODES.includes(m) && <SolutionImg {...p} />}</>;
 }
 
 function SolutionImg({ task, set, onErr }: FormProps) {

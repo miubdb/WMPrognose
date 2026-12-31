@@ -8,7 +8,7 @@ import { boardsFor, signature, stock, usualCount } from '../../../shared/plan';
 import { nameOf } from '../tv/meta';
 import { adm, errText, type Res } from './api';
 import { familiar } from './Groups';
-import { summary, useLib, type Cat, type Pack } from './lib';
+import { todoOf, summary, useLib, type Cat, type Pack } from './lib';
 import { guard } from './ui';
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict';
@@ -60,7 +60,7 @@ export function useEvening(id: string) {
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Spiele
-  const view = useMemo(() => { const m = new Map(lib.catById); for (const [k, e] of Object.entries(edits)) { const c = m.get(k); if (c) m.set(k, { ...c, ...e } as Cat); } return summary(p, { catById: m, qById: lib.qById }); }, [p, edits, lib]);
+  const view = useMemo(() => { const m = new Map(lib.catById); for (const [k, e] of Object.entries(edits)) { const c = m.get(k); if (c) m.set(k, { ...c, ...e } as Cat); } return summary(p, { catById: m, qById: lib.qById, groups: lib.groups, pace: lib.pace }); }, [p, edits, lib]);
   const boards = boardsOf(p), setGames = (g: ShowStep[], b: Boards = boardsOf(ref.current.p)) => setPack(o => ({ show: b === 'own' ? keepBoards(o.show ?? [], g) : withBoards(g, b), rules: { ...o.rules, boardEveryRound: b === 'each' } }));
   const usedSigs = () => new Set(view.rounds.flatMap(r => r.qs.map(q => signature(q.task))));
   /** Freie Fragen eines Spiels: vollständig, nicht archiviert, inhaltlich noch nicht im Abend. */
@@ -81,8 +81,7 @@ export function useEvening(id: string) {
   const remove = (cid: string) => { const before = ref.current.p.show, rules = ref.current.p.rules; setGames(games(before ?? []).filter(s => (s as { cat?: string }).cat !== cid)); return () => setPack({ show: before, rules }); };
   const surprise = async (cid: string, on: boolean) => { const c = await change(cid, { kind: on ? 'surprise' : 'tile' }); setPack(o => ({ show: (o.show ?? []).map(s => (s.k !== 'board' && s.cat === c ? { ...s, k: on ? 'surprise' : 'round' } : s)) })); };
 
-  const problems = useMemo(() => { const out: { t: string; step: number; cat?: string }[] = []; if (!p.name.trim()) out.push({ t: 'Der Spieleabend braucht einen Namen.', step: 0 }); if (!view.rounds.some(r => r.k !== 'final')) out.push({ t: 'Füge mindestens ein Spiel hinzu.', step: 1 }); if (!view.rounds.some(r => r.k === 'final')) out.push({ t: 'Es fehlt ein Finale.', step: 1 });
-    for (const r of view.rounds) { const t = r.cat?.title ?? 'Unbekanntes Spiel'; if (!r.cat) out.push({ t: 'Ein Spiel wurde an anderer Stelle gelöscht. Entferne es aus dem Ablauf.', step: 1 }); else if (!r.qs.length) out.push({ t: `${t} hat noch keine Fragen.`, step: 2, cat: r.id }); for (const q of r.qs) if (q.archived || q.problems.length) out.push({ t: `${t}: Frage ${r.qs.indexOf(q) + 1} ist ${q.archived ? 'archiviert' : 'unvollständig'}.`, step: 2, cat: r.id }); } return out; }, [p.name, view]);
+  const problems = useMemo(() => todoOf(p, view.rounds), [p, view]);
   const copyMine = async () => { const r = await adm('POST', '/packs', { ...ref.current.p, name: (ref.current.p.name + ' (Kopie)').slice(0, 60) }); if (r.ok) { forget(); n.current = 0; changed.current = false; guard.dirty = false; await lib.reload(); return r.data.id as string; } setErr(errText(r)); return null; };
   const takeTheirs = async () => { forget(); n.current = 0; const d = await lib.reload(), x = d.packs.find(y => y.id === id); if (x) { base.current = x.updated; setP(x); setEdits({}); setStatus('saved'); setErr(''); } };
   const restore = () => { setP((ref.current.p = recover.p)); setEdits((ref.current.edits = recover.edits ?? {})); setRecover(null); touch(); };

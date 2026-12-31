@@ -289,7 +289,7 @@ export class App {
       if (!m) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'content-type': m[1], 'cache-control': 'private, max-age=86400' }); res.end(Buffer.from(m[2], 'base64')); return;
     }
-    if (path === '/api/health') return this.json(res, 200, { ok: true, mode: 'local', rooms: this.rooms.size, now, backup: this.lastBackup ? { at: this.lastBackup.at } : null });
+    if (path === '/api/health') return this.json(res, 200, { ok: true, mode: 'local', version: process.env.JANIQ_VERSION || 'dev', rooms: this.rooms.size, now, backup: this.lastBackup ? { at: this.lastBackup.at } : null });
     if (parts[1] === 'admin') return handleAdmin(this.adminCtx, req, res, parts, _url, limit => this.body(req, limit));
     if (path === '/api/netinfo') return this.json(res, 200, netInfo((this.http.address() as any)?.port ?? 8080, this.opts.publicHost));
     if (path === '/api/packs' && req.method === 'GET') return this.json(res, 200, this.content.listPublished());

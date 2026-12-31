@@ -27,7 +27,7 @@ export const BULK: Partial<Record<Mode, Format>> = {
   vote: { must: ['prompt'], example: { topic: 'Freunde', prompt: 'Wer von uns würde am ehesten seinen eigenen Geburtstag vergessen?' },
     rules: ['Jede Frage lässt sich mit dem Namen einer Person aus der Runde beantworten.', 'Es gibt keine richtige Lösung. Es zählt, wen die meisten wählen.'] },
 };
-const template = (m: Mode) => { const f = BULK[m]!; return `Erstelle 10 Fragen für das Spiel „${gameLabel(m)}“ auf Deutsch.\nAntworte nur mit gültigem JSON: einer Liste, in der jede Frage genau so aufgebaut ist wie im Beispiel.\n\nRegeln:\n${[...f.rules, '„topic“ ist das Thema in einem Wort.', ...(f.example.explain ? ['„explain“ ist ein kurzer Satz zur Auflösung.', 'Alle Fakten müssen stimmen.'] : [])].map(r => '- ' + r).join('\n')}\n\nBeispiel:\n${JSON.stringify([f.example], null, 2)}`; };
+const template = (m: Mode) => { const f = BULK[m]!; return `Erstelle 10 Fragen für das Spiel „${gameLabel(m)}“ auf Deutsch.\nAntworte nur mit gültigem JSON: einer Liste, in der jede Frage genau so aufgebaut ist wie im Beispiel.\n\nRegeln:\n${[...f.rules, '„topic“ ist das Thema in einem Wort.', ...(f.example.explain ? ['Alle Fakten müssen stimmen.'] : [])].map(r => '- ' + r).join('\n')}\n\nBeispiel:\n${JSON.stringify([{ ...f.example, explain: undefined }], null, 2)}`; };
 
 interface Row { task: any; topic: string; errs: string[]; dup: string }
 /** Liest Listen, einzelne Objekte, {"fragen":[…]} und Antworten mit Text oder ``` drumherum. */
@@ -43,7 +43,7 @@ function parse(text: string): { list: any[]; err: string } {
 function where(s: string, e: any) { const p = /position (\d+)/.exec(String(e?.message))?.[1]; const at = p ? ` Der Fehler liegt in Zeile ${s.slice(0, +p).split('\n').length}, bei „${s.slice(Math.max(0, +p - 20), +p + 20).replace(/\s+/g, ' ')}“.` : ''; return `Das JSON ist nicht vollständig oder enthält einen Schreibfehler.${at} Häufig fehlt ein Komma oder eine Klammer.`; }
 const NAMES: Record<string, string> = { answer: 'Lösung', clues: 'Hinweise', prompt: 'Frage', unit: 'Einheit', twisted: 'verdrehter Text', valid: 'gültige Antworten' };
 /** Texte, die beim Speichern gekürzt würden, lieber melden als still abschneiden. */
-function cut(raw: any, t: any): string[] { return ['prompt', 'answer', 'unit', 'twisted', 'explain'].filter(k => typeof raw[k] === 'string' && typeof t[k] === 'string' && raw[k].trim().length > t[k].length).map(k => `„${k}“ ist zu lang (höchstens ${t[k].length} Zeichen)`); }
+function cut(raw: any, t: any): string[] { return ['prompt', 'answer', 'unit', 'twisted'].filter(k => typeof raw[k] === 'string' && typeof t[k] === 'string' && raw[k].trim().length > t[k].length).map(k => `„${k}“ ist zu lang (höchstens ${t[k].length} Zeichen)`); }
 function read(mode: Mode, raw: any, have: Map<string, string>, seen: Set<string>): Row {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { task: newTask(mode), topic: '', errs: ['Das ist keine Frage im erwarteten Aufbau'], dup: '' };
   const r = { ...(raw.task && typeof raw.task === 'object' ? { topic: raw.topic, ...raw.task } : raw) }, errs: string[] = [];

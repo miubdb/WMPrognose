@@ -1,10 +1,10 @@
 // Startseite, eigene Spieleabende und das Anlegen eines neuen Abends (Schnellstart, Vorlage, leer).
 import { useMemo, useState } from 'react';
 import type { Mode, ShowStep } from '../../../shared/types';
-import { MIN_PLAYERS, PLAN_MODES, planEvening, stock, TOPIC_GROUPS, topicGroup } from '../../../shared/plan';
+import { MIN_PLAYERS, PLAN_MODES, planEvening, spanText, stock, TOPIC_GROUPS, topicGroup } from '../../../shared/plan';
 import { Icon } from '../ui/Icon';
 import { adm, download, errText } from './api';
-import { summary, useLib, type Pack } from './lib';
+import { blocked, summary, todoOf, useLib, type Pack, type Todo } from './lib';
 import { familiar, GroupSelect } from './Groups';
 import { UpdateBar, type useUpdate } from './Update';
 import { Badge, Empty, fmtDate, GameIcon, gameLabel, PageHead, plural, RowMenu, SearchBox, Seg, Switch, Toast, useConfirm, useToast } from './ui';
@@ -18,15 +18,18 @@ const minute = (p: Pack) => Math.floor(p.updated / 6e4), byDate = (a: Pack, b: P
 export async function transfer(id: string, name: string) { const r = await adm('GET', `/export?scope=pack:${id}`); if (r.ok) download(`JANIQUIZITION-${name.replace(/[^\wäöüÄÖÜß-]+/g, '-').slice(0, 40)}.json`, r.data); return r; }
 
 function Strip({ p, max = 9 }: { p: Pack; max?: number }) { const lib = useLib(), s = summary(p, lib); return <span className="strip">{s.rounds.slice(0, max).map(r => <span key={r.id} title={r.cat?.title}><GameIcon mode={r.k === 'final' && r.mode !== 'vote' ? 'final' : r.mode} size={34} /></span>)}{s.rounds.length > max && <small>+{s.rounds.length - max}</small>}</span>; }
-const Line = ({ p }: { p: Pack }) => { const s = summary(p, useLib()); return <>{s.rounds.length ? `${plural(s.rounds.length, 'Spiel', 'Spiele')}, etwa ${s.minutes} Minuten` : 'Kategorienwand'}</>; };
+const Line = ({ p }: { p: Pack }) => { const s = summary(p, useLib()); return <>{s.rounds.length ? `${plural(s.rounds.length, 'Spiel', 'Spiele')}, ungefähr ${spanText(s.minutes)} Minuten` : 'Kategorienwand'}</>; };
+
+/** Offene Punkte eines Abends, dieselbe Prüfung wie im Editor. */
+function useTodo() { const lib = useLib(); return (p: Pack): Todo | null => (p.template ? null : todoOf(p, summary(p, lib).rounds)[0] ?? (blocked.has(p.id) ? { t: blocked.get(p.id)!, step: 3 } : null)); }
 
 export function Start({ nav, u }: { nav: Nav; u: ReturnType<typeof useUpdate> }) {
-  const lib = useLib(), list = lib.packs.filter(p => p.status === 'published' && !p.template).sort(byDate), last = (() => { try { return localStorage.getItem('adm.last'); } catch { return null; } })(), main = list.find(p => p.id === last) ?? list[0], draft = lib.packs.filter(p => p.status === 'draft' && !p.template).sort(byDate)[0];
+  const lib = useLib(), todo = useTodo(), list = lib.packs.filter(p => p.status === 'published' && !p.template && !todo(p)).sort(byDate), last = (() => { try { return localStorage.getItem('adm.last'); } catch { return null; } })(), main = list.find(p => p.id === last) ?? list[0], draft = lib.packs.filter(p => p.status !== 'archived' && todo(p)).sort(byDate)[0], open = draft && todo(draft);
   return <div className="page"><div className="pbody"><UpdateBar u={u} />
     <h1 className="hello">Was spielt ihr heute?</h1>
     {main ? <section className="feature"><div><h2>{main.name}</h2><p><Line p={main} /></p><Strip p={main} /></div><div className="fact"><button className="btn primary huge" onClick={() => nav.start(main.id)}><Icon n={lib.online ? 'down' : 'play'} />{lib.online ? 'Für den Laptop herunterladen' : 'Spieleabend starten'}</button><button className="btn" onClick={() => nav.edit(main.id, 3)}>Ansehen und ändern</button></div></section>
       : lib.ready && <Empty title="Noch kein spielbarer Abend" text="Der Schnellstart stellt in wenigen Sekunden einen zusammen."><button className="btn primary" onClick={() => nav.go('new')}>Spieleabend erstellen</button></Empty>}
-    {draft && <p className="cont">„{draft.name}“ ist noch nicht fertig. <button className="link" onClick={() => nav.edit(draft.id)}>Weiter vorbereiten</button></p>}
+    {draft && open && <p className="cont">„{draft.name}“ ist noch nicht fertig: {open.t} <button className="link" onClick={() => nav.edit(draft.id, open.step)}>Dorthin</button></p>}
     {list.length > 1 && <section><h2>Andere Abende</h2><div className="rows">{list.filter(p => p !== main).slice(0, 5).map(p => <div className="erow" key={p.id}><button className="gmain" onClick={() => nav.edit(p.id, 3)}><b>{p.name}</b><small><Line p={p} /></small></button><Strip p={p} max={6} /><button className="btn" onClick={() => nav.start(p.id)}>{lib.online ? 'Herunterladen' : 'Starten'}</button></div>)}</div></section>}
     {!lib.online && <p className="cont"><Icon n="tv" /> Bild am Fernseher noch nicht eingestellt? <a href="/tv">Fernseher einrichten</a></p>}
     {lib.online && <p className="mut">Hier online bereitest du nur vor. Gespielt wird auf dem Laptop: Datei herunterladen und dort unter Einstellungen, Sicherung, einlesen.</p>}
@@ -34,15 +37,15 @@ export function Start({ nav, u }: { nav: Nav; u: ReturnType<typeof useUpdate> })
 }
 
 export function Mine({ nav }: { nav: Nav }) {
-  const lib = useLib(), [q, setQ] = useState(''), t = useToast(), { ask, node } = useConfirm(), run = async (r: Promise<any>, ok: string) => { const x = await r; await lib.reload(); t.show(x.ok ? ok : errText(x)); return x; };
+  const lib = useLib(), todo = useTodo(), [q, setQ] = useState(''), t = useToast(), { ask, node } = useConfirm(), run = async (r: Promise<any>, ok: string) => { const x = await r; await lib.reload(); t.show(x.ok ? ok : errText(x)); return x; };
   const list = lib.packs.filter(p => p.status !== 'archived' && (!q || p.name.toLowerCase().includes(q.toLowerCase()))).sort(byDate);
   return <div className="page"><div className="pbody"><PageHead title="Meine Spieleabende"><button className="btn primary" onClick={() => nav.go('new')}><Icon n="plus" />Neuer Spieleabend</button></PageHead>
     {lib.packs.length > 6 && <div className="filters"><SearchBox value={q} onChange={setQ} placeholder="Spieleabend suchen" /></div>}
-    <div className="rows">{list.map(p => <div className="erow" key={p.id}><button className="gmain" onClick={() => nav.edit(p.id, p.status === 'draft' ? 1 : 3)}><b>{p.name}</b><small><Line p={p} />, geändert am {fmtDate(p.updated)}</small></button>{p.template ? <Badge kind="info">Vorlage</Badge> : p.status === 'draft' && <Badge kind="warn">noch nicht fertig</Badge>}<Strip p={p} max={7} />
-      <button className="btn hide-s" onClick={() => nav.edit(p.id, 1)}>Bearbeiten</button>{p.status === 'published' && !p.template && <button className="btn" onClick={() => nav.start(p.id)}>{lib.online ? 'Herunterladen' : 'Starten'}</button>}
+    <div className="rows">{list.map(p => { const x = todo(p); return <div className="erow" key={p.id}><button className="gmain" onClick={() => nav.edit(p.id, x?.step ?? 3)}><b>{p.name}</b><small><Line p={p} />, geändert am {fmtDate(p.updated)}</small>{x && <small className="bad">Es fehlt noch etwas: {x.t}</small>}</button>{p.template ? <Badge kind="info">Vorlage</Badge> : x && <Badge kind="warn">noch nicht fertig</Badge>}<Strip p={p} max={7} />
+      <button className="btn hide-s" onClick={() => nav.edit(p.id, 1)}>Bearbeiten</button>{!x && !p.template && <button className="btn" onClick={() => nav.start(p.id)}>{lib.online ? 'Herunterladen' : 'Starten'}</button>}
       <RowMenu><button onClick={() => nav.edit(p.id, 1)}>Bearbeiten</button><button onClick={async () => { const x = await run(adm('POST', `/packs/${p.id}/duplicate`), 'Kopie angelegt. Das Original bleibt unverändert.'); if (x.ok) nav.edit(x.data.id, 0); }}>Kopieren und anpassen</button><button onClick={async () => { const x = await transfer(p.id, p.name); if (!x.ok) t.show(errText(x)); }}>Als Datei speichern</button>
         {p.versions > 0 ? <button onClick={async () => { const x = await run(adm('POST', `/packs/${p.id}/status`, { status: 'archived' }), ''); if (x.ok) t.show(`„${p.name}“ ist im Archiv.`, { label: 'Rückgängig', run: () => void run(adm('POST', `/packs/${p.id}/status`, { status: 'published' }), 'Wieder da.') }); }}>Ins Archiv</button>
-          : <button className="danger" onClick={async () => { if (await ask({ title: `„${p.name}“ löschen?`, text: <p>Die Fragen bleiben in der Bibliothek.</p>, confirmLabel: 'Löschen', danger: true })) void run(adm('DELETE', '/packs/' + p.id), 'Gelöscht.'); }}>Löschen</button>}</RowMenu></div>)}</div>
+          : <button className="danger" onClick={async () => { if (await ask({ title: `„${p.name}“ löschen?`, text: <p>Die Fragen bleiben in der Bibliothek.</p>, confirmLabel: 'Löschen', danger: true })) void run(adm('DELETE', '/packs/' + p.id), 'Gelöscht.'); }}>Löschen</button>}</RowMenu></div>; })}</div>
     {lib.ready && !list.length && <Empty title={q ? 'Nichts gefunden' : 'Noch keine Spieleabende'} text={q ? 'Versuch es mit einem anderen Namen.' : 'Der Schnellstart stellt in wenigen Sekunden einen zusammen.'} />}
     {lib.packs.some(p => p.status === 'archived') && <details className="more"><summary>Archiv</summary><div className="rows">{lib.packs.filter(p => p.status === 'archived').sort(byDate).map(p => <div className="erow" key={p.id}><span className="gmain"><b>{p.name}</b><small><Line p={p} /></small></span><button className="btn" onClick={() => void run(adm('POST', `/packs/${p.id}/status`, { status: 'published' }), `„${p.name}“ ist wieder da.`)}>Zurückholen</button></div>)}</div></details>}
     {node}<Toast msg={t.msg} close={t.close} /></div></div>;

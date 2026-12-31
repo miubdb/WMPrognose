@@ -128,6 +128,7 @@ export async function handleAdmin(app: AdminCtx, req: IncomingMessage, res: Serv
         if (method === 'DELETE' && b) { C.deletePack(b); return json(200, { ok: true }); }
         break;
       }
+      case 'pace': { if (method === 'GET') return json(200, C.pace()); break; }
       case 'groups': {
         if (method === 'GET') return json(200, C.listGroups());
         const body = await readBody(16 * 1024);

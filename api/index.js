@@ -2967,14 +2967,14 @@ var require_stream = __commonJS({
       if (!all || !spawned.stdout && !spawned.stderr) {
         return;
       }
-      const mixed = mergeStream();
+      const mixed2 = mergeStream();
       if (spawned.stdout) {
-        mixed.add(spawned.stdout);
+        mixed2.add(spawned.stdout);
       }
       if (spawned.stderr) {
-        mixed.add(spawned.stderr);
+        mixed2.add(spawned.stderr);
       }
-      return mixed;
+      return mixed2;
     };
     var getBufferedData = async (stream, streamPromise) => {
       if (!stream) {
@@ -22283,7 +22283,7 @@ var require_mock_utils = __commonJS({
       qp.sort();
       return [...pathSegments, qp.toString()].join("?");
     }
-    function matchKey(mockDispatch2, { path, method, body, headers }) {
+    function matchKey2(mockDispatch2, { path, method, body, headers }) {
       const pathMatch = matchValue(mockDispatch2.path, path);
       const methodMatch = matchValue(mockDispatch2.method, method);
       const bodyMatch = typeof mockDispatch2.body !== "undefined" ? matchValue(mockDispatch2.body, body) : true;
@@ -22337,7 +22337,7 @@ var require_mock_utils = __commonJS({
         if (!dispatch.consumed) {
           return false;
         }
-        return matchKey(dispatch, key);
+        return matchKey2(dispatch, key);
       });
       if (index !== -1) {
         mockDispatches.splice(index, 1);
@@ -33468,6 +33468,19 @@ function expandShowSteps(show, rules) {
 
 // shared/scoring.ts
 var EST_TABLE = [1, 0.75, 0.55, 0.4, 0.28, 0.18, 0.1];
+var TIE_MS = 500;
+function speedBonus(solved, players, budget = 300) {
+  const s = solved.slice().sort((a, b2) => a.ms - b2.ms), step = (players > 5 ? 100 / (players - 1) : 25) * budget / 300, out = {};
+  let first = 0, place = 1;
+  s.forEach((x3, i2) => {
+    if (i2 === 0 || x3.ms - first > TIE_MS) {
+      first = x3.ms;
+      place = i2 + 1;
+    }
+    out[x3.pid] = { place, bonus: Math.max(0, Math.round(step * (players - place))) };
+  });
+  return out;
+}
 function placeFactor(table, place, n) {
   if (n <= 1) return table[0];
   const pos = (place - 1) * (table.length - 1) / (n - 1);
@@ -33486,26 +33499,25 @@ function rankAscending(items, eps = 0) {
   });
   return out;
 }
-var GEO_SCALE = {
-  germany: { scaleKm: 50, freeKm: 2 },
-  // Karte ≈ 850 km breit
-  europe: { scaleKm: 180, freeKm: 5 },
-  // Karte ≈ 4.000 km breit
-  world: { scaleKm: 600, freeKm: 15 }
-  // Weltkarte
-};
+var GEO_SCALE = { germany: 1, europe: 4, world: 12 };
+var GEO_STEPS = [[1, 1], [5, 250 / 300], [10, 200 / 300], [25, 150 / 300], [50, 100 / 300], [100, 40 / 300], [250, 0]];
 function geoFraction(km, map2 = "germany") {
-  const { scaleKm, freeKm } = GEO_SCALE[map2] ?? GEO_SCALE.germany;
-  return km <= freeKm ? 1 : Math.exp(-(km - freeKm) / scaleKm);
+  const d2 = km / (GEO_SCALE[map2] ?? 1);
+  if (d2 <= GEO_STEPS[0][0]) return 1;
+  for (let i2 = 1; i2 < GEO_STEPS.length; i2++) {
+    const [a, x3] = GEO_STEPS[i2 - 1], [b2, y2] = GEO_STEPS[i2];
+    if (d2 <= b2) return x3 + (y2 - x3) * (d2 - a) / (b2 - a);
+  }
+  return 0;
 }
 function geoPoints(km, budget, map2 = "germany") {
   return Math.round(budget * geoFraction(km, map2));
 }
 function scoreGeo(guesses, answer, budget, _nPlayers = 0, map2 = "germany") {
   const result = {};
-  const dists = Object.entries(guesses).map(([pid, g]) => ({ pid, km: Math.round(haversineKm(g, answer)) }));
+  const dists = Object.entries(guesses).map(([pid, g]) => ({ pid, km: haversineKm(g, answer) }));
   const ranked = rankAscending(dists.map((d2) => ({ pid: d2.pid, value: d2.km })), 0);
-  for (const r2 of ranked) result[r2.pid] = { km: r2.value, place: r2.place, points: geoPoints(r2.value, budget, map2) };
+  for (const r2 of ranked) result[r2.pid] = { km: r2.value < 10 ? Math.round(r2.value * 10) / 10 : Math.round(r2.value), place: r2.place, points: geoPoints(r2.value, budget, map2) };
   return result;
 }
 function rankVariantOf(t, rules) {
@@ -33762,6 +33774,8 @@ function timelineSlot(anchorYears, year) {
 function timelinePoints(slot, correct) {
   return slot === correct ? TIMELINE_EXACT : Math.abs(slot - correct) === 1 ? TIMELINE_NEAR : 0;
 }
+var LINEUP_SECONDS = 20;
+var lineupSecs = (t) => t.seconds === 45 ? LINEUP_SECONDS : t.seconds;
 
 // shared/timing.ts
 var OVERHEAD = {
@@ -33821,7 +33835,7 @@ function taskSeconds(t, m = "expected") {
     case "hilo":
       return { play: (t.items.length - 1) * (t.seconds * (m === "max" ? 1 : 0.6) + 5), reveal: rv2(20) };
     case "lineup":
-      return { play: (t.items.length - 1) * (Math.min(t.seconds, 40) * (m === "max" ? 1 : 0.5) + 6), reveal: rv2(20) };
+      return { play: (t.items.length - 1) * (lineupSecs(t) * (m === "max" ? 1 : 0.5) + 5), reveal: rv2(20) };
     case "unique":
       return { play: t.seconds * a + (m === "max" ? 60 : 30), reveal: rv2(50) };
   }
@@ -34024,7 +34038,7 @@ function normalizeTaskCore(raw) {
         items,
         start: Math.max(0, Math.min(Math.max(0, items.length - 1), Math.trunc(num(r2.start, 0)))),
         lives: Math.max(1, Math.min(5, Math.trunc(num(r2.lives, 2)))),
-        seconds: num(r2.seconds, 45),
+        seconds: num(r2.seconds, 20),
         points: num(r2.points, 100),
         bonus: Math.max(0, Math.min(1e3, Math.trunc(num(r2.bonus, 100)))),
         explain: str(r2.explain, 500)
@@ -34770,6 +34784,20 @@ var ContentService = class _ContentService {
     const same = rows.filter((r2) => signature(J2(r2.data)) === sig).map((r2) => r2.id), q2 = own.find((id) => same.includes(id)) ?? same[0] ?? null;
     this.db.prepare("INSERT OR REPLACE INTO plays(id,question,sig,mode,text,group_id,group_name,players,pack,practice,at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(`${p.room}#${p.tile.id}#${p.taskIndex}`, q2, sig, task.mode, String(task.prompt ?? "").slice(0, 200), p.group?.id ?? null, p.group?.name ?? null, JSON.stringify(p.players), p.pack, task.practice ? 1 : 0, p.at);
   }
+  /** Tatsächliches Tempo je Spiel: Zeit von Auflösung zu Auflösung innerhalb derselben Spielrunde. Lange Unterbrechungen zählen nicht. */
+  pace() {
+    const by = {};
+    let last = null;
+    for (const p of this.db.prepare("SELECT id,mode,practice,at FROM plays ORDER BY at").all()) {
+      const r2 = String(p.id).replace(/#\d+$/, ""), d2 = last?.r === r2 ? (p.at - last.at) / 1e3 : 0;
+      last = { r: r2, at: p.at };
+      if (!p.practice && d2 >= 15 && d2 <= 360) (by[p.mode] ??= []).push(d2);
+    }
+    return Object.fromEntries(Object.entries(by).map(([m, a]) => {
+      const s = a.slice(-40).sort((x3, y2) => x3 - y2);
+      return [m, { n: s.length, secs: Math.round(s[s.length >> 1]) }];
+    }));
+  }
   /** Zuordnung über die Fragen-ID und über den Inhalt: Kopien derselben Frage gelten ebenfalls als gespielt. */
   playIndex() {
     const by = /* @__PURE__ */ new Map(), put3 = (k2, v2) => by.set(k2, [...by.get(k2) ?? [], v2]);
@@ -35039,7 +35067,8 @@ var ContentService = class _ContentService {
     book.ref = ref;
     this.tx(() => {
       this.db.prepare("INSERT INTO pack_versions(id,pack_id,version,note,book,created) VALUES(?,?,?,?,?,?)").run(ref, packId, version, String(note2).slice(0, 200), JSON.stringify(book), this.now());
-      this.db.prepare("UPDATE packs SET status='published', current_version=?, updated=? WHERE id=?").run(version, this.now(), packId);
+      if (note2 === AUTO_NOTE) this.db.prepare("UPDATE packs SET status='published', current_version=? WHERE id=?").run(version, packId);
+      else this.db.prepare("UPDATE packs SET status='published', current_version=?, updated=? WHERE id=?").run(version, this.now(), packId);
     });
     return { ref, version, warnings };
   }
@@ -36179,7 +36208,8 @@ function hiloImage(t, m, done, name) {
 
 // server/lineup.ts
 var err4 = (e) => ({ ok: false, err: e });
-var SHOW2 = 6;
+var SHOW2 = 4;
+var SHOW_MISS = 6;
 var T5 = (c) => c.task;
 var sorted = (t) => t.items.map((_2, i2) => i2).sort((a, b2) => t.items[a].value - t.items[b2].value || a - b2);
 function rankPlaces(t, i2) {
@@ -36200,12 +36230,6 @@ function put(c, i2, slot) {
     m.line = Object.keys(m.at).map(Number).sort((a, b2) => a - b2).map((p) => m.at[p]);
   } else m.line.splice(slot, 0, i2);
   m.pool = m.pool.filter((x3) => x3 !== i2);
-}
-function takeBack(c, i2) {
-  const m = c.round.m;
-  m.line = m.line.filter((x3) => x3 !== i2);
-  for (const p of Object.keys(m.at)) if (m.at[p] === i2) delete m.at[p];
-  m.pool = [...m.pool, i2];
 }
 function nextTurn2(c) {
   const m = c.round.m, left = m.order.filter((id) => alive(c, id));
@@ -36229,23 +36253,27 @@ var lineup = {
     const t = T5(c), start = Math.min(t.start, t.items.length - 1);
     const order = c.players.slice().sort((a, b2) => a.score - b2.score || a.joinedOrder - b2.joinedOrder).map((p) => p.id);
     c.round.m = { k: 1, line: [start], at: t.variant === "rank" ? { [rankPlaces(t, start)[0]]: start } : {}, pool: shuffled(t.items.map((_2, i2) => i2).filter((i2) => i2 !== start), rng(c.room.seed + c.round.taskIndex * 7919 + t.items.length)), order, ti: 0, lives: Object.fromEntries(order.map((i2) => [i2, t.lives])), pick: null, slot: null, res: null, stat: {} };
-    c.setStage("open", t.seconds);
+    c.setStage("open", lineupSecs(t));
   },
   advance(c) {
     const t = T5(c), m = c.round.m;
     if (c.round.stage === "open") {
       const pid = m.order[m.ti], s = m.stat[pid] ??= { n: 0, ok: 0 }, ok = m.pick !== null && m.slot !== null && goodSlots(c, m.pick).includes(m.slot);
       s.n++;
+      const card = m.slot === null ? null : m.pick, wrongAt = m.slot, before = m.line.length;
       if (ok) {
         s.ok++;
         put(c, m.pick, m.slot);
-      } else m.lives[pid]--;
-      m.res = { pid, ok, card: m.pick, slot: m.slot };
-      c.setStage("bet", SHOW2);
+      } else {
+        m.lives[pid]--;
+        if (card !== null) put(c, card, goodSlots(c, card)[0]);
+      }
+      m.res = { pid, ok, card, slot: wrongAt, before, out: m.lives[pid] <= 0 };
+      c.setStage("bet", ok ? SHOW2 : SHOW_MISS);
       return;
     }
     if (c.round.stage === "bet") {
-      if (nextTurn2(c)) c.setStage("open", t.seconds);
+      if (nextTurn2(c)) c.setStage("open", lineupSecs(t));
       else c.setStage("locked", null);
       return;
     }
@@ -36326,7 +36354,7 @@ function lineupHost(c, op) {
   if (c.task.mode !== "lineup") return false;
   if (op === "skip") {
     if (c.round.stage !== "open") return false;
-    if (nextTurn2(c)) c.setStage("open", t.seconds);
+    if (nextTurn2(c)) c.setStage("open", lineupSecs(t));
     else c.setStage("locked", null);
     return true;
   }
@@ -36334,18 +36362,15 @@ function lineupHost(c, op) {
   if (c.round.stage !== "bet" || !r2 || r2.card === null || r2.ok === (op === "ok")) return false;
   const s = m.stat[r2.pid];
   if (op === "ok") {
-    const g = goodSlots(c, r2.card);
-    if (!g.length) return false;
-    put(c, r2.card, g[0]);
     s.ok++;
     m.lives[r2.pid]++;
     r2.ok = true;
   } else {
-    takeBack(c, r2.card);
     s.ok--;
     m.lives[r2.pid]--;
     r2.ok = false;
   }
+  r2.out = m.lives[r2.pid] <= 0;
   c.setStage("bet", SHOW2);
   return true;
 }
@@ -36355,7 +36380,7 @@ var lineupImage = (t, name) => {
 };
 
 // server/engine.ts
-import { createHash as createHash3, randomBytes as randomBytes2, randomInt as randomInt2 } from "node:crypto";
+import { createHash as createHash3, randomBytes as randomBytes2, randomInt as randomInt3 } from "node:crypto";
 
 // shared/types.ts
 var AVATAR_LIMITS = {
@@ -36374,6 +36399,9 @@ var AVATAR_LIMITS = {
 var BRAND = { first: "JANI", second: "QUIZITION", tagline: "Die Quiz-Inquisition" };
 var BRAND_NAME = BRAND.first + BRAND.second;
 
+// server/modes.ts
+import { randomInt as randomInt2 } from "node:crypto";
+
 // server/newmodes.ts
 var err5 = (e) => ({ ok: false, err: e });
 var OK2 = { ok: true };
@@ -36386,12 +36414,16 @@ var shuffle2 = (a) => {
   return x3;
 };
 var bluffOptions = (c) => c.round.m?.options ?? [];
+function hitsTruth(t, lie) {
+  const num2 = (s) => (normText(s).match(/\d+/g) ?? []).join(" "), forms = [t.answer, ...t.accept];
+  return forms.some((f) => num2(f) === num2(lie) && linkMatch(lie, f) !== "none");
+}
 function buildBluffOptions(c) {
   const t = c.task;
   const byNorm = /* @__PURE__ */ new Map();
   for (const p of c.players) {
     const lie = c.round.pm[p.id]?.lie;
-    if (!lie) continue;
+    if (!lie || c.round.pm[p.id].truth) continue;
     const k2 = normText(lie);
     const o = byNorm.get(k2);
     if (o) o.authors.push(p.id);
@@ -36423,10 +36455,10 @@ var bluff = {
     if (c.round.stage === "open") {
       const lie = String(payload?.lie ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
       if (!lie) return err5("invalid");
-      const n = normText(lie);
-      if ([t.answer, ...t.accept].some((a) => normText(a) === n)) return err5("is_truth");
+      if (!normText(lie)) return err5("invalid");
       if (pm.lie) return pm.lie === lie ? { ok: true, dup: true } : err5("already_submitted");
       pm.lie = lie;
+      if (hitsTruth(t, lie)) pm.truth = true;
       return OK2;
     }
     if (c.round.stage === "bet") {
@@ -36453,12 +36485,12 @@ var bluff = {
     const rows = c.players.map((p) => {
       const pm = c.round.pm[p.id] ?? {};
       const picked = opts.find((o) => o.id === pm.pick);
-      const correct = !!picked?.truth;
+      const correct = !!picked?.truth || !!pm.truth;
       const fooled = opts.filter((o) => o.authors.includes(p.id)).reduce((n, o) => n + pickers(o.id).length, 0);
       const pts = (correct ? t.points : 0) + fooled * t.bluffPoints;
-      if (correct) entries.push({ pid: p.id, delta: t.points, label: "Wahrheit erkannt" });
+      if (correct) entries.push({ pid: p.id, delta: t.points, label: pm.truth ? "Wahrheit gewusst" : "Wahrheit erkannt" });
       if (fooled) entries.push({ pid: p.id, delta: fooled * t.bluffPoints, label: `${fooled} Spieler get\xE4uscht` });
-      return { pid: p.id, lie: pm.lie ?? null, pick: pm.pick ?? null, correct, fooled, points: pts };
+      return { pid: p.id, lie: pm.lie ?? null, pick: pm.pick ?? null, correct, knew: !!pm.truth, fooled, know: correct ? t.points : 0, bluff: fooled * t.bluffPoints, points: pts };
     });
     return { entries, reveal: {
       answer: t.answer,
@@ -37205,6 +37237,7 @@ var geo = {
     return OK3;
   },
   answered: (c, pid) => !!c.round.pm[pid],
+  complete: (c) => c.round.stage === "open" && c.players.length > 0 && c.players.every((p) => !!c.round.pm[p.id]),
   score(c) {
     const t = c.task;
     const res = scoreGeo(c.round.pm, t.answer, t.points, c.players.length, t.map);
@@ -37235,12 +37268,28 @@ function shuffledPool(t) {
   if (o.every((v2, i2) => v2 === i2)) o.push(o.shift());
   return o;
 }
+var elapsed = (c) => Math.max(0, (c.room.frozen && c.round.frozenAt ? c.round.frozenAt : c.now) - c.round.stageStartedAt);
+var mixed = (n) => {
+  const x3 = Array.from({ length: n }, (_2, i2) => i2);
+  for (let i2 = n - 1; i2 > 0; i2--) {
+    const j2 = randomInt2(i2 + 1);
+    [x3[i2], x3[j2]] = [x3[j2], x3[i2]];
+  }
+  return x3;
+};
+function mixFresh(c, make, sig, good) {
+  const mem = c.room.mix ??= {}, k2 = c.task.mode;
+  let x3 = make();
+  for (let i2 = 0; i2 < 80 && (!good(x3) || sig(x3) === mem[k2]); i2++) x3 = make();
+  mem[k2] = sig(x3);
+  return x3;
+}
 var rank = {
-  maxPoints: (t) => t.points,
+  maxPoints: (t) => Math.round(t.points * (t.variant === "sort" ? 4 / 3 : 1)),
   begin(c) {
     const t = c.task;
     const sort = rankVariantOf(t, c.rules) === "sort";
-    c.round.m = { step: 0, sort };
+    c.round.m = { step: 0, sort, ...sort ? { pool: mixFresh(c, () => mixed(t.items.length), (x3) => x3.join(), (x3) => x3.filter((v2, i2) => v2 === i2).length <= 1 && x3.filter((v2, i2) => v2 === x3.length - 1 - i2).length < x3.length - 1) } : {} };
     c.setStage("open", sort ? rankSortSeconds(t) : t.secondsPerItem);
   },
   advance(c) {
@@ -37267,7 +37316,7 @@ var rank = {
       if (nums.some((x3) => !Number.isInteger(x3) || x3 < 0 || x3 >= t.items.length) || new Set(nums).size !== t.items.length) return err6("invalid");
       const cur = c.round.pm[pid];
       if (cur) return sameJson(cur.slots, nums) ? { ok: true, dup: true } : err6("already_submitted");
-      c.round.pm[pid] = { slots: nums };
+      c.round.pm[pid] = { slots: nums, ms: elapsed(c) };
       return OK3;
     }
     const step = Number(payload?.step), slot = Number(payload?.slot);
@@ -37300,11 +37349,15 @@ var rank = {
     return c.players.length > 0 && c.players.every((p) => c.round.pm[p.id]?.slots.includes(item));
   },
   score(c) {
-    const t = c.task;
+    const t = c.task, n = t.items.length;
+    const fast = c.round.m?.sort ? speedBonus(c.players.flatMap((p) => {
+      const pm = c.round.pm[p.id];
+      return pm?.slots?.length === n && pm.slots.every((v2, i2) => v2 === i2) ? [{ pid: p.id, ms: pm.ms ?? 0 }] : [];
+    }), c.players.length, t.points) : {};
     const rows = c.players.map((p) => {
       const slots = c.round.pm[p.id]?.slots ?? new Array(t.items.length).fill(-1);
       const r2 = c.round.m?.sort ? scoreRankExact(c.round.pm[p.id]?.slots, t.points) : scoreRank(c.round.pm[p.id]?.slots, t.points);
-      return { pid: p.id, slots, correct: r2.correct, total: r2.total, points: r2.points, placed: slots.filter((s) => s >= 0).length, pairs: rankPairDetail(slots) };
+      return { pid: p.id, slots, correct: r2.correct, total: r2.total, bonus: fast[p.id]?.bonus ?? 0, speed: fast[p.id]?.place ?? null, ms: c.round.pm[p.id]?.ms ?? null, points: r2.points + (fast[p.id]?.bonus ?? 0), placed: slots.filter((s) => s >= 0).length, pairs: rankPairDetail(slots) };
     });
     return {
       entries: rows.filter((r2) => r2.placed > 0 || r2.points > 0).map((r2) => ({ pid: r2.pid, delta: r2.points, label: c.round.m?.sort ? `${r2.correct} von 5 Begriffen auf der richtigen Position` : `${r2.correct} von ${r2.total} Paaren richtig` })),
@@ -37325,7 +37378,7 @@ var rank = {
       step,
       steps: t.order.length,
       // Sortier-Variante: alle Begriffe in gemischter (nicht der richtigen) Reihenfolge, gleich für alle
-      pool: c.round.m?.sort && (c.round.stage === "open" || c.round.stage === "locked") ? shuffledPool(t).map((i2) => ({ idx: i2, text: t.items[i2].text })) : null,
+      pool: c.round.m?.sort && (c.round.stage === "open" || c.round.stage === "locked") ? (c.round.m.pool ?? shuffledPool(t)).map((i2) => ({ idx: i2, text: t.items[i2].text })) : null,
       item: c.round.stage === "open" && !c.round.m?.sort ? t.items[t.order[step]].text : null,
       seen: showItem && !c.round.m?.sort ? t.order.slice(0, c.round.stage === "open" ? step : t.order.length).map((i2) => t.items[i2].text) : []
     };
@@ -37633,9 +37686,15 @@ var unique = {
   }
 };
 var blankPairs = () => new Array(MATCH_PAIRS).fill(-1);
+var matchKey = (m) => m.R.map((i2) => m.L.indexOf(i2));
+var matchMix = (c) => c.round.m?.L ? c.round.m : { L: Array.from({ length: MATCH_PAIRS }, (_2, i2) => i2), R: c.task.order };
 var match = {
-  maxPoints: () => MATCH_PAIRS * MATCH_PAIR_POINTS,
+  maxPoints: () => MATCH_PAIRS * MATCH_PAIR_POINTS + 100,
   begin(c) {
+    c.round.m = mixFresh(c, () => ({ L: mixed(MATCH_PAIRS), R: mixed(MATCH_PAIRS) }), (x3) => matchKey(x3).join(), (x3) => {
+      const k2 = matchKey(x3);
+      return k2.filter((v2, i2) => v2 === i2).length <= 1 && k2.some((v2, i2) => v2 !== MATCH_PAIRS - 1 - i2);
+    });
     c.setStage("open", c.task.seconds);
   },
   advance(c) {
@@ -37650,7 +37709,10 @@ var match = {
     if (pm.final) return fin && sameJson(pm.pairs, pairs) ? { ok: true, dup: true } : err6("already_submitted");
     if (!fin && sameJson(pm.pairs, pairs)) return { ok: true, dup: true };
     pm.pairs = pairs.slice();
-    if (fin) pm.final = true;
+    if (fin) {
+      pm.final = true;
+      pm.ms = elapsed(c);
+    }
     return OK3;
   },
   answered: (c, pid) => !!c.round.pm[pid]?.final,
@@ -37658,20 +37720,24 @@ var match = {
     return c.round.stage === "open" && c.players.length > 0 && c.players.every((p) => !!c.round.pm[p.id]?.final);
   },
   score(c) {
-    const t = c.task;
+    const t = c.task, mx = matchMix(c), key = matchKey(mx), full = (c.round.stageSeconds ?? t.seconds) * 1e3;
+    const fast = speedBonus(c.players.flatMap((p) => {
+      const pm = c.round.pm[p.id];
+      return scoreMatch(pm?.pairs, key).correct === MATCH_PAIRS ? [{ pid: p.id, ms: pm.ms ?? full }] : [];
+    }), c.players.length);
     const rows = c.players.map((p) => {
       const pm = c.round.pm[p.id];
-      const r2 = scoreMatch(pm?.pairs, t.order);
-      return { pid: p.id, submitted: !!pm && pm.pairs.some((x3) => x3 >= 0), final: !!pm?.final, pairs: pm?.pairs ?? blankPairs(), marks: r2.rows, correct: r2.correct, points: r2.points };
+      const r2 = scoreMatch(pm?.pairs, key);
+      return { pid: p.id, submitted: !!pm && pm.pairs.some((x3) => x3 >= 0), final: !!pm?.final, pairs: pm?.pairs ?? blankPairs(), marks: r2.rows, correct: r2.correct, ms: pm?.ms ?? null, bonus: fast[p.id]?.bonus ?? 0, speed: fast[p.id]?.place ?? null, points: r2.points + (fast[p.id]?.bonus ?? 0) };
     });
     return {
       entries: rows.filter((r2) => r2.submitted).map((r2) => ({ pid: r2.pid, delta: r2.points, label: `${r2.correct} von ${MATCH_PAIRS} Paaren richtig` })),
-      reveal: { media: t.pairs.some((p) => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : void 0, pairs: t.pairs.map((p) => ({ left: p.left, right: p.right, ...p.leftImg ? { li: true } : {}, ...p.rightImg ? { ri: true } : {} })), order: t.order, right: t.order.map((i2) => t.pairs[i2].right), explain: t.explain, rows, pointsPerPair: MATCH_PAIR_POINTS }
+      reveal: { media: t.pairs.some((p) => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : void 0, pairs: mx.L.map((i2) => t.pairs[i2]).map((p) => ({ left: p.left, right: p.right, ...p.leftImg ? { li: true } : {}, ...p.rightImg ? { ri: true } : {} })), order: key, right: mx.R.map((i2) => t.pairs[i2].right), explain: t.explain, rows, pointsPerPair: MATCH_PAIR_POINTS }
     };
   },
   view(c, a) {
-    const t = c.task;
-    const base = { prompt: t.prompt, media: t.pairs.some((p) => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : void 0, leftImg: t.pairs.map((p) => !!p.leftImg), rightImg: t.order.map((i2) => !!t.pairs[i2].rightImg), left: t.pairs.map((p) => p.left), right: t.order.map((i2) => t.pairs[i2].right), n: MATCH_PAIRS, pointsPerPair: MATCH_PAIR_POINTS };
+    const t = c.task, { L: L2, R: R3 } = matchMix(c);
+    const base = { prompt: t.prompt, media: t.pairs.some((p) => p.leftImg || p.rightImg) ? mediaToken(c.room, c.round) : void 0, leftImg: L2.map((i2) => !!t.pairs[i2].leftImg), rightImg: R3.map((i2) => !!t.pairs[i2].rightImg), left: L2.map((i2) => t.pairs[i2].left), right: R3.map((i2) => t.pairs[i2].right), n: MATCH_PAIRS, pointsPerPair: MATCH_PAIR_POINTS };
     if (a.role === "player" && a.pid) {
       const pm = c.round.pm[a.pid];
       base.mine = { pairs: pm?.pairs ?? blankPairs(), final: !!pm?.final };
@@ -37851,7 +37917,7 @@ var MODES2 = { geo, rank, estimate, glitch, codebreak: code, unique, match, link
 var BOT_NAMES = ["Anna (Test)", "Ben (Test)", "Cem (Test)", "Dana (Test)", "Emil (Test)", "Fine (Test)", "Gino (Test)", "Hanna (Test)"];
 var any = (a) => a[Math.floor(Math.random() * a.length)];
 var near = (v2, f) => Math.round((v2 + (Math.random() - 0.5) * 2 * f * Math.max(1, Math.abs(v2))) * 100) / 100;
-function botAction(v2, t, pid) {
+function botAction(v2, t, pid, m) {
   if (v2.room.phase === "wall") return v2.isPicker ? ((o) => o.length ? { k: "pick", tileId: any(o).id } : null)(v2.wall.tiles.filter((x3) => x3.status === "open" && !x3.blocked)) : null;
   const r2 = v2.round;
   if (!r2 || !t || v2.room.showPaused || r2.pausedLeft !== null && !r2.buzzer?.active) return null;
@@ -37873,7 +37939,7 @@ function botAction(v2, t, pid) {
     case "unique":
       return say({ answer: good ? any(t.valid).name : "Phantasiewort" });
     case "match": {
-      const p = [0, 1, 2, 3, 4, 5].map((i2) => t.order.indexOf(i2));
+      const L2 = m?.L ?? [0, 1, 2, 3, 4, 5], R3 = m?.R ?? t.order, p = L2.map((i2) => R3.indexOf(i2));
       if (!good) [p[0], p[1]] = [p[1], p[0]];
       return say({ pairs: p, final: true });
     }
@@ -37932,7 +37998,7 @@ function botTick(eng, room, now) {
     if (now < w2.at) continue;
     w2.at = now + 5e3;
     if (room.phase === "round" && !z2.bz && eng.curTask(room)?.mode !== "panic" && eng.hasAnswered(room, p.id, now)) continue;
-    const a = botAction(eng.buildView(room, { role: "player", pid: p.id }, now), eng.curTask(room), p.id);
+    const a = botAction(eng.buildView(room, { role: "player", pid: p.id }, now), eng.curTask(room), p.id, r2?.m);
     if (a && eng.act(room, { role: "player", pid: p.id }, "", a, now).ok) changed = true;
   }
   return changed;
@@ -37940,11 +38006,14 @@ function botTick(eng, room, now) {
 
 // server/engine.ts
 var ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-var randCode = (n) => Array.from({ length: n }, () => ALPHA[randomInt2(ALPHA.length)]).join("");
+var randCode = (n) => Array.from({ length: n }, () => ALPHA[randomInt3(ALPHA.length)]).join("");
 var sha2 = (s) => createHash3("sha256").update(s).digest("hex");
 var MAX_PLAYERS = 8;
 var MAX_LOG = 150;
 var MAX_PROCESSED = 600;
+var QUICK_START = 2500;
+var AUTO_REVEAL = 1200;
+var MAP_WAIT = 1e4;
 var DEFAULT_PLAN = ["wall", "wall", "wall", "board", "surprise", "board", "wall", "wall", "wall", "board", "final"];
 var TEAM_NAMES = ["Team Gold", "Team Blau", "Team Gr\xFCn", "Team Pink"];
 var UNDO_LABEL = {
@@ -37972,7 +38041,7 @@ var UNDO_LABEL = {
   "h.turn": "Zug ge\xE4ndert"
 };
 var UNDO_MAX = 25;
-var SNAP_SKIP = /* @__PURE__ */ new Set(["players", "processed", "processedOrder", "log", "seq", "code", "hostKeyHash", "hostPin", "hostPinHash", "sound", "music", "reduced", "teams", "auto", "soundTest", "nextPlayerNo", "showPaused", "frozen"]);
+var SNAP_SKIP = /* @__PURE__ */ new Set(["players", "processed", "processedOrder", "log", "seq", "code", "hostKeyHash", "hostPin", "hostPinHash", "deskKeys", "mix", "sound", "music", "reduced", "teams", "auto", "soundTest", "nextPlayerNo", "showPaused", "frozen"]);
 var Engine = class _Engine {
   constructor(src) {
     this.src = src;
@@ -37994,7 +38063,7 @@ var Engine = class _Engine {
     const book = typeof this.src === "function" ? this.src(bookId) : this.src;
     const flow = flowReq === "show" && book.show?.length ? "show" : "classic";
     const hostKey = randomBytes2(24).toString("base64url");
-    const pin = String(randomInt2(1e5, 999999));
+    const pin = String(randomInt3(1e5, 999999));
     const room = {
       code: code2,
       createdAt: now,
@@ -38040,7 +38109,7 @@ var Engine = class _Engine {
       const isGame = (x3) => x3.startsWith("tile:") && book.tiles.find((t) => t.id === x3.slice(5))?.kind !== "final";
       const games = room.plan.filter(isGame);
       if (format === "random") {
-        const mix = shuffled(games, () => randomInt2(1 << 30) / (1 << 30));
+        const mix = shuffled(games, () => randomInt3(1 << 30) / (1 << 30));
         let i2 = 0;
         room.plan = room.plan.map((x3) => isGame(x3) ? mix[i2++] : x3);
       }
@@ -38070,11 +38139,16 @@ var Engine = class _Engine {
   checkHost(room, key) {
     return !!key && sha2(key) === room.hostKeyHash;
   }
+  /** Gerät, das die Show vorher geführt hat (meist der Laptop): darf die Verwaltungsansicht sehen, aber nicht moderieren. */
+  checkDesk(room, key) {
+    return !!key && !!room.deskKeys?.includes(sha2(key));
+  }
   hostLoginPin(room, pin) {
     return sha2(String(pin).trim()) === room.hostPinHash;
   }
   /** Host-Schlüssel rotieren (PIN-Login auf neuem Gerät). */
   rotateHostKey(room) {
+    room.deskKeys = [room.hostKeyHash, ...room.deskKeys ?? []].slice(0, 4);
     const key = randomBytes2(24).toString("base64url");
     room.hostKeyHash = sha2(key);
     return key;
@@ -38309,7 +38383,7 @@ var Engine = class _Engine {
         return room.ceremonyStep < done ? { wait: 7, a: { k: "h.ceremonyNext" } } : null;
       case "round":
         if (!r2) return null;
-        if (r2.stage === "intro") return { wait: r2.taskIndex === 0 ? 15 : 5, a: { k: "h.begin" } };
+        if (r2.stage === "intro") return r2.goAt || r2.waitUntil ? null : { wait: r2.quick ? 5 : 15, a: { k: "h.begin" } };
         if (r2.stage === "locked") {
           const c = this.ctx(room, 0);
           return c && MODES2[c.task.mode].blockReveal?.(c) ? null : { wait: 3, a: { k: "h.reveal" } };
@@ -38360,8 +38434,13 @@ var Engine = class _Engine {
     if (!label) return;
     const list2 = this.undo.get(room) ?? [];
     this.undo.set(room, list2);
-    list2.push({ label, at: now, frozen: room.frozen, snap: JSON.stringify(room, (k2, v2) => k2 !== "" && SNAP_SKIP.has(k2) ? void 0 : v2) });
+    list2.push({ label, at: now, frozen: room.frozen, spot: this.spot(room), snap: JSON.stringify(room, (k2, v2) => k2 !== "" && SNAP_SKIP.has(k2) ? void 0 : v2) });
     if (list2.length > UNDO_MAX) list2.shift();
+  }
+  /** Welche Frage bzw. welcher Programmpunkt gerade läuft – „Zurück“ über diese Grenze fragt vorher nach. */
+  spot(room) {
+    const r2 = room.round;
+    return room.phase === "round" && r2 ? `${r2.tileId}#${r2.taskIndex}` : `${room.phase}|${room.planIdx}`;
   }
   undoLast(room, now) {
     const s = this.undo.get(room)?.pop();
@@ -38372,6 +38451,10 @@ var Engine = class _Engine {
     Object.assign(live, old);
     const r2 = room.round, dt = now - s.at;
     if (r2) {
+      r2.goAt = null;
+      r2.waitUntil = void 0;
+      r2.hold = true;
+      delete r2.frozenAt;
       r2.stageStartedAt += dt;
       if (r2.deadline !== null) {
         r2.deadline += dt;
@@ -38402,6 +38485,30 @@ var Engine = class _Engine {
   stageTick(room, now) {
     const c = this.ctx(room, now);
     if (!c || room.phase !== "round") return false;
+    if (!room.frozen && !room.showPaused) {
+      const q2 = c.round;
+      if (q2.stage === "intro" && (q2.waitUntil ? now >= q2.waitUntil || !this.waiting(room, c).length : q2.goAt && now >= q2.goAt)) {
+        if (!q2.waitUntil && this.waiting(room, c).length) {
+          q2.waitUntil = now + MAP_WAIT;
+          this.bump(room);
+          return true;
+        }
+        this.beginTask(room, c, now);
+        this.bump(room);
+        return true;
+      }
+      if ((q2.stage === "locked" || q2.stage === "review") && !q2.hold && now - q2.stageStartedAt >= AUTO_REVEAL && !MODES2[c.task.mode].blockReveal?.(c)) {
+        this.remember(room, { k: "h.reveal" }, now);
+        const res = this.doReveal(room, c, now);
+        if (res.ok) {
+          this.autoSync(room, now);
+          this.bump(room);
+          return true;
+        }
+        this.undo.get(room)?.pop();
+        q2.hold = true;
+      }
+    }
     if (!room.frozen && buzzTick(c)) {
       this.bump(room);
       return true;
@@ -38424,6 +38531,18 @@ var Engine = class _Engine {
     }
     if (changed) this.bump(room);
     return changed;
+  }
+  /** Handys, die bei einer Kartenfrage noch laden (nur verbundene echte Spieler). */
+  waiting(room, c) {
+    return c.task.mode !== "geo" ? [] : c.players.filter((p) => !p.bot && this.liveSet.has(room.code + ":" + p.id) && !c.round.ready?.[p.id]).map((p) => p.id);
+  }
+  beginTask(room, c, now) {
+    const r2 = c.round;
+    r2.goAt = null;
+    r2.waitUntil = void 0;
+    room.rulesOpen = false;
+    MODES2[c.task.mode].begin(c);
+    this.log(room, now, `Aufgabe ${r2.taskIndex + 1} gestartet`);
   }
   afterSubmit(room, c) {
     const mode = MODES2[c.task.mode];
@@ -38453,6 +38572,14 @@ var Engine = class _Engine {
     if (!a.k.startsWith("h.")) return { ok: false, err: "forbidden" };
     return this.hostAction(room, a, now);
   }
+  rid(r2) {
+    return `${r2.tileId}#${r2.taskIndex}#${r2.attempt}`;
+  }
+  /** Eingaben gelten nur für die Frage und Phase, die beim Absenden auf dem Handy zu sehen war. */
+  stale(c, a) {
+    if (a.rid !== void 0 && a.rid !== this.rid(c.round)) return { ok: false, err: "stale" };
+    return a.st !== void 0 && a.st !== c.round.stage ? { ok: false, err: "closed" } : null;
+  }
   playerAction(room, pid, a, now) {
     const p = this.active(room).find((x3) => x3.id === pid);
     if (!p) return { ok: false, err: "unknown_player" };
@@ -38460,7 +38587,8 @@ var Engine = class _Engine {
       case "submit": {
         if (room.phase !== "round" || !room.round) return { ok: false, err: "no_round" };
         if (room.showPaused) return { ok: false, err: "paused" };
-        const c = this.ctx(room, now);
+        const c = this.ctx(room, now), old = this.stale(c, a);
+        if (old) return old;
         const r2 = MODES2[c.task.mode].submit(c, pid, a.payload);
         if (r2.ok && !r2.dup) {
           this.afterSubmit(room, c);
@@ -38470,8 +38598,17 @@ var Engine = class _Engine {
       case "hint": {
         const c = this.ctx(room, now);
         if (!c || room.phase !== "round") return { ok: false, err: "no_round" };
+        const old = this.stale(c, a);
+        if (old) return old;
         const m = MODES2[c.task.mode];
         return m.hint ? m.hint(c, pid) : { ok: false, err: "unsupported" };
+      }
+      case "ready": {
+        const c = this.ctx(room, now);
+        if (!c || room.phase !== "round" || a.rid !== this.rid(c.round)) return { ok: false, err: "stale" };
+        if (c.round.ready?.[pid]) return { ok: true, dup: true };
+        (c.round.ready ??= {})[pid] = true;
+        return { ok: true };
       }
       case "pick": {
         if (room.phase !== "wall" || room.pickerId !== pid) return { ok: false, err: "not_your_turn" };
@@ -38527,6 +38664,8 @@ var Engine = class _Engine {
   }
   startRound(room, t, now) {
     room.phase = "round";
+    room.rulesOpen = false;
+    room.tileStartedAt = now;
     room.round = this.freshRound(t.id, Math.max(0, this.nextTask(room, t, 0)), now);
     room.scoreboard = null;
   }
@@ -38537,6 +38676,17 @@ var Engine = class _Engine {
   }
   freshRound(tileId, taskIndex, now, attempt = 0) {
     return { tileId, taskIndex, stage: "intro", stageStartedAt: now, deadline: null, pausedLeft: null, stageSeconds: null, m: {}, pm: {}, result: null, attempt };
+  }
+  /** Folgefrage im selben Spiel: keine Regelkarte mehr, startet nach kurzer Ankündigung von selbst. Rollen (Duell, Entschärfer, Hochstapler) wählt weiter der Showmaster. */
+  followUp(room, taskIndex, now, attempt = 0) {
+    const old = room.round, keep = old.m?.buzzerSet, fix = attempt ? old.m?.buzzerNow : void 0;
+    room.rulesOpen = false;
+    room.round = this.freshRound(old.tileId, taskIndex, now, attempt);
+    const r2 = room.round;
+    r2.quick = true;
+    if (keep) r2.m = { buzzerSet: keep, ...fix ? { buzzerNow: true } : {} };
+    const c = this.ctx(room, now);
+    r2.goAt = MODES2[c.task.mode].propose ? null : now + QUICK_START;
   }
   enterPlan(room, now) {
     room.pickerId = null;
@@ -38599,8 +38749,10 @@ var Engine = class _Engine {
         room.scoreboard = {
           title: finalNext ? this.boardName(room) === "Zwischenstand" ? "Letzter sichtbarer Stand" : `Letztes ${this.boardName(room)}` : this.boardName(room),
           reason: finalNext ? "Im Finale wird die Rangliste verborgen \u2013 alles ist noch m\xF6glich!" : `Nach ${nPlayed} gespielten ${room.flow === "show" ? "Runden" : "Kategorien"}${afterSurprise ? " und der \xDCberraschungsrunde" : ""}`,
-          prev
+          prev,
+          ...room.boards ? {} : { first: true }
         };
+        room.boards = (room.boards ?? 0) + 1;
         room.lastBoard = Object.fromEntries(this.active(room).map((p) => [p.id, p.score]));
         break;
       }
@@ -38629,8 +38781,9 @@ var Engine = class _Engine {
     this.nextPlan(room, now);
   }
   freeze(room, now) {
-    room.frozen = true;
     const r2 = room.round;
+    if (r2 && !room.frozen) r2.frozenAt = now;
+    room.frozen = true;
     if (r2 && r2.deadline !== null) {
       r2.pausedLeft = Math.max(0, r2.deadline - now);
       r2.deadline = null;
@@ -38639,6 +38792,12 @@ var Engine = class _Engine {
   unfreeze(room, now) {
     room.frozen = false;
     const r2 = room.round;
+    if (r2?.frozenAt) {
+      const d2 = now - r2.frozenAt;
+      r2.stageStartedAt += d2;
+      if (r2.goAt) r2.goAt += d2;
+      delete r2.frozenAt;
+    }
     if (r2 && r2.pausedLeft !== null) {
       r2.deadline = now + r2.pausedLeft;
       r2.pausedLeft = null;
@@ -38655,6 +38814,7 @@ var Engine = class _Engine {
     this.forceLock(c);
     if (MODES2[c.task.mode].blockReveal?.(c)) return { ok: false, err: "review_needed" };
     const res = MODES2[c.task.mode].score(c);
+    delete res.reveal.explain;
     res.reveal = { ...res.reveal, missing: c.players.filter((p) => !MODES2[c.task.mode].answered(c, p.id)).map((p) => p.id) };
     if (c.task.practice) {
       r2.result = { entries: [], reveal: { ...res.reveal, practice: true }, shown: res.entries };
@@ -38738,7 +38898,8 @@ var Engine = class _Engine {
       }
       case "h.scoreboard": {
         if (a.show && room.phase === "wall") {
-          room.scoreboard = { title: this.boardName(room), reason: "Zwischendurch eingeblendet", prev: { ...room.lastBoard }, manual: true };
+          room.scoreboard = { title: this.boardName(room), reason: "Zwischendurch eingeblendet", prev: { ...room.lastBoard }, manual: true, ...room.boards ? {} : { first: true } };
+          room.boards = (room.boards ?? 0) + 1;
           room.lastBoard = Object.fromEntries(this.active(room).map((p) => [p.id, p.score]));
           room.phase = "scoreboard";
           return ok;
@@ -38855,8 +39016,11 @@ var Engine = class _Engine {
       }
       case "h.begin": {
         if (r2.stage !== "intro") return { ok: true, dup: true };
-        mode.begin(c);
-        this.log(room, now, `Aufgabe ${r2.taskIndex + 1} gestartet`);
+        if (!r2.waitUntil && this.waiting(room, c).length) {
+          r2.waitUntil = now + MAP_WAIT;
+          return ok;
+        }
+        this.beginTask(room, c, now);
         return ok;
       }
       case "h.lock": {
@@ -38868,6 +39032,15 @@ var Engine = class _Engine {
       }
       case "h.turn":
         return ["skip", "ok", "no"].includes(a.op) && lineupHost(c, a.op) ? ok : bad("wrong_phase");
+      case "h.rules": {
+        if (r2.stage === "intro" && !r2.quick) return { ok: true, dup: true };
+        const on = !!a.show;
+        if (on === !!room.rulesOpen) return { ok: true, dup: true };
+        room.rulesOpen = on;
+        if (on) this.freeze(room, now);
+        else if (!room.showPaused) this.unfreeze(room, now);
+        return ok;
+      }
       case "h.reveal":
         return this.doReveal(room, c, now);
       case "h.judge": {
@@ -38882,6 +39055,7 @@ var Engine = class _Engine {
         const o = normalizeBuzzer(a.opts);
         if (!o) return bad("invalid");
         r2.m = { ...r2.m ?? {}, buzzerSet: o, buzzerNow: true };
+        r2.goAt = null;
         return ok;
       }
       case "h.mark": {
@@ -38906,7 +39080,7 @@ var Engine = class _Engine {
         const tile = this.curTile(room);
         let i2 = r2.taskIndex;
         while (i2 < tile.tasks.length && tile.tasks[i2].practice) i2++;
-        if (i2 < tile.tasks.length) room.round = this.freshRound(tile.id, i2, now);
+        if (i2 < tile.tasks.length) this.followUp(room, i2, now);
         else this.finishTile(room, now);
         return ok;
       }
@@ -38915,9 +39089,7 @@ var Engine = class _Engine {
         const tile = this.curTile(room);
         const nt = this.nextTask(room, tile, r2.taskIndex + 1);
         if (nt >= 0) {
-          const keep = r2.m?.buzzerSet;
-          room.round = this.freshRound(tile.id, nt, now);
-          if (keep) room.round.m = { buzzerSet: keep };
+          this.followUp(room, nt, now);
           return ok;
         }
         this.finishTile(room, now);
@@ -38934,9 +39106,7 @@ var Engine = class _Engine {
       case "h.restartTask": {
         this.dropEntries(room, this.scoreKey(room));
         this.recompute(room);
-        const keep = r2.m?.buzzerSet, fix = r2.m?.buzzerNow;
-        room.round = this.freshRound(r2.tileId, r2.taskIndex, now, r2.attempt + 1);
-        if (keep) room.round.m = { buzzerSet: keep, ...fix ? { buzzerNow: true } : {} };
+        this.followUp(room, r2.taskIndex, now, r2.attempt + 1);
         this.log(room, now, `Aufgabe ${r2.taskIndex + 1} wurde neu gestartet`);
         return ok;
       }
@@ -38945,11 +39115,8 @@ var Engine = class _Engine {
         this.recompute(room);
         const tile = this.curTile(room);
         const nt = this.nextTask(room, tile, r2.taskIndex + 1);
-        if (nt >= 0) {
-          const keep = r2.m?.buzzerSet;
-          room.round = this.freshRound(tile.id, nt, now);
-          if (keep) room.round.m = { buzzerSet: keep };
-        } else this.finishTile(room, now);
+        if (nt >= 0) this.followUp(room, nt, now);
+        else this.finishTile(room, now);
         return ok;
       }
       case "h.skipTile":
@@ -38957,6 +39124,7 @@ var Engine = class _Engine {
         return ok;
       case "h.review": {
         if (c.task.mode !== "unique" && c.task.mode !== "link" || r2.stage !== "review" && r2.stage !== "locked") return bad("wrong_phase");
+        r2.hold = true;
         r2.m.overrides ??= {};
         const dec = a.decision;
         const key = String(a.groupKey ?? "").slice(0, 120);
@@ -39058,7 +39226,7 @@ var Engine = class _Engine {
       view.scoreboard = {
         title: room.scoreboard.title,
         reason: room.scoreboard.reason,
-        standings: sorted2.map((s) => ({ id: s.p.id, score: s.score, prev: room.scoreboard.prev[s.p.id] ?? 0 })),
+        standings: sorted2.map((s) => ({ id: s.p.id, score: s.score, prev: room.scoreboard.prev[s.p.id] ?? 0, ...room.scoreboard.first ? {} : { was: 1 + sorted2.filter((x3) => (room.scoreboard.prev[x3.p.id] ?? 0) > (room.scoreboard.prev[s.p.id] ?? 0)).length, place: rankOf.get(s.p.id) } })),
         ...room.teams ? { teams: (() => {
           const pv = new Map(this.teamStand(room, (id) => room.scoreboard.prev[id] ?? 0).map((t) => [t.id, t.score]));
           return this.teamStand(room, (id) => sorted2.find((s) => s.p.id === id).score).map((t) => ({ ...t, prev: pv.get(t.id) ?? 0 }));
@@ -39095,6 +39263,8 @@ var Engine = class _Engine {
         tilesLeft: Object.entries(room.tileStatus).filter(([, s]) => s === "open").map(([id]) => id),
         planNext: this.planNextLabel(room),
         undo: this.undo.get(room)?.at(-1)?.label ?? null,
+        undoFar: ((u) => !!u && u.spot !== this.spot(room))(this.undo.get(room)?.at(-1)),
+        desks: this.deskCount.get(room.code) ?? 0,
         ...room.pickRule ? { pickRule: room.pickRule } : {},
         tvs: this.tvCount.get(room.code) ?? 0,
         ...room.group ? { group: room.group.name } : {}
@@ -39104,6 +39274,8 @@ var Engine = class _Engine {
   }
   /** Zahl verbundener Fernseher je Raum – von der Verbindungsschicht gepflegt */
   tvCount = /* @__PURE__ */ new Map();
+  deskCount = /* @__PURE__ */ new Map();
+  hostCount = /* @__PURE__ */ new Map();
   liveSet = /* @__PURE__ */ new Set();
   // "ROOM:pid" – von der Verbindungsschicht gepflegt
   /** Programm der festen Show (für TV und Showmaster). */
@@ -39207,7 +39379,7 @@ var Engine = class _Engine {
     const tile = this.curTile(room);
     const r2 = c.round;
     const mode = MODES2[c.task.mode];
-    const data = r2.stage === "intro" ? { preview: true } : mode.view(c, aud);
+    const data = r2.stage === "intro" ? { preview: true, ...c.task.mode === "geo" ? { map: c.task.map, wait: r2.waitUntil ? this.waiting(room, c) : null } : {} } : mode.view(c, aud);
     const reveal = r2.stage === "reveal" ? this.revealView(r2.result?.reveal, aud) : null;
     const buzzer = buzzView(c, aud);
     let results;
@@ -39217,7 +39389,10 @@ var Engine = class _Engine {
       for (const e of c.task.practice ? (r2.result?.shown ?? []).map((x3) => ({ pid: x3.pid, v: x3.delta })) : room.scoreLog.filter((x3) => x3.key === key).map((x3) => ({ pid: x3.pid, v: x3.applied }))) if (e.pid in results) results[e.pid] += e.v;
     }
     return {
-      rid: `${tile.id}#${r2.taskIndex}#${r2.attempt}`,
+      rid: this.rid(r2),
+      ...r2.quick ? { quick: true } : {},
+      ...r2.goAt ? { goAt: r2.goAt } : {},
+      ...room.rulesOpen ? { rules: true } : {},
       tileId: tile.id,
       title: tile.title,
       topic: tile.topic,
@@ -39253,7 +39428,7 @@ var Engine = class _Engine {
     if (name === "solution") uri = c.round.stage === "reveal" ? t.image : void 0;
     else if (t.mode === "match") {
       const m = /^([LR])([0-5])$/.exec(name), i2 = m ? Number(m[2]) : -1;
-      if (m && c.round.stage !== "intro") uri = m[1] === "L" ? t.pairs[i2]?.leftImg : t.pairs[t.order[i2]]?.rightImg;
+      if (m && c.round.stage !== "intro") uri = m[1] === "L" ? t.pairs[matchMix(c).L[i2]]?.leftImg : t.pairs[matchMix(c).R[i2]]?.rightImg;
     } else if (t.mode === "lineup") uri = lineupImage(t, name);
     else if (t.mode === "pixel") {
       const m = /^l([0-4])$/.exec(name);
@@ -39440,6 +39615,7 @@ function buildPreview(rawTask, scenes, meta = {}, NAMES = SAMPLE_NAMES) {
       break;
     }
     case "match": {
+      room.round.m = { L: [0, 1, 2, 3, 4, 5], R: t.order };
       snap("Aufgabe l\xE4uft");
       const posOf = (i2) => t.order.indexOf(i2);
       P3(0, { k: "submit", payload: { pairs: [0, 1, 2, 3, 4, 5].map(posOf), final: true } });
@@ -39788,6 +39964,10 @@ async function handleAdmin(app, req, res, parts, url, readBody) {
           C2.deletePack(b2);
           return json(200, { ok: true });
         }
+        break;
+      }
+      case "pace": {
+        if (method === "GET") return json(200, C2.pace());
         break;
       }
       case "groups": {

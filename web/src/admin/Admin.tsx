@@ -1,5 +1,5 @@
 // Verwaltung: Anmeldung, Navigation und Wechsel zwischen den fünf Bereichen.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './admin.css';
 import { Brand } from '../ui/Brand';
 import { Icon } from '../ui/Icon';
@@ -7,7 +7,7 @@ import { adm, errText } from './api';
 import { EveningEditor } from './Evening';
 import { Help } from './Help';
 import { Create, Mine, Start, transfer, type Nav, type Page } from './Home';
-import { LibProvider, useLib } from './lib';
+import { blocked, LibProvider, summary, todoOf, useLib } from './lib';
 import { Library } from './Library';
 import { Settings } from './Settings';
 import { useUpdate } from './Update';
@@ -23,7 +23,7 @@ export function Admin() {
   if (state === 'setup') return <Setup health={health} />;
   if (state === 'first') return <FirstSetup local={local} onDone={() => { try { localStorage.setItem('adm.welcome', '1'); } catch { /* */ } setState('in'); }} />;
   if (state === 'out') return <Login onIn={() => setState('in')} online={online} />;
-  return <LibProvider online={online}><Shell onOut={() => setState('out')} online={online} /></LibProvider>;
+  return <LibProvider online={online}><Shell onOut={() => setState('out')} online={online} version={health?.version} /></LibProvider>;
 }
 const Gate = ({ title, children }: { title: string; children: React.ReactNode }) => <div className="ad gate"><main><div className="blogo"><Brand /></div><h1>{title}</h1>{children}</main></div>;
 
@@ -51,7 +51,7 @@ const NAV: { id: Page; t: string; s: string; i: string }[] = [{ id: 'start', t: 
 interface At { page: Page; edit?: string; step?: number }
 const read = (): At => { const [p, id, s] = location.hash.slice(1).split('/'); return p === 'abend' && id ? { page: 'mine', edit: decodeURIComponent(id), step: Math.max(0, Math.min(3, Number(s) - 1 || 0)) } : { page: NAV.some(n => n.id === p) ? (p as Page) : 'start' }; };
 
-function Shell({ onOut, online }: { onOut: () => void; online: boolean }) {
+function Shell({ onOut, online, version }: { onOut: () => void; online: boolean; version?: string }) {
   const lib = useLib(), [at, setAt] = useState<At>(read), u = useUpdate(() => void lib.reload()), t = useToast();
   const [help, setHelp] = useState(() => { try { if (localStorage.getItem('adm.welcome') === '1') { localStorage.removeItem('adm.welcome'); return true; } } catch { /* */ } return false; });
   useEffect(() => { const h = () => setAt(read()); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
@@ -63,8 +63,14 @@ function Shell({ onOut, online }: { onOut: () => void; online: boolean }) {
     if (r.ok && !r.data.ready && !(p?.status === 'published' && !p.show?.length)) { t.show('Der Abend ist noch nicht spielbar. Die offenen Punkte stehen hier.'); return nav.edit(id, 3); }
     try { localStorage.setItem('adm.last', id); } catch { /* */ } if (online) { const x = await transfer(id, p?.name ?? 'Spieleabend'); t.show(x.ok ? 'Heruntergeladen. Am Laptop unter Einstellungen, Sicherung einlesen.' : errText(x)); } else location.href = `/host?abend=${encodeURIComponent(id)}`;
   };
+  // Spielbare Abende, die noch als Entwurf geführt werden, gleich übernehmen: „fertig“ heißt überall dasselbe.
+  const tried = useRef(new Set<string>());
+  useEffect(() => { void (async () => {
+    let any = false; for (const p of lib.packs) { const k = `${p.id}@${p.updated}`; if (p.status !== 'draft' || p.template || !p.show?.length || p.id === at.edit || tried.current.has(k) || todoOf(p, summary(p, lib).rounds).length) continue;
+      tried.current.add(k); const r = await adm('POST', `/packs/${p.id}/sync`); if (!r.ok) continue; if (r.data.ready) blocked.delete(p.id); else blocked.set(p.id, r.data.errors[0] ?? 'Der Abend ist noch nicht spielbar.'); any = true; }
+    if (any) await lib.reload(); })(); }, [lib.packs, at.edit]); // eslint-disable-line react-hooks/exhaustive-deps
   const known = !at.edit || lib.packs.some(p => p.id === at.edit);
-  return <div className="ad app"><nav className="side" aria-label="Hauptnavigation"><div className="blogo"><Brand /></div>{NAV.map(n => <button key={n.id} aria-current={at.page === n.id ? 'page' : undefined} onClick={() => nav.go(n.id)}><Icon n={n.i} /><span className="lg">{n.t}</span><span className="sm">{n.s}</span></button>)}<small className="where">{online ? 'Online-Vorbereitung' : 'Auf diesem Computer'}</small></nav>
+  return <div className="ad app"><nav className="side" aria-label="Hauptnavigation"><div className="blogo"><Brand /></div>{NAV.map(n => <button key={n.id} aria-current={at.page === n.id ? 'page' : undefined} onClick={() => nav.go(n.id)}><Icon n={n.i} /><span className="lg">{n.t}</span><span className="sm">{n.s}</span></button>)}<small className="where">{online ? 'Online-Vorbereitung' : 'Auf diesem Computer'}{version && <><br />Version {version}</>}</small></nav>
     <main className="stage">{!lib.ready ? <div className="page" /> : at.edit ? (known ? <EveningEditor key={at.edit} id={at.edit} step={at.step} onClose={() => nav.go('mine')} onStart={id => void begin(id)} onOpen={(id, s) => nav.edit(id, s)} /> : <Mine nav={nav} />) : at.page === 'start' ? <Start nav={nav} u={u} /> : at.page === 'new' ? <Create nav={nav} /> : at.page === 'mine' ? <Mine nav={nav} /> : at.page === 'questions' ? <Library /> : <Settings u={u} onHelp={() => setHelp(true)} onOut={async () => { await adm('POST', '/logout'); onOut(); }} />}</main>
     {help && <Help online={online} onClose={() => setHelp(false)} />}<Toast msg={t.msg} close={t.close} /></div>;
 }

@@ -9,30 +9,35 @@ JANIQUIZITION – SO GEHT'S (Windows)
    Es öffnet sich ein schwarzes Fenster. Es muss offen bleiben, solange gespielt wird.
 
 2. ERSTER START: EIGENES ADMIN-PASSWORT
-   Der Browser öffnet sich automatisch. Dort ein eigenes Passwort wählen
+   Der Browser öffnet sich bei jedem Start automatisch. Dort ein eigenes Passwort wählen
    (mindestens 12 Zeichen, am besten ein Satz) und speichern.
    Windows fragt evtl. nach der Firewall: "Private Netzwerke" erlauben.
 
 3. SPIELEABEND
-   - Showmaster-Pult öffnen (Adresse steht im schwarzen Fenster, endet auf /host)
-   - Eines der beiden Pakete wählen, "Spielraum erstellen"
-   - Fernseher: im TV-Browser die TV-Adresse öffnen (steht im Pult)
-   - Mitspieler: QR-Code auf dem Fernseher scannen oder Raumcode eingeben.
-     Alle müssen im selben WLAN sein. Ein Passwort brauchen Mitspieler nicht.
-   - "Show starten"
+   - In der Verwaltung (öffnet sich im Browser) "Spieleabend starten".
+   - Fernseher: per HDMI anschließen, "Fernseheransicht öffnen", das neue
+     Fenster auf den Fernseher ziehen und dort einmal auf "Starten" klicken.
+   - Moderation am Handy: im Showmaster-Fenster am Laptop das Handy verbinden
+     und den privaten QR-Code scannen. Nie auf dem Fernseher zeigen.
+     Der Laptop zeigt danach eine kleine Verwaltungsansicht.
+   - Mitspieler scannen den QR-Code auf dem Fernseher. Alle müssen im selben
+     WLAN sein. Ein Passwort brauchen sie nicht.
 
-4. EIGENE FRAGEN UND PAKETE
+4. EIGENE FRAGEN UND SPIELEABENDE
    Adresse: http://localhost:8080/admin  (Passwort von Schritt 2)
-   Dort: Fragen anlegen, Pakete zusammenstellen, "Hilfe" oben rechts.
 
 5. WO SIND MEINE DATEN?
    Im Ordner "data" neben diesem Programm. Nur auf diesem Computer.
    Automatische Sicherungen: data\backups
 
-6. UPDATE
-   Neue ZIP-Datei herunterladen und in DENSELBEN Ordner entpacken
-   (Dateien ersetzen). Der Ordner "data" bleibt unberührt, vor dem ersten
-   Start der neuen Version wird zusätzlich eine Sicherheitskopie angelegt.
+6. UPDATE (deine Fragen, Bilder und Spieleabende bleiben erhalten)
+   a) Das schwarze JANIQUIZITION-Fenster schließen.
+   b) Die neue ZIP-Datei in einen eigenen, leeren Ordner entpacken.
+   c) Im NEUEN Ordner JANIQUIZITION-AKTUALISIEREN.bat doppelklicken und
+      deine bisherige Installation auswählen.
+   Es wird zuerst eine Sicherung angelegt, dann werden nur die
+   Programmdateien ausgetauscht. Danach startest du wie gewohnt aus dem
+   ALTEN Ordner. Die Versionsnummer steht in der Verwaltung links unten.
 
 7. PASSWORT VERGESSEN
    JANIQUIZITION beenden, dann JANIQUIZITION-PASSWORT-ZURUECKSETZEN.bat starten.

@@ -32,6 +32,8 @@ const C = {
   text: '#2b2b33', halo: '#fbfaf6', sea_t: '#4d83b4', river_t: '#3f7db8', country_t: '#7a7487', state_t: '#8a7a6a', region_t: '#5f7f55', peak_t: '#6b5a48',
 };
 
+/** Lage der Landesmitte im Deutschland-Ausschnitt (Anteil der Breite). */
+const CENTER = 0.45;
 const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, disabled, className, uiScale = 1, onState }: Props) {
@@ -42,6 +44,7 @@ export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, dis
   const tRef = useRef(t); tRef.current = t;
   const [box, setBox] = useState([0, 0]);       // Fläche in Layout-Pixeln (unabhängig von der Skalierung der Bühne)
   const [px, setPx] = useState(0.4);            // CSS-Pixel je SVG-Einheit
+  const VH = mode === 'pick' && box[0] > 0 ? Math.max(H, Math.round(W * box[1] / box[0])) : H;   // Hochkant (Handy): Zeichenfläche so hoch wie der Platz, die Karte füllt ihn aus
   const S = uiScale / px;                       // SVG-Einheiten je Design-Pixel (Pins, Steuerung)
   const SL = S * clampN(W * px / 900, 0.8, 1);  // Beschriftungen: auf kleinen Karten (Handy) etwas kleiner
   const [drag, setDrag] = useState<LL | null>(null);
@@ -59,9 +62,13 @@ export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, dis
   }, []);
   const clamp = useCallback((k: number, x: number, y: number) => {
     k = clampN(k, 1, maxK);
-    return { k, x: clampN(x, W - W * k, 0), y: clampN(y, H - H * k, 0) };
-  }, [maxK, H]);
+    return { k, x: clampN(x, W - W * k, 0), y: H * k <= VH ? (VH - H * k) / 2 : clampN(y, VH - H * k, 0) };
+  }, [maxK, H, VH]);
+  // Start: Deutschland füllt die ganze Höhe, größere Karten zeigen zuerst alles.
+  const touched = useRef(false);
+  useEffect(() => { if (mode !== 'pick') return; const c = tRef.current, k = kind === 'germany' ? VH / H : 1; setT(touched.current ? clamp(c.k, c.x, c.y) : clamp(k, W / 2 - W * CENTER * k, 0)); }, [VH, kind, mode, clamp]); // eslint-disable-line react-hooks/exhaustive-deps
   const zoomAt = useCallback((p: { x: number; y: number }, factor: number) => {
+    touched.current = true;
     const cur = tRef.current; const k = clampN(cur.k * factor, 1, maxK); const f = k / cur.k;
     setT(clamp(k, p.x - (p.x - cur.x) * f, p.y - (p.y - cur.y) * f));
   }, [clamp, maxK]);
@@ -95,7 +102,7 @@ export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, dis
   const shown = drag ?? pin ?? null;
 
   const onDown = (e: React.PointerEvent) => {
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    (e.currentTarget as Element).setPointerCapture(e.pointerId); touched.current = true;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const pts = [...pointers.current.values()]; const cur = tRef.current;
     if (pts.length === 1) {
@@ -171,9 +178,9 @@ export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, dis
 
   return (
     <div className={`mapwrap ${className ?? ''}`}>
-      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="mapsvg" preserveAspectRatio="xMidYMid meet"
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${VH}`} className="mapsvg" preserveAspectRatio="xMidYMid meet"
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} style={{ touchAction: 'none' }}>
-        <rect width={W} height={H} fill={C.sea} />
+        <rect width={W} height={VH} fill={C.sea} />
         <g transform={`translate(${t.x},${t.y}) scale(${t.k})`} strokeLinejoin="round" strokeLinecap="round">
           {geo && <>
             {geo.worldLand && <path d={geo.worldLand} fill={detail ? C.landFar : C.land} stroke={detail ? 'none' : C.coast} strokeWidth={sw(0.9)} />}
@@ -209,9 +216,9 @@ export function MapViewSvg({ kind, mode, pin, onPin, pins = [], answer, fit, dis
       {geo && (shownPins.length > 0 || ans) && <MapPins pins={shownPins} at={pinAt} target={ans ? toPx(ans) : null} W={box[0]} H={box[1]} u={uiScale} />}
       {mode === 'pick' && (
         <div className="mapctl">
-          <button type="button" aria-label="Vergrößern" onClick={() => zoomAt({ x: W / 2, y: H / 2 }, 1.8)}>+</button>
-          <button type="button" aria-label="Verkleinern" onClick={() => zoomAt({ x: W / 2, y: H / 2 }, 1 / 1.8)}>−</button>
-          {k > 1.05 && <button type="button" aria-label="Ganze Karte" className="small" onClick={() => setT({ k: 1, x: 0, y: 0 })}>⤢</button>}
+          <button type="button" aria-label="Vergrößern" onClick={() => zoomAt({ x: W / 2, y: VH / 2 }, 1.8)}>+</button>
+          <button type="button" aria-label="Verkleinern" onClick={() => zoomAt({ x: W / 2, y: VH / 2 }, 1 / 1.8)}>−</button>
+          {k > 1.05 && <button type="button" aria-label="Ganze Karte" className="small" onClick={() => setT(clamp(1, 0, 0))}>⤢</button>}
         </div>
       )}
       <div className="mapattr">© Natural Earth · GeoNames</div>

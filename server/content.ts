@@ -211,6 +211,15 @@ export class ContentService {
     const same = rows.filter(r => signature(J<TaskDef>(r.data)) === sig).map(r => r.id as string), q = own.find(id => same.includes(id)) ?? same[0] ?? null;
     this.db.prepare('INSERT OR REPLACE INTO plays(id,question,sig,mode,text,group_id,group_name,players,pack,practice,at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(`${p.room}#${p.tile.id}#${p.taskIndex}`, q, sig, task.mode, String((task as any).prompt ?? '').slice(0, 200), p.group?.id ?? null, p.group?.name ?? null, JSON.stringify(p.players), p.pack, task.practice ? 1 : 0, p.at);
   }
+  /** Tatsächliches Tempo je Spiel: Zeit von Auflösung zu Auflösung innerhalb derselben Spielrunde. Lange Unterbrechungen zählen nicht. */
+  pace(): Record<string, { n: number; secs: number }> {
+    const by: Record<string, number[]> = {}; let last: { r: string; at: number } | null = null;
+    for (const p of this.db.prepare('SELECT id,mode,practice,at FROM plays ORDER BY at').all() as any[]) {
+      const r = String(p.id).replace(/#\d+$/, ''), d = last?.r === r ? (p.at - last.at) / 1000 : 0; last = { r, at: p.at };
+      if (!p.practice && d >= 15 && d <= 360) (by[p.mode] ??= []).push(d);
+    }
+    return Object.fromEntries(Object.entries(by).map(([m, a]) => { const s = a.slice(-40).sort((x, y) => x - y); return [m, { n: s.length, secs: Math.round(s[s.length >> 1]) }]; }));
+  }
   /** Zuordnung über die Fragen-ID und über den Inhalt: Kopien derselben Frage gelten ebenfalls als gespielt. */
   private playIndex(): (id: string, t: TaskDef) => Play[] {
     const by = new Map<string, { id: string; p: Play }[]>(), put = (k: string, v: { id: string; p: Play }) => by.set(k, [...(by.get(k) ?? []), v]);
@@ -433,7 +442,8 @@ export class ContentService {
     book.ref = ref;
     this.tx(() => {
       this.db.prepare('INSERT INTO pack_versions(id,pack_id,version,note,book,created) VALUES(?,?,?,?,?,?)').run(ref, packId, version, String(note).slice(0, 200), JSON.stringify(book), this.now());
-      this.db.prepare("UPDATE packs SET status='published', current_version=?, updated=? WHERE id=?").run(version, this.now(), packId);
+      if (note === AUTO_NOTE) this.db.prepare("UPDATE packs SET status='published', current_version=? WHERE id=?").run(version, packId);      // stilles Übernehmen ist keine Änderung: ein geöffneter Editor bleibt gültig
+      else this.db.prepare("UPDATE packs SET status='published', current_version=?, updated=? WHERE id=?").run(version, this.now(), packId);
     });
     return { ref, version, warnings };
   }

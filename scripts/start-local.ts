@@ -2,8 +2,9 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { createServer } from 'node:net';
-import { existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, copyFileSync, accessSync, constants } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSync, accessSync, constants } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { netInfo } from '../server/net';
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -33,12 +34,20 @@ const firstStart = !existsSync(join(dataDir, 'outplay.db'));
 // Update-Schutz: bei neuer Programmversion vorher eine Sicherheitskopie der Datenbank anlegen (nichts wird überschrieben)
 try {
   const vf = join(dataDir, 'version.txt'); const last = existsSync(vf) ? readFileSync(vf, 'utf8').trim() : '';
-  if (!firstStart && last !== version) { mkdirSync(join(dataDir, 'backups'), { recursive: true }); copyFileSync(join(dataDir, 'outplay.db'), join(dataDir, 'backups', `vor-update-auf-${version}-${Date.now()}.db`)); line(`• Neue Version ${version}: Sicherheitskopie deiner Daten angelegt (data\\backups).`); }
+  if (!firstStart && last !== version) { mkdirSync(join(dataDir, 'backups'), { recursive: true }); const db = new DatabaseSync(join(dataDir, 'outplay.db')); try { db.exec(`VACUUM INTO '${join(dataDir, 'backups', `vor-update-auf-${version}-${Date.now()}.db`).replace(/'/g, "''")}'`); } finally { db.close(); } line(`• Neue Version ${version}: Sicherheitskopie deiner Daten angelegt (data\\backups).`); }
   writeFileSync(vf, version + '\n');
 } catch { /* Sicherung ist Zusatz – Start nicht blockieren */ }
 
-// Port frei?
-await new Promise<void>(res => { const t = createServer(); t.once('error', () => die(`Port ${PORT} ist belegt – läuft JANIQUIZITION bereits in einem anderen Fenster? Sonst mit "set PORT=8081" einen anderen Port wählen.`)); t.once('listening', () => t.close(() => res())); t.listen(PORT, '0.0.0.0'); });
+const ADMIN = `http://localhost:${PORT}/admin`;
+const openBrowser = () => { if (!RELEASE || process.env.JANIQ_NO_BROWSER) return; try { const [c, a] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', ADMIN]] as const : process.platform === 'darwin' ? ['open', [ADMIN]] as const : ['xdg-open', [ADMIN]] as const; const p = spawn(c, [...a], { stdio: 'ignore', detached: true }); p.on('error', () => { /* Adresse steht im Fenster */ }); p.unref(); } catch { /* */ } };
+const health = async (): Promise<any> => { try { const r = await fetch(`http://localhost:${PORT}/api/health`, { signal: AbortSignal.timeout(1500) }); return r.ok ? await r.json() : null; } catch { return null; } };
+
+// Port frei? Läuft JANIQUIZITION schon, hilft der Browser mehr als eine Fehlermeldung.
+if (!(await new Promise<boolean>(res => { const t = createServer(); t.once('error', () => res(false)); t.once('listening', () => t.close(() => res(true))); t.listen(PORT, '0.0.0.0'); }))) {
+  const h = await health(); if (h?.mode !== 'local') die(`Port ${PORT} ist von einem anderen Programm belegt. Mit "set PORT=8081" lässt sich ein anderer Port wählen.`);
+  if (h.version !== version) die(`Es läuft noch eine andere Version (${h.version ?? 'älter'}) in einem anderen Fenster. Bitte dieses Fenster schließen und dann Version ${version} erneut starten.`);
+  line('JANIQUIZITION läuft bereits in einem anderen Fenster. Der Browser wird geöffnet.'); openBrowser(); await new Promise(r => setTimeout(r, 800)); process.exit(0);
+}
 
 // Netzwerkadresse
 let host = process.env.OUTPLAY_HOST || process.env.PUBLIC_URL || '';
@@ -61,7 +70,7 @@ const base = host ? (/^https?:\/\//.test(host) ? host : `http://${host}`) : '';
 const url = base || `http://localhost:${PORT}`;
 line();
 line('══════════════════════════════════════════════════');
-line('  JANIQUIZITION läuft ✓   (kein Internet nötig)');
+line(`  JANIQUIZITION ${version}   (kein Internet nötig)`);
 line('══════════════════════════════════════════════════');
 line('  1. Showmaster-Pult (Laptop/Tablet):');
 line(`       ${url}/host`);
@@ -69,15 +78,15 @@ line('  2. Fernseher: dieselbe Adresse mit /tv/ + Raumcode');
 line('     (der Raumcode steht im Showmaster-Pult)');
 line('  3. Handys: QR-Code auf dem Fernseher scannen');
 line();
-line(`  Verwaltung (Fragen & Pakete):  http://localhost:${PORT}/admin `);
+line(`  Verwaltung (öffnet sich gleich):  http://localhost:${PORT}/admin `);
 if (firstStart) { line('  ERSTER START: Im Browser öffnet sich gleich die Einrichtung –'); line('  dort legst du dein eigenes Admin-Passwort fest.'); line('  Windows fragt eventuell nach der Firewall: „Private Netzwerke“ erlauben,'); line('  damit Handys und Fernseher sich verbinden können.'); }
 line('  Beenden: Fenster schließen');
 line('══════════════════════════════════════════════════');
 line();
 
 const serverArgs = ['--disable-warning=ExperimentalWarning', ...(RELEASE ? [join('app', 'server.mjs')] : ['--import', 'tsx', 'server/index.ts'])];
-const child = spawn(process.execPath, serverArgs, { stdio: 'inherit', env: { ...process.env, PORT: String(PORT), OUTPLAY_HOST: base || '', OUTPLAY_QUIET: '1' } });
+const child = spawn(process.execPath, serverArgs, { stdio: 'inherit', env: { ...process.env, PORT: String(PORT), OUTPLAY_HOST: base || '', OUTPLAY_QUIET: '1', JANIQ_VERSION: version } });
 child.on('exit', code => { if (code) console.error(`\n✗ JANIQUIZITION wurde unerwartet beendet (Code ${code}). Bitte das Fenster nicht schließen und den Text oben (Fehlermeldung) notieren oder fotografieren.\n`); process.exit(code ?? 0); });
-// Beim allerersten Start: Einrichtung automatisch im Browser öffnen (nur Windows/macOS/Linux-Standardbefehle, Fehler sind unkritisch)
-if (firstStart && RELEASE && !process.env.JANIQ_NO_BROWSER) setTimeout(() => { try { const target = `http://localhost:${PORT}/admin`; if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', target], { stdio: 'ignore', detached: true }).unref(); else if (process.platform === 'darwin') spawn('open', [target], { stdio: 'ignore', detached: true }).unref(); else spawn('xdg-open', [target], { stdio: 'ignore', detached: true }).unref(); } catch { /* */ } }, 2500);
+// Browser erst öffnen, wenn der Server wirklich antwortet
+void (async () => { for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); if (await health()) return openBrowser(); } line('⚠ Der Server antwortet noch nicht. Öffne im Browser: ' + ADMIN); })();
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => child.kill(sig));
