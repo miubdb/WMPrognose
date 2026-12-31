@@ -369,7 +369,7 @@ const glitch: ModeImpl = {
     if ((st === 'locked' || st === 'review' || st === 'reveal') && !(a.role === 'tv' && st !== 'reveal')) {
       base.taps = c.players.filter(p => c.round.pm[p.id]).map(p => ({ pid: p.id, ...c.round.pm[p.id] }));
     }
-    if (a.role === 'host') base.zones = glitchZones(t, c.scenes);
+    if (a.role === 'host') { base.zones = glitchZones(t, c.scenes); base.solution = t.explain; }
     return base;
   },
 };

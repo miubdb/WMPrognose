@@ -5,7 +5,7 @@ import './styles.css';
 import { Play } from './phone/Play';
 import './tv/tv.css';
 import { Tv, TvSetupPage } from './tv/Tv';
-import { Host } from './pages/Host';
+import { Host } from './host/Host';
 import { Admin } from './admin/Admin';
 
 function Landing() {

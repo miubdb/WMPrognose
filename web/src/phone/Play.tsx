@@ -32,7 +32,7 @@ const Logo = () => <div className="p-logo"><Brand /></div>;
 function Join({ code, onIn }: { code: string; onIn: (s: Stored) => void }) {
   const [info, setInfo] = useState<Info | 'none' | 'net' | null>(null), [back, setBack] = useState(false);
   useEffect(() => { let dead = false; const load = () => api(`/api/rooms/${code}`).then(r => { if (!dead) setInfo(r.ok ? r.data : r.status ? 'none' : 'net'); }); load(); const t = setInterval(load, 4000); return () => { dead = true; clearInterval(t); }; }, [code]);
-  if (info === null || info === 'net') return <div className="ph"><Wait t={info ? 'Keine Verbindung' : 'Verbinde …'} s={info ? 'Bist du im selben WLAN wie der Fernseher?' : undefined} icon="swap" /></div>;
+  if (info === null || info === 'net') return <div className="ph"><Wait t={info ? 'Keine Verbindung' : 'Verbinde …'} s={info ? 'Bist du im selben WLAN wie der Fernseher?' : undefined} icon="wifi" /></div>;
   if (info === 'none') return <div className="ph"><Wait t={`Raum ${code} gibt es nicht`} s="Scanne den QR-Code auf dem Fernseher noch einmal." icon="quest" /><div className="ask-f"><a className="p-btn" href="/">Code eingeben</a></div></div>;
   const open = info.joinOpen && info.phase === 'lobby';
   return back || !open ? <Back code={code} info={info} open={open} onIn={onIn} onNew={() => setBack(false)} /> : <Fresh code={code} info={info} onIn={onIn} onBack={() => setBack(true)} />;
@@ -54,7 +54,7 @@ function Back({ code, info, open, onIn, onNew }: { code: string; info: Info; ope
 function Game({ code, me: st, onLost }: { code: string; me: Stored; onLost: () => void }) {
   const { view, conn, reason, act, serverNow, sync } = useGame('player', code, st.token), [menu, setMenu] = useState(false); useWakeLock(true);
   if (conn === 'denied' || conn === 'kicked' || (view && !view.players.some(p => p.id === st.playerId))) return <Lost conn={conn} reason={reason} onLost={onLost} />;
-  if (!view) return <div className="ph"><Wait t="Verbinde …" icon="swap" /></div>;
+  if (!view) return <div className="ph"><Wait t="Verbinde …" icon="wifi" /></div>;
   const me = view.players.find(p => p.id === st.playerId)!, r = view.round, team = view.room.teams?.find(t => t.id === me.teamId), inRound = view.room.phase === 'round' && r;
   return <div className="ph" style={{ ['--me' as any]: accent(me.avatar) }}>
     <header className="p-top"><Avatar a={me.avatar} size={42} /><div><b>{me.name}</b>{team && <small style={{ color: TEAM_COLORS[team.color] }}>{team.name}</small>}</div><span className="sp" />{inRound && r.stage !== 'intro' && r.stage !== 'reveal' && !r.buzzer?.active ? <Clock round={r} serverNow={serverNow} /> : view.me?.score != null && view.room.phase !== 'lobby' && <b className="p-score">{view.me.score.toLocaleString('de-DE')}</b>}<button type="button" className="p-ic" aria-label="Menü" onClick={() => setMenu(!menu)}><Icon n={menu ? 'x' : 'more'} /></button></header>

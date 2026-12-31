@@ -37129,7 +37129,10 @@ var glitch = {
     if ((st === "locked" || st === "review" || st === "reveal") && !(a.role === "tv" && st !== "reveal")) {
       base.taps = c.players.filter((p) => c.round.pm[p.id]).map((p) => ({ pid: p.id, ...c.round.pm[p.id] }));
     }
-    if (a.role === "host") base.zones = glitchZones(t, c.scenes);
+    if (a.role === "host") {
+      base.zones = glitchZones(t, c.scenes);
+      base.solution = t.explain;
+    }
     return base;
   }
 };
@@ -37480,10 +37483,10 @@ var TEAM_NAMES = ["Team Gold", "Team Blau", "Team Gr\xFCn", "Team Pink"];
 var UNDO_LABEL = {
   "h.introDone": "Er\xF6ffnung beendet",
   "h.pick": "Spielwahl",
-  "h.begin": "Aufgabe gestartet",
+  "h.begin": "Frage gestartet",
   "h.lock": "Antworten geschlossen",
-  "h.reveal": "Aufgel\xF6st",
-  "h.next": "Weiter",
+  "h.reveal": "Aufl\xF6sung",
+  "h.next": "N\xE4chste Frage",
   "h.continue": "Zwischenstand beendet",
   "h.adjust": "Punkte ge\xE4ndert",
   "h.mark": "Bewertung ge\xE4ndert",

@@ -34,7 +34,7 @@ export interface RoomOpts { format?: ShowFormat; pickRule?: PickRule; auto?: boo
 export const TEAM_NAMES = ['Team Gold', 'Team Blau', 'Team Grün', 'Team Pink'];
 /** Rücknehmbare Schritte des Showmasters (mit verständlicher Bezeichnung für das Handy). */
 const UNDO_LABEL: Record<string, string> = {
-  'h.introDone': 'Eröffnung beendet', 'h.pick': 'Spielwahl', 'h.begin': 'Aufgabe gestartet', 'h.lock': 'Antworten geschlossen', 'h.reveal': 'Aufgelöst', 'h.next': 'Weiter', 'h.continue': 'Zwischenstand beendet',
+  'h.introDone': 'Eröffnung beendet', 'h.pick': 'Spielwahl', 'h.begin': 'Frage gestartet', 'h.lock': 'Antworten geschlossen', 'h.reveal': 'Auflösung', 'h.next': 'Nächste Frage', 'h.continue': 'Zwischenstand beendet',
   'h.adjust': 'Punkte geändert', 'h.mark': 'Bewertung geändert', 'h.judge': 'Antwort gewertet', 'h.buzz': 'Buzzer gesteuert', 'h.review': 'Antwort geprüft', 'h.skipTask': 'Frage übersprungen', 'h.skipTile': 'Runde übersprungen',
   'h.restartTask': 'Frage neu gestartet', 'h.ceremonyNext': 'Siegerehrung weiter', 'h.backToWall': 'Zurück zur Spielwand', 'h.end': 'Show beendet', 'h.startShow': 'Show gestartet', 'h.scoreboard': 'Zwischenstand gezeigt', 'h.skipPractice': 'Proberunde übersprungen',
 };

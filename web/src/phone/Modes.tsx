@@ -80,7 +80,7 @@ function Code(p: MP) {
   return <Ask q={d.prompt} hint={fb || `Noch ${left} ${left === 1 ? 'Versuch' : 'Versuche'}`} foot={<Go s={s} off={!v.trim()} onClick={async () => { const a = await s.send({ answer: v }); if (a.ok && a.info?.correct === false) { setFb(`Leider falsch. Noch ${a.info.left}.`); setV(''); } }}>Lösung prüfen</Go>}>{d.display && <pre className="p-code">{d.display}</pre>}{m.hintTexts.map((h: string, i: number) => <p key={i} className="p-note">{h}</p>)}<input className="p-in" autoComplete="off" value={v} placeholder="Deine Lösung" onChange={e => setV(e.target.value)} />{m.hints < d.hintCount && <button type="button" className="p-btn sec" onClick={() => s.send(null, { k: 'hint' })}>Hinweis nehmen (weniger Punkte)</button>}</Ask>;
 }
 function Unique(p: MP) {
-  const { round, d } = p; if (round.stage !== 'open') return <Wait t="Antworten werden geprüft" s="Gleich kommt die Auflösung." icon="eye" />; if (d.mine) return <Sent mine={d.mine.answer} />;
+  const { round, d } = p; if (round.stage !== 'open') return <Wait t="Antworten werden geprüft" s="Gleich kommt die Auflösung." icon="glitch" />; if (d.mine) return <Sent mine={d.mine.answer} />;
   return <TextAnswer p={p} id="uni" q={d.prompt} hint="Es zählt nur, was sonst niemand schreibt." ph={d.placeholder || 'Deine Antwort'} btn="Antwort abgeben" max={60} wrap={v => ({ answer: v })} />;
 }
 
@@ -183,7 +183,7 @@ const MODES: Record<string, (p: MP) => any> = { geo: Geo, rank: p => (p.d.varian
 // ---- Auflösung: nur das eigene Ergebnis. Lösung und Erklärung stehen groß auf dem Fernseher.
 function Reveal({ round, pid }: PP) {
   const rev = round.reveal, r = own(round.mode, rev, pid), pts = round.results?.[pid] ?? 0, tone = pts > 0 ? 'ok' : pts < 0 || r.ok === false ? 'bad' : '';
-  return <div className={`p-state res ${tone}`}><span className="p-ring"><Icon n={tone === 'ok' ? 'check' : tone === 'bad' ? 'x' : 'eye'} /></span><h2>{tone === 'ok' ? r.good ?? 'Richtig!' : tone === 'bad' ? r.miss ?? 'Leider falsch' : r.good ?? 'Auflösung'}</h2>{(pts !== 0 || r.played) && <div className={`p-pts ${pts < 0 ? 'neg' : ''}`}>{pts > 0 ? '+' : pts < 0 ? '−' : ''}{de(Math.abs(pts))}</div>}{r.text && <p>{r.text}</p>}{round.practice && <span className="p-probe">Nur Probe, zählt nicht</span>}</div>;
+  return <div className={`p-state res ${tone}`}><span className="p-ring"><Icon n={tone === 'ok' ? 'check' : tone === 'bad' ? 'x' : 'glitch'} /></span><h2>{tone === 'ok' ? r.good ?? 'Richtig!' : tone === 'bad' ? r.miss ?? 'Leider falsch' : r.good ?? 'Auflösung'}</h2>{(pts !== 0 || r.played) && <div className={`p-pts ${pts < 0 ? 'neg' : ''}`}>{pts > 0 ? '+' : pts < 0 ? '−' : ''}{de(Math.abs(pts))}</div>}{r.text && <p>{r.text}</p>}{round.practice && <span className="p-probe">Nur Probe, zählt nicht</span>}</div>;
 }
 interface Own { ok?: boolean; played?: boolean; good?: string; miss?: string; text?: string }
 function own(mode: string, rev: any, pid: string): Own {
