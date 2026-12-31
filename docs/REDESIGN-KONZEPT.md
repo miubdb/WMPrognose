@@ -1,6 +1,6 @@
 # Redesign: Bestandsaufnahme und Konzept (Phase 1)
 
-Stand: 31.12.2026, Grundlage Commit `d15c142`. Prototyp: `prototype/`. An der bestehenden App wurde auf diesem Branch nichts geändert.
+Stand: 31.12.2026, Grundlage Commit `d15c142`. Prototyp: `prototype/`. Die App selbst ist unverändert, bis auf die Fehler aus Abschnitt 2, Punkt 5 (behoben).
 
 ## 1. Was heute da ist
 
