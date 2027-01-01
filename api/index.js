@@ -34793,7 +34793,8 @@ var ContentService = class _ContentService {
   }
   // ------------------------------------------------------------- Spielgruppen und Fragenhistorie
   listGroups() {
-    return this.db.prepare("SELECT * FROM groups ORDER BY name COLLATE NOCASE").all().map((g) => ({ id: g.id, name: g.name, members: J2(g.members), played: this.db.prepare("SELECT COUNT(*) n, MAX(at) last FROM plays WHERE group_id=?").get(g.id) }));
+    const rows = this.playRows();
+    return this.db.prepare("SELECT * FROM groups ORDER BY name COLLATE NOCASE").all().map((g) => ({ id: g.id, name: g.name, members: J2(g.members), played: ((l) => ({ n: l.length, last: l[0]?.at ?? null }))(rows.filter((r2) => r2.p.group === g.id && !r2.p.practice).map((r2) => r2.p)) }));
   }
   saveGroup(id, raw) {
     const name = String(raw?.name ?? "").trim().slice(0, 40), members = [...new Set((Array.isArray(raw?.members) ? raw.members : []).map((x3) => String(x3 ?? "").trim().slice(0, 14)).filter(Boolean))].slice(0, 30), t = this.now();
@@ -35082,7 +35083,7 @@ var ContentService = class _ContentService {
   duplicatePack(id, o = {}) {
     const p = this.getPack(id);
     if (p.rules?.boardTitle === "Marktwert-Update") p.rules = { ...p.rules, boardTitle: "" };
-    return this.createPack({ ...p, name: (String(o.name ?? "").trim() || p.name + " (Kopie)").slice(0, 60), template: o.template === true, ...o.group !== void 0 ? { group: o.group } : {} });
+    return this.createPack({ ...p, name: (String(o.name ?? "").trim() || p.name + " (Kopie)").slice(0, 60), template: o.template === true, ...o.people !== void 0 ? { people: o.people } : {}, ...o.group !== void 0 ? { group: o.group } : {} });
   }
   setPackStatus(id, status) {
     const p = this.getPack(id);

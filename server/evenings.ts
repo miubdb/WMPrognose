@@ -73,7 +73,7 @@ export class Evenings {
   private finish(r: Report, people: Person[]) {
     const by = new Map(people.flatMap(p => [p.name, ...p.aliases].map(n => [n.toLowerCase(), p] as const)));
     for (const p of r.players) { const set = r.meta.people?.[p.name], auto = by.get(p.name.toLowerCase()); p.person = set === null ? null : (set && people.some(x => x.id === set) ? set : auto?.id) ?? null; p.suggested = set === undefined; p.personName = people.find(x => x.id === p.person)?.name ?? null; }
-    const g = r.meta.group === undefined ? undefined : this.content.listGroups().find(x => x.id === r.meta.group)?.name ?? null; if (g !== undefined) r.groupName = g;
+    const g = r.meta.group === undefined ? undefined : r.meta.group === null ? null : (this.db.prepare('SELECT name FROM groups WHERE id=?').get(r.meta.group) as any)?.name ?? null; if (g !== undefined) r.groupName = g;
     if (r.meta.title) r.title = r.meta.title;
   }
   private titleOf(bookId?: string) { const id = (bookId ?? '').split('@')[0]; return ((this.db.prepare('SELECT data FROM packs WHERE id=?').get(id) as any)?.data && J<{ name: string }>((this.db.prepare('SELECT data FROM packs WHERE id=?').get(id) as any).data).name) || 'Spieleabend'; }
@@ -148,7 +148,7 @@ export class Evenings {
       other: ([['Eröffnung', 'intro'], ['Spielwand', 'wall'], ['Zwischenstände', 'scoreboard'], ['Siegerehrung', 'ceremony']] as const).flatMap(([t, p]) => { const s = sumSeg(x => x.p === p && !x.k); return s ? [{ k: t, secs: s }] : []; }),
       extra: room.scoreLog.filter(e => e.key === 'manual' && e.pid in run).map(e => ({ pid: e.pid, points: e.applied, at: e.at, label: e.label })), start0,
       counts: { played: all.filter(t => t.status === 'played' && !t.practice).length, skipped: all.filter(t => t.status === 'skipped' && !t.practice).length, practice: all.filter(t => t.status === 'played' && t.practice).length, bets: all.filter(t => !t.practice).reduce((s, t) => s + t.bets.length, 0) },
-      issues: this.issues(room, ev, tr, name, logged), missing: logged ? [] : ['Verbindungsabbrüche der Handys: Das hat die damalige Version nicht aufgezeichnet.', 'Unterbrechungen ohne Pause-Taste: Sie stehen unten als lange Strecken ohne Aktion. Was in dieser Zeit war, ist nicht gespeichert.', 'Beginn einzelner Fragen: Er stammt aus dem Raumprotokoll und den Tastendrücken. Das ist auf wenige Sekunden genau.'], meta, groupName: room.group?.name ?? null,
+      issues: this.issues(room, ev, tr, name, logged), missing: logged ? [] : ['Verbindungsabbrüche der Handys: Das hat die damalige Version nicht aufgezeichnet.', 'Unterbrechungen ohne Pause-Taste: Sie stehen unter „Auffälligkeiten“ als lange Strecken ohne Aktion. Was in dieser Zeit war, ist nicht gespeichert.', 'Beginn einzelner Fragen: Er stammt aus dem Raumprotokoll und den Tastendrücken. Das ist auf wenige Sekunden genau.'], meta, groupName: room.group?.name ?? null,
     };
   }
   private events(room: Room): Ev[] { return (this.db.prepare('SELECT at,actor,action,result FROM events WHERE room=? AND at>=? ORDER BY id').all(room.code, room.createdAt) as any[]).map(e => { const res = e.result ? J<any>(e.result) : {}; return { at: e.at, host: e.actor === 'host', pid: String(e.actor).startsWith('player:') ? String(e.actor).slice(7) : '', a: J<any>(e.action) ?? {}, ok: !!res.ok && !res.dup, dup: !!res.dup, err: res.err as string | undefined }; }); }

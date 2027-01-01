@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { Scene } from '../../../shared/scenes';
 import { Icon } from '../ui/Icon';
 import { adm, download, errText } from './api';
-import { Groups } from './Groups';
 import { QuestionPicker } from './Evening';
 import { answerOf, modeOfCat, textOf, useLib, type Cat } from './lib';
 import { SceneBuilder, ScenePair } from './SceneBuilder';
@@ -11,15 +10,15 @@ import { Sortable } from './Sortable';
 import { UpdateBar, type useUpdate } from './Update';
 import { Badge, Dialog, Empty, GameIcon, gameLabel, PageHead, plural, RowMenu, SearchBox, Toast, useConfirm, useToast } from './ui';
 
-type Tab = 'general' | 'groups' | 'backup' | 'scenes' | 'rounds';
-const TABS: [Tab, string][] = [['general', 'Allgemein'], ['groups', 'Spielgruppen'], ['backup', 'Sicherung'], ['scenes', 'Bilder für Glitch'], ['rounds', 'Spielrunden']];
+type Tab = 'general' | 'backup' | 'scenes' | 'rounds';
+const TABS: [Tab, string][] = [['general', 'Allgemein'], ['backup', 'Sicherung'], ['scenes', 'Bilder für Glitch'], ['rounds', 'Spielrunden']];
 export function Settings({ u, onHelp, onOut }: { u: ReturnType<typeof useUpdate>; onHelp: () => void; onOut: () => void }) {
   const [tab, setTab] = useState<Tab>('general'), lib = useLib();
   return <div className="page"><div className="pbody"><PageHead title="Einstellungen" /><div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === 'general' && <div className="narrow">{!lib.online && <section><h2>Fernseher</h2><p>Bildgröße und Rand einstellen, Testbild zeigen und nachlesen, wie der Laptop an den Fernseher kommt.</p><a className="btn" href="/tv"><Icon n="tv" />Fernseher einrichten</a></section>}
       <section><h2>Mitgelieferte Inhalte</h2><UpdateBar u={u} always /></section><section><h2>Hilfe</h2><p>Der Weg vom leeren Laptop bis zur laufenden Show auf einer Seite.</p><button className="btn" onClick={onHelp}><Icon n="help" />Erste Schritte</button></section>
       <section><h2>Anmeldung</h2><p>{lib.online ? 'Das Passwort steht als Variable ADMIN_PASSWORD im Vercel-Projekt.' : 'Passwort vergessen? Im Programmordner JANIQUIZITION-PASSWORT-ZURUECKSETZEN.bat doppelklicken. Fragen und Abende bleiben erhalten.'}</p><button className="btn" onClick={onOut}>Abmelden</button></section></div>}
-    {tab === 'groups' && <Groups />}{tab === 'backup' && <Backup reloadUpdate={u.reload} />}{tab === 'scenes' && <Scenes />}{tab === 'rounds' && <Rounds />}</div></div>;
+    {tab === 'backup' && <Backup reloadUpdate={u.reload} />}{tab === 'scenes' && <Scenes />}{tab === 'rounds' && <Rounds />}</div></div>;
 }
 
 function Backup({ reloadUpdate }: { reloadUpdate: () => void }) {

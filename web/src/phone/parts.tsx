@@ -1,5 +1,5 @@
 // Bausteine der Handy-Oberfläche: immer eine Aufgabe, eine große Handlung, eine klare Rückmeldung.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { PlayerPublic, RoundView, View } from '../../../shared/types';
 import { store, type Ack } from '../net';
 import { Icon } from '../ui/Icon';
@@ -30,9 +30,21 @@ export function useSender(act: Act) {
 }
 export const buzzPhone = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* iPhone: keine Vibration im Browser */ } };
 
+/**
+ * Passt der Inhalt nicht auf den Bildschirm, wird er stufenweise kompakter (Abstände, dann Schrift, nie unter 15 px und nie unter 44 px Tippfläche).
+ * Erst wenn auch die kompakteste Stufe nicht reicht, zum Beispiel bei stark vergrößerter Schrift, wird gescrollt.
+ */
+export function useFit(key: unknown) {
+  const ref = useRef<HTMLDivElement>(null), sig = useRef('');
+  const fit = useRef(() => { const el = ref.current, b = el?.querySelector<HTMLElement>('.ask-b'); if (!el || !b) return; const now = () => `${el.clientWidth}|${el.clientHeight}|${b.clientHeight}|${b.scrollHeight}`; if (sig.current === now()) return; for (let l = 0; l < 4; l++) { el.dataset.fit = String(l); if (b.scrollHeight <= b.clientHeight + 1) break; } sig.current = now(); }).current;
+  useLayoutEffect(() => { sig.current = ''; fit(); }, [key, fit]); useLayoutEffect(() => { fit(); });
+  useEffect(() => { const el = ref.current; if (!el || typeof ResizeObserver === 'undefined') return; const o = new ResizeObserver(() => fit()); o.observe(el); void document.fonts?.ready.then(() => { sig.current = ''; fit(); }); return () => o.disconnect(); }, [fit]);
+  return ref;
+}
 /** Frage oben, Bedienung in der Mitte, Hauptknopf unten – der Knopf bleibt auch bei offener Tastatur erreichbar. */
 export function Ask({ q, hint, children, foot, center }: { q?: ReactNode; hint?: ReactNode; children?: ReactNode; foot?: ReactNode; center?: boolean }) {
-  return <div className="ask"><div className="ask-b">{q && <h2 className="ask-q">{q}</h2>}{hint && <p className="ask-h">{hint}</p>}<div className={`ask-m ${center ? 'mid' : ''}`}>{children}</div></div>{foot && <div className="ask-f">{foot}</div>}</div>;
+  const ref = useFit(typeof q === 'string' ? q : 0);
+  return <div className="ask" ref={ref}><div className="ask-b">{q && <h2 className="ask-q">{q}</h2>}{hint && <p className="ask-h">{hint}</p>}<div className={`ask-m ${center ? 'mid' : ''}`}>{children}</div></div>{foot && <div className="ask-f">{foot}</div>}</div>;
 }
 export function Go({ s, off, onClick, children }: { s: { busy: boolean; msg: string }; off?: boolean; onClick: () => void; children: ReactNode }) {
   return <>{s.msg && <p className="p-err" role="alert">{s.msg}</p>}<button type="button" className="p-btn" disabled={off || s.busy} onClick={onClick}>{s.busy ? 'Wird gesendet …' : children}</button></>;

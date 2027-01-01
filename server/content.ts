@@ -200,7 +200,7 @@ export class ContentService {
   }
   getQuestion(id: string) { const r = this.db.prepare('SELECT * FROM questions WHERE id=?').get(id) as any; if (!r) throw new ApiError(404, 'Frage nicht gefunden'); return { ...this.qRow(r), usedIn: this.questionUsage()[id] ?? [] }; }
   // ------------------------------------------------------------- Spielgruppen und Fragenhistorie
-  listGroups() { return (this.db.prepare('SELECT * FROM groups ORDER BY name COLLATE NOCASE').all() as any[]).map(g => ({ id: g.id as string, name: g.name as string, members: J<string[]>(g.members), played: (this.db.prepare('SELECT COUNT(*) n, MAX(at) last FROM plays WHERE group_id=?').get(g.id) as any) as { n: number; last: number | null } })); }
+  listGroups() { const rows = this.playRows(); return (this.db.prepare('SELECT * FROM groups ORDER BY name COLLATE NOCASE').all() as any[]).map(g => ({ id: g.id as string, name: g.name as string, members: J<string[]>(g.members), played: ((l: { at: number }[]) => ({ n: l.length, last: l[0]?.at ?? null }))(rows.filter(r => r.p.group === g.id && !r.p.practice).map(r => r.p)) })); }
   saveGroup(id: string | null, raw: any) {
     const name = String(raw?.name ?? '').trim().slice(0, 40), members = [...new Set<string>((Array.isArray(raw?.members) ? raw.members : []).map((x: unknown) => String(x ?? '').trim().slice(0, 14)).filter(Boolean))].slice(0, 30), t = this.now();
     if (!name) throw new ApiError(422, 'Name fehlt');
@@ -385,7 +385,7 @@ export class ContentService {
     this.db.prepare('UPDATE packs SET data=?, updated=? WHERE id=?').run(JSON.stringify(d), this.now(), id);
     return this.getPack(id);
   }
-  duplicatePack(id: string, o: { name?: string; template?: boolean; group?: string } = {}) { const p = this.getPack(id); if (p.rules?.boardTitle === 'Marktwert-Update') p.rules = { ...p.rules, boardTitle: '' }; return this.createPack({ ...p, name: (String(o.name ?? '').trim() || p.name + ' (Kopie)').slice(0, 60), template: o.template === true, ...(o.group !== undefined ? { group: o.group } : {}) }); }
+  duplicatePack(id: string, o: { name?: string; template?: boolean; group?: string; people?: string[] } = {}) { const p = this.getPack(id); if (p.rules?.boardTitle === 'Marktwert-Update') p.rules = { ...p.rules, boardTitle: '' }; return this.createPack({ ...p, name: (String(o.name ?? '').trim() || p.name + ' (Kopie)').slice(0, 60), template: o.template === true, ...(o.people !== undefined ? { people: o.people } : {}), ...(o.group !== undefined ? { group: o.group } : {}) }); }
   setPackStatus(id: string, status: 'archived' | 'draft' | 'published') {
     const p = this.getPack(id);
     if (status === 'published' && p.currentVersion === null) throw new ApiError(409, 'Paket wurde noch nie veröffentlicht');

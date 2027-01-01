@@ -20,8 +20,23 @@ const keyOf = (code: string) => `outplay.player.${code}`;
 const JOIN_ERR: Record<string, string> = { lobby_closed: 'Es sind gerade keine neuen Spieler möglich.', name_taken: 'Diesen Namen gibt es schon.', name_required: 'Wie heißt du?', room_full: 'Alle Plätze sind belegt.', unknown_room: 'Diesen Raum gibt es nicht.', unknown_code: 'Dieser Code stimmt nicht.', network: 'Keine Verbindung. Bist du im richtigen WLAN?', seat_not_released: 'Dieser Platz ist nicht freigegeben.', invalid_photo: 'Das Bild ließ sich nicht speichern.' };
 
 /** Sichtbare Höhe ohne Tastatur (iPhone meldet sie nur hierüber). */
+/**
+ * Höhe der Ansicht: im Normalfall rechnet der Browser selbst (100dvh, folgt der Adressleiste). Nur solange wirklich eine Tastatur offen ist, gilt die gemessene Resthöhe.
+ * Ein fest gemerkter Messwert bleibt auf manchen iPhones nach dem Schließen der Tastatur zu klein stehen; dann müsste man scrollen, obwohl Platz frei ist.
+ */
 function useViewport() {
-  useEffect(() => { const v = window.visualViewport, r = document.documentElement; if (!v) return; const f = () => { r.style.setProperty('--vh', `${v.height}px`); r.classList.toggle('kb', window.innerHeight - v.height > 120 || v.height < 420); if (v.offsetTop > 0) window.scrollTo(0, 0); }; f(); v.addEventListener('resize', f); v.addEventListener('scroll', f); return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f); }; }, []);
+  useEffect(() => {
+    const v = window.visualViewport, r = document.documentElement; if (!v) return; const ts: number[] = [];
+    const typing = () => { const a = document.activeElement as HTMLInputElement | null; return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'file', 'button'].includes(a.type))); };
+    const f = () => {
+      const h = v.height * v.scale, kb = typing() && window.innerHeight - h > 120;                // mit scale: Vergrößern mit zwei Fingern ist keine Tastatur
+      if (kb) r.style.setProperty('--vh', `${Math.round(h)}px`); else r.style.removeProperty('--vh');
+      r.classList.toggle('kb', kb || (typing() && window.innerHeight < 420)); if (v.scale < 1.05 && (window.scrollY > 0 || (kb && v.offsetTop > 0))) window.scrollTo(0, 0);
+    };
+    const later = () => { f(); for (const t of [60, 300, 700]) ts.push(window.setTimeout(f, t)); }; f();
+    v.addEventListener('resize', f); v.addEventListener('scroll', f); const ev = ['focusin', 'focusout', 'orientationchange', 'pageshow', 'visibilitychange']; for (const e of ev) { window.addEventListener(e, later); document.addEventListener(e, later); }
+    return () => { ts.forEach(clearTimeout); v.removeEventListener('resize', f); v.removeEventListener('scroll', f); for (const e of ev) { window.removeEventListener(e, later); document.removeEventListener(e, later); } r.style.removeProperty('--vh'); r.classList.remove('kb'); };
+  }, []);
 }
 export function Play({ code }: { code: string }) {
   useViewport(); const [me, setMe] = useState<Stored | null>(() => store.get<Stored>(keyOf(code)));

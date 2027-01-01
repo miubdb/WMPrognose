@@ -5,12 +5,12 @@ import { MIN_PLAYERS, PLAN_MODES, planEvening, spanText, stock, TOPIC_GROUPS, to
 import { Icon } from '../ui/Icon';
 import { adm, download, errText } from './api';
 import { blocked, summary, todoOf, useLib, type Pack, type Todo } from './lib';
-import { familiar, GroupSelect } from './Groups';
+import { familiar, whoOf, WhoPicker } from './Groups';
 import { UpdateBar, type useUpdate } from './Update';
 import { Badge, Empty, fmtDate, GameIcon, gameLabel, PageHead, plural, RowMenu, SearchBox, Seg, Switch, Toast, useConfirm, useToast } from './ui';
 import { createRound, withBoards, setFill } from './useEvening';
 
-export type Page = 'start' | 'new' | 'mine' | 'questions' | 'settings';
+export type Page = 'start' | 'new' | 'mine' | 'questions' | 'played' | 'settings';
 export interface Nav { go: (p: Page) => void; edit: (id: string, step?: number) => void; start: (id: string) => void }
 
 /** Zuletzt benutzte zuerst; mitgelieferte und eigene Abende sind gleichwertig. */
@@ -51,26 +51,26 @@ export function Mine({ nav }: { nav: Nav }) {
     {node}<Toast msg={t.msg} close={t.close} /></div></div>;
 }
 
-interface Quick { minutes: number; players: number; teams: number; topics: string[]; off: Mode[]; practice: boolean; group: string }
+interface Quick { minutes: number; players: number; teams: number; topics: string[]; off: Mode[]; practice: boolean; group: string; people?: string[] }
 const DEF: Quick = { minutes: 60, players: 4, teams: 0, topics: [], off: [], practice: false, group: '' };
 export function Create({ nav }: { nav: Nav }) {
   const lib = useLib(), [o, setO] = useState<Quick>(() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem('adm.quick') ?? '{}') }; } catch { return DEF; } }), [seed, setSeed] = useState(() => Date.now() % 1e6), [name, setName] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const set = (p: Partial<Quick>) => setO(x => { const n = { ...x, ...p }; try { localStorage.setItem('adm.quick', JSON.stringify(n)); } catch { /* */ } return n; });
-  const [way, setWay] = useState<'quick' | 'tpl' | 'own'>('quick'), grp = lib.groups.find(g => g.id === o.group);
-  const plan = useMemo(() => planEvening(lib.qs, { ...o, exclude: o.off, seed, known: q => { const x = lib.qById.get(q.id); return !!x && (grp ? !!familiar(x, grp) : x.plays.length > 0); } }, gameLabel), [lib.qs, o, seed, grp]), have = useMemo(() => stock(lib.qs, o.topics).main, [lib.qs, o.topics]), groups = useMemo(() => TOPIC_GROUPS.filter(g => lib.qs.some(q => !q.archived && topicGroup(q.topic) === g)), [lib.qs]);
+  const [way, setWay] = useState<'quick' | 'tpl' | 'own'>('quick'), grp = lib.groups.find(g => g.id === o.group), who = whoOf(lib, o.group, o.people?.length ? o.people : undefined), people = who && o.people?.length ? who.ids : undefined;
+  const plan = useMemo(() => planEvening(lib.qs, { ...o, exclude: o.off, seed, known: q => { const x = lib.qById.get(q.id); return !!x && (who ? familiar(x, who, lib).level !== 'none' : x.plays.length > 0); } }, gameLabel), [lib.qs, lib.people, lib.groups, o, seed]), have = useMemo(() => stock(lib.qs, o.topics).main, [lib.qs, o.topics]), groups = useMemo(() => TOPIC_GROUPS.filter(g => lib.qs.some(q => !q.archived && topicGroup(q.topic) === g)), [lib.qs]);
   const fallback = `Spieleabend ${new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}`, tpl = lib.packs.filter(p => p.status !== 'archived' && p.show?.length).sort((a, b) => Number(!!b.template) - Number(!!a.template) || byDate(a, b));
   const make = async (rounds: typeof plan.rounds, start: boolean) => {
     setBusy(true); setErr(''); const show: ShowStep[] = [];
     for (const r of rounds) { const c = await createRound(r.mode, r.final ? 'final' : 'tile', r.ids); if (!c.ok) { setBusy(false); return setErr(errText(c)); } show.push({ k: r.final ? 'final' : 'round', cat: c.data.id }); }
-    const p = await adm('POST', '/packs', { name: name.trim() || fallback, description: '', group: grp?.id, show: withBoards(show, 'each'), rules: { boardEveryRound: true, boardTitle: 'Zwischenstand', startCredit: 0, tasksPerMode: 12, teams: o.teams } }); if (!p.ok) { setBusy(false); return setErr(errText(p)); }
+    const p = await adm('POST', '/packs', { name: name.trim() || fallback, description: '', group: grp?.id, people, show: withBoards(show, 'each'), rules: { boardEveryRound: true, boardTitle: 'Zwischenstand', startCredit: 0, tasksPerMode: 12, allIn: true, teams: o.teams } }); if (!p.ok) { setBusy(false); return setErr(errText(p)); }
     if (!rounds.length) setFill(p.data.id, false); if (rounds.length) await adm('POST', `/packs/${p.data.id}/sync`); await lib.reload(); setBusy(false); if (start) nav.start(p.data.id); else nav.edit(p.data.id, rounds.length ? 3 : 1);
   };
-  const copy = async (p: Pack) => { setBusy(true); const d = await adm('POST', `/packs/${p.id}/duplicate`, { name: name.trim() || (p.template ? fallback : ''), group: grp?.id ?? '' }); await lib.reload(); setBusy(false); if (d.ok) nav.edit(d.data.id, 3); else setErr(errText(d)); };
+  const copy = async (p: Pack) => { setBusy(true); const d = await adm('POST', `/packs/${p.id}/duplicate`, { name: name.trim() || (p.template ? fallback : ''), group: grp?.id ?? '', people: people ?? [] }); await lib.reload(); setBusy(false); if (d.ok) nav.edit(d.data.id, 3); else setErr(errText(d)); };
   const flip = <T,>(a: T[], x: T) => (a.includes(x) ? a.filter(y => y !== x) : [...a, x]);
   const WAYS = [['quick', 'wand', 'Schnellstart', 'Ein fertiger Abend aus deinen Fragen, passend zu Zeit und Spielern.'], ['tpl', 'copy', 'Vorlage', 'Einen vorhandenen Abend kopieren und anpassen.'], ['own', 'list', 'Individuell', 'Leer beginnen und Spiele und Fragen selbst auswählen.']] as const;
   return <div className="page"><div className="pbody"><PageHead title="Spieleabend erstellen" />
     <div className="fmts ways" role="radiogroup" aria-label="Wie möchtest du beginnen?">{WAYS.map(([k, i, t, d]) => <button key={k} type="button" role="radio" aria-checked={way === k} onClick={() => setWay(k)}><Icon n={i} /><b>{t}</b><small>{d}</small></button>)}</div>
-    <div className="two nameline"><label className="field"><span>Name des Spieleabends</span><input value={name} maxLength={60} placeholder={fallback} onChange={e => setName(e.target.value)} /></label><GroupSelect value={o.group} set={group => set({ group })} /></div>
+    <div className="two nameline"><label className="field"><span>Name des Spieleabends</span><input value={name} maxLength={60} placeholder={fallback} onChange={e => setName(e.target.value)} /></label><WhoPicker group={o.group} people={o.people} set={v => { const n = v.people?.length || lib.groups.find(g => g.id === v.group)?.members.length; set({ group: v.group ?? '', people: v.people, ...(n && n >= 2 && n <= 8 ? { players: n } : {}) }); }} /></div>
     {way === 'quick' && <div className="cols make"><section>
       <Seg label="Wie lange?" v={o.minutes} set={minutes => set({ minutes })} o={[30, 45, 60, 90, 120].map(m => ({ id: m, t: m < 90 ? `${m} min` : m === 90 ? '1½ Std.' : '2 Std.' }))} />
       <Seg label="Wie viele Spieler?" v={o.players} set={players => set({ players, teams: o.teams > players / 2 ? 0 : o.teams })} o={[2, 3, 4, 5, 6, 7, 8].map(n => ({ id: n, t: String(n) }))} />

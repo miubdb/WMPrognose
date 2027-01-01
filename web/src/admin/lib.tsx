@@ -7,19 +7,20 @@ import { expandShowSteps } from '../../../shared/util';
 import type { Scene } from '../../../shared/scenes';
 import { adm } from './api';
 
-export interface Q { id: string; mode: Mode; topic: string; archived: boolean; task: any; updated: number; created: number; problems: string[]; /** in Runden eingeplant */ usedIn: { id: string; title: string }[]; /** wirklich gespielt und aufgelöst, neueste zuerst */ plays: { group: string | null; name: string | null; at: number; who: string[]; practice?: boolean }[]; /** in der gerade betrachteten Runde als Probe gesetzt */ probe?: boolean }
+export interface Q { id: string; mode: Mode; topic: string; archived: boolean; task: any; updated: number; created: number; problems: string[]; /** in Runden eingeplant */ usedIn: { id: string; title: string }[]; /** wirklich gespielt und aufgelöst, neueste zuerst */ plays: { group: string | null; name: string | null; at: number; who: string[]; people?: string[]; sure?: boolean; practice?: boolean }[]; /** in der gerade betrachteten Runde als Probe gesetzt */ probe?: boolean }
 export interface Group { id: string; name: string; members: string[]; played: { n: number; last: number | null } }
+export interface Person { id: string; name: string; aliases: string[]; evenings: number; last: number | null; known: number }
 export interface Cat { id: string; title: string; topic: string; icon: string; color: string; kind: 'tile' | 'surprise' | 'final'; taskIds: string[]; blurb: string; disabled?: boolean; buzzer?: any; probes?: string[]; mode: Mode | null; updated: number; usedInPacks: { id: string; name: string }[] }
-export interface Pack { id: string; name: string; description: string; show?: ShowStep[]; categoryIds: string[]; status: 'draft' | 'published' | 'archived'; currentVersion: number | null; versions: number; updated: number; rules: any; group?: string; template?: boolean }
-export interface Lib { packs: Pack[]; cats: Cat[]; qs: Q[]; scenes: Scene[]; groups: Group[]; pace: Pace; ready: boolean; online: boolean; catById: Map<string, Cat>; qById: Map<string, Q>; reload: () => Promise<Loaded>; topics: string[] }
-interface Loaded { packs: Pack[]; cats: Cat[]; qs: Q[]; scenes: Scene[]; groups: Group[]; pace: Pace }
+export interface Pack { id: string; name: string; description: string; show?: ShowStep[]; categoryIds: string[]; status: 'draft' | 'published' | 'archived'; currentVersion: number | null; versions: number; updated: number; rules: any; group?: string; /** Teilnehmer, falls abweichend von der Gruppe */ people?: string[]; template?: boolean }
+export interface Lib { packs: Pack[]; cats: Cat[]; qs: Q[]; scenes: Scene[]; groups: Group[]; people: Person[]; pace: Pace; ready: boolean; online: boolean; catById: Map<string, Cat>; qById: Map<string, Q>; reload: () => Promise<Loaded>; topics: string[] }
+interface Loaded { packs: Pack[]; cats: Cat[]; qs: Q[]; scenes: Scene[]; groups: Group[]; people: Person[]; pace: Pace }
 const Ctx = createContext<Lib>(null as any);
 export const useLib = () => useContext(Ctx);
 
 export function LibProvider({ online, children }: { online: boolean; children: React.ReactNode }) {
-  const [d, setD] = useState<Loaded>({ packs: [], cats: [], qs: [], scenes: [], groups: [], pace: {} }), [ready, setReady] = useState(false);
+  const [d, setD] = useState<Loaded>({ packs: [], cats: [], qs: [], scenes: [], groups: [], people: [], pace: {} }), [ready, setReady] = useState(false);
   const cur = useRef(d);
-  const reload = useCallback(async () => { const [p, c, q, s, g, t] = await Promise.all(['/packs', '/categories', '/questions', '/scenes', '/groups', '/pace'].map(x => adm('GET', x))), o = cur.current; const next = { packs: p.ok ? p.data : o.packs, cats: c.ok ? c.data : o.cats, qs: q.ok ? q.data : o.qs, scenes: s.ok ? s.data : o.scenes, groups: g.ok ? g.data : o.groups, pace: t.ok ? t.data : o.pace }; cur.current = next; setD(next); setReady(true); return next; }, []);
+  const reload = useCallback(async () => { const [p, c, q, s, g, t, w] = await Promise.all(['/packs', '/categories', '/questions', '/scenes', '/groups', '/pace', '/people'].map(x => adm('GET', x))), o = cur.current; const next = { packs: p.ok ? p.data : o.packs, cats: c.ok ? c.data : o.cats, qs: q.ok ? q.data : o.qs, scenes: s.ok ? s.data : o.scenes, groups: g.ok ? g.data : o.groups, pace: t.ok ? t.data : o.pace, people: w.ok && Array.isArray(w.data) ? w.data : o.people }; cur.current = next; setD(next); setReady(true); return next; }, []);
   useEffect(() => { void reload(); }, [reload]);
   const v = useMemo<Lib>(() => ({ ...d, ready, online, reload, catById: new Map(d.cats.map(c => [c.id, c])), qById: new Map(d.qs.map(q => [q.id, q])), topics: [...new Set(d.qs.map(q => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')) }), [d, ready, online, reload]);
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
@@ -27,9 +28,11 @@ export function LibProvider({ online, children }: { online: boolean; children: R
 
 /** Selbst angelegte Fragen bekommen vom Server eine Kennung mit q_; mitgelieferte haben feste Kennungen. */
 export const isOwn = (q: Q) => q.id.startsWith('q_');
-export type Source = '' | 'own' | 'std'; export type Order = '' | 'new';
+export type Source = '' | 'own' | 'std'; export type Order = '' | 'new' | 'played' | 'long';
 export const bySource = (s: Source) => (q: Q) => !s || isOwn(q) === (s === 'own');
-export function SourceFilter({ src, setSrc, order, setOrder }: { src: Source; setSrc: (s: Source) => void; order: Order; setOrder: (o: Order) => void }) { return <><select aria-label="Herkunft" value={src} onChange={e => setSrc(e.target.value as Source)}><option value="">Eigene und mitgelieferte</option><option value="own">Eigene Fragen</option><option value="std">Mitgelieferte Fragen</option></select><select aria-label="Sortierung" value={order} onChange={e => setOrder(e.target.value as Order)}><option value="">Übliche Reihenfolge</option><option value="new">Zuletzt erstellt zuerst</option></select></>; }
+export function SourceFilter({ src, setSrc, order, setOrder }: { src: Source; setSrc: (s: Source) => void; order: Order; setOrder: (o: Order) => void }) { return <><select aria-label="Herkunft" value={src} onChange={e => setSrc(e.target.value as Source)}><option value="">Eigene und mitgelieferte</option><option value="own">Eigene Fragen</option><option value="std">Mitgelieferte Fragen</option></select><select aria-label="Sortierung" value={order} onChange={e => setOrder(e.target.value as Order)}><option value="">Übliche Reihenfolge</option><option value="new">Zuletzt erstellt zuerst</option><option value="played">Zuletzt gespielt zuerst</option><option value="long">Am längsten nicht gespielt</option></select></>; }
+
+export const sorted = (l: Q[], o: Order) => { const at = (q: Q) => q.plays[0]?.at ?? 0; return o === 'new' ? l.sort((a, b) => b.created - a.created) : o === 'played' ? l.sort((a, b) => at(b) - at(a)) : o === 'long' ? l.sort((a, b) => at(a) - at(b)) : l; };
 
 export const modeOfCat = (c?: Cat | null): Mode | null => c?.mode ?? (Object.entries(MODE_LABEL).find(([, l]) => l === c?.topic)?.[0] as Mode | undefined) ?? (/konsens/i.test(c?.topic ?? '') ? 'vote' : null);
 export const textOf = (t: any): string => (t.mode === 'twist' ? t.twisted : t.mode === 'link' || t.mode === 'pixel' || t.mode === 'sound' ? t.answer : t.mode === 'impostor' ? `${t.prompt}: ${t.word}` : t.prompt) || t.prompt || '';
@@ -48,7 +51,7 @@ export function summary(p: Pack, lib: Pick<Lib, 'catById' | 'qById' | 'groups' |
   const rounds = (p.show ?? []).flatMap((s, i) => { if (s.k === 'board') return []; const cat = lib.catById.get(s.cat); return [{ i, k: s.k, id: s.cat, cat, mode: modeOfCat(cat), qs: cat ? tasksOf(cat).flatMap(id => { const q = lib.qById.get(id); return q ? [cat.probes && s.k !== 'final' ? { ...q, probe: cat.probes.includes(id) } : q] : []; }) : [] as Q[] }]; });
   const lim = p.rules?.tasksPerMode ?? 4, boards = expandShowSteps(p.show ?? [], p.rules ?? {}).filter(s => s.k === 'board').length;
   const part = rounds.map(r => { const on = played(r.qs, lim, r.k === 'final'); return { qs: r.qs.filter(q => on.has(q.id)) as { task: TaskDef }[], final: r.k === 'final', buzzer: !!r.cat?.buzzer?.on }; });
-  const live = { players: lib.groups.find(g => g.id === p.group)?.members.length || 4, pace: lib.pace };
+  const live = { players: p.people?.length || lib.groups.find(g => g.id === p.group)?.members.length || 4, pace: lib.pace };
   return { rounds, live, minutes: rounds.length ? eveningMinutes(part, boards, live) : 0, questions: part.reduce((a, r) => a + r.qs.length, 0) };
 }
 

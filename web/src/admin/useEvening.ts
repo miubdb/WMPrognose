@@ -7,7 +7,7 @@ import { GAMES } from '../../../shared/games';
 import { boardsFor, signature, stock, usualCount } from '../../../shared/plan';
 import { nameOf } from '../tv/meta';
 import { adm, errText, type Res } from './api';
-import { familiar } from './Groups';
+import { familiar, whoOfPack } from './Groups';
 import { todoOf, summary, useLib, type Cat, type Pack } from './lib';
 import { guard } from './ui';
 
@@ -65,9 +65,9 @@ export function useEvening(id: string) {
   const usedSigs = () => new Set(view.rounds.flatMap(r => r.qs.map(q => signature(q.task))));
   /** Freie Fragen eines Spiels: vollständig, nicht archiviert, inhaltlich noch nicht im Abend. */
   const free = (m: Mode) => { const u = usedSigs(); return (stock(lib.qs).main.get(m) ?? []).filter(q => !u.has(signature(q.task))); };
-  const group = lib.groups.find(g => g.id === p.group), known = (qid: string) => { const q = lib.qById.get(qid); return q ? familiar(q, group) : null; };
+  const who = whoOfPack(lib, p), rank = { none: 0, some: 1, all: 2 }, known = (qid: string) => { const q = lib.qById.get(qid); return !q ? 0 : who ? rank[familiar(q, who, lib).level] : Number(q.plays.length > 0); };
   const add = async (m: Mode, kind: 'round' | 'final' = 'round', cat?: Cat): Promise<string | null> => {
-    let c = cat; if (!c) { const pick = !getFill(id) ? [] : free(m).sort(() => Math.random() - 0.5).sort((a, b) => Number(!!known(a.id)) - Number(!!known(b.id)) || (lib.qById.get(a.id)?.usedIn.length ?? 0) - (lib.qById.get(b.id)?.usedIn.length ?? 0)).slice(0, usualCount(m)); const r = await createRound(m, kind === 'final' ? 'final' : 'tile', pick.map(q => q.id)); if (!r.ok) { setErr(errText(r)); return null; } c = r.data as Cat; await lib.reload(); }
+    let c = cat; if (!c) { const pick = !getFill(id) ? [] : free(m).sort(() => Math.random() - 0.5).sort((a, b) => known(a.id) - known(b.id) || (lib.qById.get(a.id)?.usedIn.length ?? 0) - (lib.qById.get(b.id)?.usedIn.length ?? 0)).slice(0, usualCount(m)); const r = await createRound(m, kind === 'final' ? 'final' : 'tile', pick.map(q => q.id)); if (!r.ok) { setErr(errText(r)); return null; } c = r.data as Cat; await lib.reload(); }
     const g = games(ref.current.p.show ?? []).filter(s => kind !== 'final' || s.k !== 'final'), step: ShowStep = { k: kind === 'final' ? 'final' : c.kind === 'surprise' ? 'surprise' : 'round', cat: c.id }, f = g.findIndex(s => s.k === 'final'); g.splice(f < 0 ? g.length : f, 0, step); setGames(g); return c.id;
   };
   /** Wird die Runde auch in anderen Abenden verwendet, bekommt dieser Abend vor der ersten Änderung eine eigene Kopie. */
@@ -85,7 +85,7 @@ export function useEvening(id: string) {
   const copyMine = async () => { const r = await adm('POST', '/packs', { ...ref.current.p, name: (ref.current.p.name + ' (Kopie)').slice(0, 60) }); if (r.ok) { forget(); n.current = 0; changed.current = false; guard.dirty = false; await lib.reload(); return r.data.id as string; } setErr(errText(r)); return null; };
   const takeTheirs = async () => { forget(); n.current = 0; const d = await lib.reload(), x = d.packs.find(y => y.id === id); if (x) { base.current = x.updated; setP(x); setEdits({}); setStatus('saved'); setErr(''); } };
   const restore = () => { setP((ref.current.p = recover.p)); setEdits((ref.current.edits = recover.edits ?? {})); setRecover(null); touch(); };
-  return { p, group, setPack, setRules: (r: any) => setPack(o => ({ rules: { ...o.rules, ...r } })), status, err, clearErr: () => setErr(''), flush, sync, peek, serverErrs, view, boards, setBoards: (b: Boards) => setGames(games(ref.current.p.show ?? []), b), free, add, change, move, remove, surprise, problems, copyMine, takeTheirs, recover, restore, dropRecover: () => { forget(); setRecover(null); } };
+  return { p, who, setPack, setRules: (r: any) => setPack(o => ({ rules: { ...o.rules, ...r } })), status, err, clearErr: () => setErr(''), flush, sync, peek, serverErrs, view, boards, setBoards: (b: Boards) => setGames(games(ref.current.p.show ?? []), b), free, add, change, move, remove, surprise, problems, copyMine, takeTheirs, recover, restore, dropRecover: () => { forget(); setRecover(null); } };
 }
 export type Evening = ReturnType<typeof useEvening>;
 /** Eigene Verteilung der Zwischenstände: jeder bleibt hinter derselben Zahl von Spielen, das Finale bleibt am Ende. */

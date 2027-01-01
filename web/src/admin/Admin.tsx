@@ -9,6 +9,7 @@ import { Help } from './Help';
 import { Create, Mine, Start, transfer, type Nav, type Page } from './Home';
 import { blocked, LibProvider, summary, todoOf, useLib } from './lib';
 import { Library } from './Library';
+import { Played, type Tab as PTab } from './Played';
 import { Settings } from './Settings';
 import { useUpdate } from './Update';
 import { guard, Toast, useToast } from './ui';
@@ -47,9 +48,9 @@ function Login({ onIn, online }: { onIn: () => void; online?: boolean }) {
     <details className="more"><summary>Passwort vergessen?</summary><p>{online ? <>Es steht als Variable <code>ADMIN_PASSWORD</code> im Vercel-Projekt.</> : <>Im Programmordner <b>JANIQUIZITION-PASSWORT-ZURUECKSETZEN.bat</b> doppelklicken. Danach legst du hier ein neues fest. Fragen, Spieleabende und Spielstände bleiben erhalten.</>}</p></details></Gate>;
 }
 
-const NAV: { id: Page; t: string; s: string; i: string }[] = [{ id: 'start', t: 'Spieleabend starten', s: 'Starten', i: 'play' }, { id: 'new', t: 'Spieleabend erstellen', s: 'Erstellen', i: 'plus' }, { id: 'mine', t: 'Meine Spieleabende', s: 'Abende', i: 'list' }, { id: 'questions', t: 'Fragenbibliothek', s: 'Fragen', i: 'quest' }, { id: 'settings', t: 'Einstellungen', s: 'Mehr', i: 'gear' }];
-interface At { page: Page; edit?: string; step?: number }
-const read = (): At => { const [p, id, s] = location.hash.slice(1).split('/'); return p === 'abend' && id ? { page: 'mine', edit: decodeURIComponent(id), step: Math.max(0, Math.min(3, Number(s) - 1 || 0)) } : { page: NAV.some(n => n.id === p) ? (p as Page) : 'start' }; };
+const NAV: { id: Page; t: string; s: string; i: string }[] = [{ id: 'start', t: 'Spieleabend starten', s: 'Starten', i: 'play' }, { id: 'new', t: 'Spieleabend erstellen', s: 'Erstellen', i: 'plus' }, { id: 'mine', t: 'Meine Spieleabende', s: 'Abende', i: 'list' }, { id: 'questions', t: 'Fragenbibliothek', s: 'Fragen', i: 'quest' }, { id: 'played', t: 'Gespielte Abende', s: 'Historie', i: 'timeline' }, { id: 'settings', t: 'Einstellungen', s: 'Mehr', i: 'gear' }];
+interface At { page: Page; edit?: string; step?: number; sub?: string }
+const read = (): At => { const [p, id, s] = location.hash.slice(1).split('/'); return p === 'abend' && id ? { page: 'mine', edit: decodeURIComponent(id), step: Math.max(0, Math.min(3, Number(s) - 1 || 0)) } : { page: NAV.some(n => n.id === p) ? (p as Page) : 'start', sub: id ? decodeURIComponent(id) : undefined }; };
 
 function Shell({ onOut, online, version }: { onOut: () => void; online: boolean; version?: string }) {
   const lib = useLib(), [at, setAt] = useState<At>(read), u = useUpdate(() => void lib.reload()), t = useToast();
@@ -71,6 +72,6 @@ function Shell({ onOut, online, version }: { onOut: () => void; online: boolean;
     if (any) await lib.reload(); })(); }, [lib.packs, at.edit]); // eslint-disable-line react-hooks/exhaustive-deps
   const known = !at.edit || lib.packs.some(p => p.id === at.edit);
   return <div className="ad app"><nav className="side" aria-label="Hauptnavigation"><div className="blogo"><Brand /></div>{NAV.map(n => <button key={n.id} aria-current={at.page === n.id ? 'page' : undefined} onClick={() => nav.go(n.id)}><Icon n={n.i} /><span className="lg">{n.t}</span><span className="sm">{n.s}</span></button>)}<small className="where">{online ? 'Online-Vorbereitung' : 'Auf diesem Computer'}{version && <><br />Version {version}</>}</small></nav>
-    <main className="stage">{!lib.ready ? <div className="page" /> : at.edit ? (known ? <EveningEditor key={at.edit} id={at.edit} step={at.step} onClose={() => nav.go('mine')} onStart={id => void begin(id)} onOpen={(id, s) => nav.edit(id, s)} /> : <Mine nav={nav} />) : at.page === 'start' ? <Start nav={nav} u={u} /> : at.page === 'new' ? <Create nav={nav} /> : at.page === 'mine' ? <Mine nav={nav} /> : at.page === 'questions' ? <Library /> : <Settings u={u} onHelp={() => setHelp(true)} onOut={async () => { await adm('POST', '/logout'); onOut(); }} />}</main>
+    <main className="stage">{!lib.ready ? <div className="page" /> : at.edit ? (known ? <EveningEditor key={at.edit} id={at.edit} step={at.step} onClose={() => nav.go('mine')} onStart={id => void begin(id)} onOpen={(id, s) => nav.edit(id, s)} /> : <Mine nav={nav} />) : at.page === 'start' ? <Start nav={nav} u={u} /> : at.page === 'new' ? <Create nav={nav} /> : at.page === 'mine' ? <Mine nav={nav} /> : at.page === 'questions' ? <Library stock={at.sub === 'bestand'} setStock={on => void to(on ? 'questions/bestand' : 'questions')} /> : at.page === 'played' ? <Played tab={(['personen', 'gruppen'].includes(at.sub ?? '') ? at.sub : 'abende') as PTab} id={at.sub?.includes('@') ? at.sub : undefined} open={x => void to('played/' + x)} /> : <Settings u={u} onHelp={() => setHelp(true)} onOut={async () => { await adm('POST', '/logout'); onOut(); }} />}</main>
     {help && <Help online={online} onClose={() => setHelp(false)} />}<Toast msg={t.msg} close={t.close} /></div>;
 }
