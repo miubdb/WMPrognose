@@ -342,7 +342,7 @@ const estimate: ModeImpl = {
       base.balance = creditOf(c, a.pid);
       base.allowance = base.balance; base.maxBet = c.rules?.allIn ? allInMax(c, a.pid) : c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance); if (c.rules?.betsFixed && !c.rules.allIn) base.steps = betsOf(c);
     }
-    if (a.role === 'host') base.solution = `${t.answer} ${t.unit}`;
+    if (a.role === 'host') base.solution = `${t.answer.toLocaleString('de-DE', { useGrouping: !/jahr/i.test(t.unit), maximumFractionDigits: 6 })} ${t.unit}`;
     return base;
   },
 };

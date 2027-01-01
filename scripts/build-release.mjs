@@ -11,7 +11,8 @@ import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const NODE_VERSION = process.env.NODE_VERSION || (await (await fetch('https://nodejs.org/dist/index.json')).json()).find(x => x.lts).version;   // neueste LTS
 // --test: eigener Ordner und Dateiname, damit eine Testversion nie eine bestehende Installation überschreibt
-const TEST = process.argv.includes('--test'), VERSION = pkg.version + (TEST ? '-rc2' : ''), DIR = TEST ? `JANIQUIZITION-${VERSION}` : 'JANIQUIZITION', ZIP = DIR + '-Windows.zip';
+// --mit-version: fertige Version, Ordner und ZIP tragen die Nummer (zum Weitergeben oder Aktualisieren neben einer vorhandenen Installation)
+const TEST = process.argv.includes('--test'), VERSION = pkg.version + (TEST ? '-test' : ''), DIR = TEST || process.argv.includes('--mit-version') ? `JANIQUIZITION-${VERSION}` : 'JANIQUIZITION', ZIP = DIR + '-Windows.zip';
 const OUT = 'release-out', STAGE = join(OUT, DIR), CACHE = join(OUT, '.cache');
 rmSync(STAGE, { recursive: true, force: true }); mkdirSync(STAGE, { recursive: true }); mkdirSync(CACHE, { recursive: true });
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { stdio: 'inherit' }); if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} fehlgeschlagen`); };

@@ -108,3 +108,12 @@ Das mitgelieferte Paket „Standardpaket – Spieleabend“ (`standard-2`) ist b
 - `ModeImpl.confirm`: Der Modus (Einzigartig) löst nie automatisch auf. `h.review` kennt zusätzlich `split`.
 - Aus der Reihe: Falsche Karten gehen ohne Wert zurück in die Auswahl; Ende erst, wenn alle Karten liegen oder niemand mehr Leben hat.
 - `app/anpassung-2.json` läuft nach `app/anpassung.json`, beide je genau einmal. `update.mjs` legt vor jeder Änderung eine startbare Rückfallkopie (Programm und Daten) neben die Installation.
+
+## Seit 1.0.0
+
+- **Setz auf mich** (Abende mit `allIn`): `open` → `look` (ohne Uhr, Klick des Showmasters) → `bet` → `locked` → Auflösung in Schritten. Standard 40 s und 35 s, je Abend änderbar über `PackRules.estimateSecs` und `betCap` (Anteil in Prozent). Ohne bestätigten Einsatz gilt 0. Proben laufen mit 1.000 Übungspunkten.
+- **Abendprotokoll** (`server/evenings.ts`): Tabelle `trail` hält Fragen, Phasen, Pausen, Verbindungsabbrüche und Neustarts fest, `shows` die nachträglichen Angaben. `report(id)` rechnet daraus alles aus; für Abende aus älteren Versionen wird aus Raum, Ereignissen und Punkteprotokoll rekonstruiert (`source: rebuilt`). Was sich nicht rekonstruieren lässt, steht in `missing`.
+- Räume echter Abende werden nicht mehr nach 14 Tagen gelöscht, nur Testshows und nie gestartete Räume. Im Speicher liegen weiterhin nur die letzten 14 Tage.
+- **Personen** (`people`): Namen und frühere Namen. `playRows()` wendet die Korrekturen eines Abends an (Generalprobe, nicht gespielt, Zuordnung). Kopien einer Frage werden über `signature()` erkannt, unabhängig von Punkten und Zeiten.
+- **Handy-Höhe:** `100dvh` ist der Normalfall. `--vh` wird nur bei offener Tastatur gesetzt und danach entfernt. `useFit` verkleinert Abstände und Schrift in drei Stufen, bevor gescrollt wird. Prüfung: `tests/e2e/phone-layout.mjs` (Chromium) und `tests/e2e/phone-webkit.mjs` (WebKitGTK, braucht `webkit2gtk-driver` und `xvfb`).
+- `node scripts/build-release.mjs --mit-version` baut Ordner und ZIP mit Versionsnummer, ohne persönliche Anpassungen.

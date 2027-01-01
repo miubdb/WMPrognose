@@ -48,5 +48,18 @@ JANIQUIZITION – SO GEHT'S (Windows)
 8. SICHERUNG EINSPIELEN
    JANIQUIZITION beenden, .db-Sicherung auf JANIQUIZITION-WIEDERHERSTELLEN.bat ziehen.
 
+9. NACH DEM ABEND: WER WAR DABEI?
+   In der Verwaltung "Gespielte Abende" öffnen und den Abend anklicken.
+   - Dort stehen Beginn, Ende, Dauer je Spiel, Pausen und Punkteverlauf.
+   - Bei jedem Spielernamen die passende Person wählen, dann "Teilnehmer bestätigen".
+     War jemand nur zum Testen dabei: "Kein echter Teilnehmer" wählen.
+   - Fehlt jemand, der die Fragen gesehen hat: als weitere Person hinzufügen.
+   - Nicht gespielte Fragen lassen sich abhaken. Eine Generalprobe stellst du
+     oben im Abend um, dann zählt sie nicht als gespielt.
+   Danach zeigt jede Frage: grün = neu für alle, gelb = einzelne kennen sie,
+   rot = alle kennen sie. Bekannte Fragen darfst du trotzdem verwenden.
+   Zum Weitergeben oder Auswerten: im Abend "Als Datei" oder "Als Tabelle".
+   Alles bleibt auf diesem Computer.
+
 OPTIONAL: JANIQUIZITION-KARTE-LADEN.bat lädt eine detaillierte Offline-Karte.
 Ohne sie läuft alles weiter (einfachere Karte).

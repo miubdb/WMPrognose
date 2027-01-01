@@ -120,7 +120,7 @@ const corridor: ModeImpl = {
     const t = c.task as CorridorTask;
     const base: any = { prompt: t.prompt, unit: t.unit, points: t.points, answeredCount: c.players.filter(p => c.round.pm[p.id]?.low !== undefined).length, playerCount: c.players.length };
     if (a.role === 'player' && a.pid) base.mine = c.round.pm[a.pid] ?? null;
-    if (a.role === 'host') base.solution = `${t.answer} ${t.unit}`;
+    if (a.role === 'host') base.solution = `${t.answer.toLocaleString('de-DE', { useGrouping: !/jahr/i.test(t.unit), maximumFractionDigits: 6 })} ${t.unit}`;
     return base;
   },
 };

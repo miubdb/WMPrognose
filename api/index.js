@@ -36717,7 +36717,7 @@ var corridor = {
     const t = c.task;
     const base = { prompt: t.prompt, unit: t.unit, points: t.points, answeredCount: c.players.filter((p) => c.round.pm[p.id]?.low !== void 0).length, playerCount: c.players.length };
     if (a.role === "player" && a.pid) base.mine = c.round.pm[a.pid] ?? null;
-    if (a.role === "host") base.solution = `${t.answer} ${t.unit}`;
+    if (a.role === "host") base.solution = `${t.answer.toLocaleString("de-DE", { useGrouping: !/jahr/i.test(t.unit), maximumFractionDigits: 6 })} ${t.unit}`;
     return base;
   }
 };
@@ -37673,7 +37673,7 @@ var estimate = {
       base.maxBet = c.rules?.allIn ? allInMax(c, a.pid) : c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance);
       if (c.rules?.betsFixed && !c.rules.allIn) base.steps = betsOf(c);
     }
-    if (a.role === "host") base.solution = `${t.answer} ${t.unit}`;
+    if (a.role === "host") base.solution = `${t.answer.toLocaleString("de-DE", { useGrouping: !/jahr/i.test(t.unit), maximumFractionDigits: 6 })} ${t.unit}`;
     return base;
   }
 };
@@ -39570,7 +39570,7 @@ var Engine = class _Engine {
       }
     }
   }
-  /** Name des Finales: bei der Gruppenabstimmung der Rundentitel (z. B. „Grafrather-Konsens“), sonst FINAL LOCK. */
+  /** Name des Finales: bei der Gruppenabstimmung der Rundentitel (z. B. „Freitags-Konsens“), sonst FINAL LOCK. */
   finalName(room) {
     const f = this.bk(room).tiles.find((t) => t.kind === "final");
     return f?.tasks.some((t) => t.mode === "vote") ? f.title || "Konsens" : "FINAL LOCK";

@@ -969,7 +969,7 @@ export class Engine {
       }
     }
   }
-  /** Name des Finales: bei der Gruppenabstimmung der Rundentitel (z. B. „Grafrather-Konsens“), sonst FINAL LOCK. */
+  /** Name des Finales: bei der Gruppenabstimmung der Rundentitel (z. B. „Freitags-Konsens“), sonst FINAL LOCK. */
   finalName(room: Room): string { const f = this.bk(room).tiles.find(t => t.kind === 'final'); return f?.tasks.some(t => t.mode === 'vote') ? f.title || 'Konsens' : 'FINAL LOCK'; }
   /** Einheitliche Bezeichnung der Zwischenstände (Paketregel boardTitle, sonst „Zwischenstand“). */
   boardName(room: Room): string { const r = this.bk(room).rules; return r?.boardTitle || 'Zwischenstand'; }
