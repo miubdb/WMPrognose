@@ -33810,7 +33810,7 @@ function taskSeconds(t, m = "expected") {
     case "rank":
       return { play: t.items.length * (t.secondsPerItem * (m === "max" ? 1 : 0.75) + 1.5), reveal: rv2(55) };
     case "estimate":
-      return { play: t.seconds * a + t.betSeconds * a, reveal: rv2(55) };
+      return { play: Math.max(40, t.seconds) * a + 15 + Math.max(35, t.betSeconds) * a, reveal: rv2(40) };
     case "glitch":
       return { play: t.viewSeconds + t.seconds * a, reveal: rv2(32) };
     case "codebreak":
@@ -34536,6 +34536,7 @@ function normalizePack(raw) {
     surprise: s(r2.surprise, 80),
     final: s(r2.final, 80),
     ...s(r2.group, 40) ? { group: s(r2.group, 40) } : {},
+    ...Array.isArray(r2.people) && r2.people.length ? { people: [...new Set(r2.people.map((x3) => s(x3, 40)).filter(Boolean))].slice(0, 30) } : {},
     ...r2.template === true ? { template: true } : {},
     ...Array.isArray(r2.show) && r2.show.length ? { show: r2.show.slice(0, 40).map((x3) => x3?.k === "board" ? { k: "board" } : (x3?.k === "round" || x3?.k === "surprise" || x3?.k === "final") && s(x3.cat, 80) ? { k: x3.k, cat: s(x3.cat, 80) } : null).filter((x3) => !!x3) } : {},
     rules: {
@@ -34560,6 +34561,8 @@ function normalizePack(raw) {
       ...r2.rules?.voteClear === true ? { voteClear: true } : {},
       ...r2.rules?.betsFixed === true ? { betsFixed: true } : {},
       ...r2.rules?.allIn === true ? { allIn: true } : {},
+      ...n(r2.rules?.betCap, 100, 10, 100) < 100 ? { betCap: n(r2.rules.betCap, 100, 10, 100) } : {},
+      ...Array.isArray(r2.rules?.estimateSecs) ? { estimateSecs: [n(r2.rules.estimateSecs[0], 40, 10, 180), n(r2.rules.estimateSecs[1], 35, 10, 180)] } : {},
       ...r2.rules?.finalCard === true ? { finalCard: true } : {},
       ...typeof r2.rules?.hostPhoto === "string" && r2.rules.hostPhoto.length <= 6e4 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(r2.rules.hostPhoto) ? { hostPhoto: r2.rules.hostPhoto } : {},
       ...n(r2.rules?.matchPoints, 0, 0, 1e3) ? { matchPoints: n(r2.rules.matchPoints, 0, 0, 1e3) } : {},
@@ -34580,6 +34583,12 @@ var ContentService = class _ContentService {
       this.setSetting("seeded", "1");
       this.wasSeeded = true;
       if (this.seed.standard && !this.setting("curated")) this.setSetting("curated", JSON.stringify({ ...this.seed.standard, at: this.now() }));
+    }
+    if (!this.setting("people")) {
+      this.tx(() => {
+        for (const g of this.listGroups()) for (const m of g.members) this.ensurePerson(m);
+        this.setSetting("people", "1");
+      });
     }
   }
   store;
@@ -34792,9 +34801,102 @@ var ContentService = class _ContentService {
     if (this.listGroups().some((g) => g.id !== id && g.name.toLowerCase() === name.toLowerCase())) throw new ApiError(409, "Eine Gruppe mit diesem Namen gibt es schon");
     if (id && !this.db.prepare("SELECT 1 FROM groups WHERE id=?").get(id)) throw new ApiError(404, "Gruppe nicht gefunden");
     const gid = id ?? nid("g_");
+    for (const m of members) this.ensurePerson(m);
     this.db.prepare("INSERT INTO groups(id,name,members,created,updated) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, members=excluded.members, updated=excluded.updated").run(gid, name, JSON.stringify(members), t, t);
     if (id) this.db.prepare("UPDATE plays SET group_name=? WHERE group_id=?").run(name, id);
     return this.listGroups().find((g) => g.id === gid);
+  }
+  // ------------------------------------------------------------- Personen
+  peopleRaw() {
+    return this.db.prepare("SELECT * FROM people ORDER BY name COLLATE NOCASE").all().map((p) => ({ id: p.id, name: p.name, aliases: J2(p.data).aliases ?? [] }));
+  }
+  findPerson(name) {
+    const n = name.trim().toLowerCase();
+    return this.peopleRaw().find((p) => p.name.toLowerCase() === n || p.aliases.some((a) => a.toLowerCase() === n));
+  }
+  /** Person zu diesem Namen; legt sie an, wenn es sie (auch unter früherem Namen) noch nicht gibt. */
+  ensurePerson(name) {
+    const old = this.findPerson(name);
+    if (old) return old.id;
+    const id = nid("m_"), t = this.now();
+    this.db.prepare("INSERT INTO people(id,name,data,created,updated) VALUES(?,?,?,?,?)").run(id, name.trim().slice(0, 24), "{}", t, t);
+    return id;
+  }
+  listPeople() {
+    const rows = this.playRows(), by = /* @__PURE__ */ new Map();
+    for (const r2 of rows) for (const id of r2.p.people) {
+      const x3 = by.get(id) ?? { ev: /* @__PURE__ */ new Set(), last: 0, q: /* @__PURE__ */ new Set() };
+      by.set(id, x3);
+      x3.ev.add(r2.show);
+      x3.last = Math.max(x3.last, r2.p.at);
+      if (!r2.p.practice) x3.q.add(r2.sig);
+    }
+    return this.peopleRaw().map((p) => {
+      const x3 = by.get(p.id);
+      return { ...p, evenings: x3?.ev.size ?? 0, last: x3?.last ?? null, known: x3?.q.size ?? 0 };
+    });
+  }
+  savePerson(id, raw) {
+    const name = String(raw?.name ?? "").trim().slice(0, 24);
+    if (!name) throw new ApiError(422, "Name fehlt");
+    const hit = this.findPerson(name);
+    if (hit && hit.id !== id) throw new ApiError(409, hit.name.toLowerCase() === name.toLowerCase() ? "Diese Person gibt es schon." : `${name} ist schon ein anderer Name von ${hit.name}.`);
+    if (!id) id = this.ensurePerson(name);
+    else {
+      const old = this.peopleRaw().find((p) => p.id === id);
+      if (!old) throw new ApiError(404, "Person nicht gefunden");
+      const al = (Array.isArray(raw.aliases) ? raw.aliases.map((x3) => String(x3).trim().slice(0, 24)) : old.aliases).filter((a) => a && a.toLowerCase() !== name.toLowerCase());
+      for (const a of al) {
+        const o = this.findPerson(a);
+        if (o && o.id !== id) throw new ApiError(409, `${a} geh\xF6rt schon zu ${o.name}.`);
+      }
+      if (old.name.toLowerCase() !== name.toLowerCase()) al.push(old.name);
+      this.tx(() => {
+        this.putPerson(id, name, al);
+        this.renameMembers([old.name], name);
+      });
+    }
+    return this.listPeople().find((p) => p.id === id);
+  }
+  putPerson(id, name, aliases) {
+    const seen = /* @__PURE__ */ new Set();
+    this.db.prepare("UPDATE people SET name=?, data=?, updated=? WHERE id=?").run(name, JSON.stringify({ aliases: aliases.filter((a) => !seen.has(a.toLowerCase()) && seen.add(a.toLowerCase())) }), this.now(), id);
+  }
+  renameMembers(from, to) {
+    const f = new Set(from.map((x3) => x3.toLowerCase()));
+    for (const g of this.db.prepare("SELECT id,members FROM groups").all()) {
+      const m = J2(g.members), n = [...new Set(m.map((x3) => f.has(x3.toLowerCase()) ? to : x3))];
+      if (JSON.stringify(m) !== JSON.stringify(n)) this.db.prepare("UPDATE groups SET members=?, updated=? WHERE id=?").run(JSON.stringify(n), this.now(), g.id);
+    }
+  }
+  /** Zwei Einträge derselben Person zusammenführen: Abende, Gruppen und frühere Namen gehen an den Eintrag, der bleibt. */
+  mergePeople(keep, gone) {
+    const all = this.peopleRaw(), a = all.find((p) => p.id === keep), b2 = all.find((p) => p.id === gone);
+    if (!a || !b2 || keep === gone) throw new ApiError(422, "Bitte zwei verschiedene Personen w\xE4hlen");
+    this.tx(() => {
+      for (const s of this.db.prepare("SELECT id,data FROM shows").all()) {
+        const d2 = J2(s.data), people = Object.fromEntries(Object.entries(d2.people ?? {}).map(([n, v2]) => [n, v2 === gone ? keep : v2])), extra = [...new Set((d2.extra ?? []).map((x3) => x3 === gone ? keep : x3))], nx = JSON.stringify({ ...d2, ...d2.people ? { people } : {}, ...d2.extra ? { extra } : {} });
+        if (nx !== s.data) this.db.prepare("UPDATE shows SET data=? WHERE id=?").run(nx, s.id);
+      }
+      for (const p of this.db.prepare("SELECT id,data FROM packs").all()) {
+        const d2 = J2(p.data);
+        if (d2.people?.includes(gone)) this.db.prepare("UPDATE packs SET data=? WHERE id=?").run(JSON.stringify({ ...d2, people: [...new Set(d2.people.map((x3) => x3 === gone ? keep : x3))] }), p.id);
+      }
+      this.db.prepare("DELETE FROM people WHERE id=?").run(gone);
+      this.putPerson(keep, a.name, [...a.aliases, b2.name, ...b2.aliases].filter((x3) => x3.toLowerCase() !== a.name.toLowerCase()));
+      this.renameMembers([b2.name, ...b2.aliases], a.name);
+    });
+    return this.listPeople().find((p) => p.id === keep);
+  }
+  /** Nur Personen ohne gespielte Abende lassen sich löschen; sonst ginge Wissen über bekannte Fragen verloren. */
+  deletePerson(id) {
+    const p = this.listPeople().find((x3) => x3.id === id);
+    if (!p) throw new ApiError(404, "Person nicht gefunden");
+    if (p.evenings) throw new ApiError(409, `${p.name} hat schon mitgespielt. F\xFChre doppelte Eintr\xE4ge zusammen, statt sie zu l\xF6schen.`);
+    this.tx(() => {
+      this.db.prepare("DELETE FROM people WHERE id=?").run(id);
+      for (const g of this.listGroups()) if (g.members.some((m) => m.toLowerCase() === p.name.toLowerCase())) this.db.prepare("UPDATE groups SET members=? WHERE id=?").run(JSON.stringify(g.members.filter((m) => m.toLowerCase() !== p.name.toLowerCase())), g.id);
+    });
   }
   /** Löscht nur die Gruppe; was gespielt wurde, bleibt mit Namen und Datum in der Historie. */
   deleteGroup(id) {
@@ -34812,7 +34914,9 @@ var ContentService = class _ContentService {
   pace() {
     const by = {};
     let last = null;
+    const reh = new Set(this.db.prepare("SELECT id FROM shows WHERE json_extract(data,'$.kind')='rehearsal'").all().map((x3) => x3.id));
     for (const p of this.db.prepare("SELECT id,mode,practice,at FROM plays ORDER BY at").all()) {
+      if (reh.has(String(p.id).split("#")[0])) continue;
       const r2 = String(p.id).replace(/#\d+$/, ""), d2 = last?.r === r2 ? (p.at - last.at) / 1e3 : 0;
       last = { r: r2, at: p.at };
       if (!p.practice && d2 >= 15 && d2 <= 360) (by[p.mode] ??= []).push(d2);
@@ -34822,13 +34926,25 @@ var ContentService = class _ContentService {
       return [m, { n: s.length, secs: Math.round(s[s.length >> 1]) }];
     }));
   }
-  /** Zuordnung über die Fragen-ID und über den Inhalt: Kopien derselben Frage gelten ebenfalls als gespielt. */
+  /** Gespielte Fragen mit den Korrekturen aus der Abendhistorie: Proben-Abende und als „nicht gespielt“ markierte Fragen fallen weg, Namen werden zu Personen. */
+  playRows() {
+    const meta = new Map(this.db.prepare("SELECT id,data FROM shows").all().map((s) => [s.id, J2(s.data)])), by = new Map(this.peopleRaw().flatMap((p) => [p.name, ...p.aliases].map((n) => [n.toLowerCase(), p.id])));
+    return this.db.prepare("SELECT * FROM plays ORDER BY at DESC").all().flatMap((r2) => {
+      const show = String(r2.id).split("#")[0], m = meta.get(show);
+      if (m?.kind === "rehearsal" || m?.marks?.[String(r2.id).slice(show.length + 1)] === false) return [];
+      const who = J2(r2.players), people = [...new Set([...who.flatMap((n) => {
+        const x3 = m?.people?.[n];
+        return x3 === null ? [] : [x3 ?? by.get(n.toLowerCase())];
+      }), ...m?.extra ?? []].filter((x3) => !!x3))], g = m?.group === void 0 ? { id: r2.group_id, name: r2.group_name } : m.group ? { id: m.group, name: this.db.prepare("SELECT name FROM groups WHERE id=?").get(m.group)?.name ?? null } : { id: null, name: null };
+      return [{ id: r2.id, show, sig: r2.sig, question: r2.question, p: { group: g.id, name: g.name, at: r2.at, who, people, ...m?.confirmed ? { sure: true } : {}, ...r2.practice ? { practice: true } : {} } }];
+    });
+  }
+  /** Zuordnung über die Fragen-ID und über den Inhalt: Kopien derselben Frage gelten ebenfalls als gespielt, auch mit anderen Punkten oder Zeiten. */
   playIndex() {
     const by = /* @__PURE__ */ new Map(), put3 = (k2, v2) => by.set(k2, [...by.get(k2) ?? [], v2]);
-    for (const r2 of this.db.prepare("SELECT * FROM plays ORDER BY at DESC").all()) {
-      const v2 = { id: r2.id, p: { group: r2.group_id, name: r2.group_name, at: r2.at, who: J2(r2.players), ...r2.practice ? { practice: true } : {} } };
-      if (r2.question) put3("q:" + r2.question, v2);
-      put3("s:" + r2.sig, v2);
+    for (const r2 of this.playRows()) {
+      if (r2.question) put3("q:" + r2.question, r2);
+      put3("s:" + r2.sig, r2);
     }
     if (!by.size) return () => [];
     return (id, t) => {
@@ -35350,6 +35466,7 @@ var ContentService = class _ContentService {
         rules: p.rules,
         ...p.show ? { show: p.show } : {},
         ...p.group ? { group: p.group } : {},
+        ...p.people ? { people: p.people } : {},
         ...p.template ? { template: true } : {},
         status: p.status,
         currentVersion: p.currentVersion,
@@ -35371,6 +35488,8 @@ var ContentService = class _ContentService {
       out.questions = qs.map((q2) => ({ id: q2.id, topic: q2.topic, archived: q2.archived, created: q2.created, task: q2.task }));
       if (!catIds) {
         out.groups = this.db.prepare("SELECT * FROM groups").all();
+        out.people = this.db.prepare("SELECT * FROM people").all();
+        out.shows = this.db.prepare("SELECT * FROM shows").all();
         out.plays = this.db.prepare("SELECT * FROM plays").all();
       }
       out.scenes = wantScenes(qs);
@@ -35535,6 +35654,8 @@ var ContentService = class _ContentService {
       }
       const S2 = (v2, m = 200) => String(v2 ?? "").slice(0, m);
       for (const g of Array.isArray(data.groups) ? data.groups : []) if (g?.id && g.name) this.db.prepare("INSERT OR IGNORE INTO groups(id,name,members,created,updated) VALUES(?,?,?,?,?)").run(S2(g.id, 40), S2(g.name, 40), S2(g.members ?? "[]", 2e3), Number(g.created) || t0, Number(g.updated) || t0);
+      for (const p of Array.isArray(data.people) ? data.people : []) if (p?.id && p.name && !this.findPerson(String(p.name))) this.db.prepare("INSERT OR IGNORE INTO people(id,name,data,created,updated) VALUES(?,?,?,?,?)").run(S2(p.id, 40), S2(p.name, 24), S2(p.data ?? "{}", 2e3), Number(p.created) || t0, Number(p.updated) || t0);
+      for (const x3 of Array.isArray(data.shows) ? data.shows : []) if (x3?.id && x3.code) this.db.prepare("INSERT OR IGNORE INTO shows(id,code,created,data,updated) VALUES(?,?,?,?,?)").run(S2(x3.id, 60), S2(x3.code, 8), Number(x3.created) || t0, S2(x3.data ?? "{}", 4e4), Number(x3.updated) || t0);
       for (const p of Array.isArray(data.plays) ? data.plays : []) if (p?.id && p.sig) this.db.prepare("INSERT OR IGNORE INTO plays(id,question,sig,mode,text,group_id,group_name,players,pack,practice,at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(S2(p.id), p.question ? maps.q.get(p.question) ?? S2(p.question, 80) : null, S2(p.sig, 4e3), S2(p.mode, 20), S2(p.text), p.group_id ? S2(p.group_id, 40) : null, p.group_name ? S2(p.group_name, 40) : null, S2(p.players ?? "[]", 2e3), S2(p.pack, 80), p.practice ? 1 : 0, Number(p.at) || t0);
       res.idMap = { scenes: Object.fromEntries(maps.s), questions: Object.fromEntries(maps.q), categories: Object.fromEntries(maps.c), packs: Object.fromEntries(maps.p) };
     };
@@ -37438,15 +37559,23 @@ var rank = {
 var maxBetOf = (balance) => Math.max(0, Math.floor(balance / 2));
 var betsOf = (c) => c.rules?.estimateBets?.length ? c.rules.estimateBets : c.task.bets;
 var bonusOf = (c) => Math.max(0, c.rules?.estimateBonus ?? 0);
+var GUESS_SECS = 40;
+var BET_SECS = 35;
+var PRACTICE_CREDIT = 1e3;
+var capOf = (c) => c.rules?.betCap ?? 100;
+var creditOf = (c, pid) => c.rules?.allIn && c.task.practice ? PRACTICE_CREDIT : balanceOf(c, pid);
+var allInMax = (c, pid) => Math.max(0, Math.floor(creditOf(c, pid) * capOf(c) / 100));
 var estimate = {
-  facts: (c) => ({ allIn: !!c.rules?.allIn, points: c.task.points }),
+  facts: (c) => ({ allIn: !!c.rules?.allIn, points: c.task.points, ...capOf(c) < 100 ? { cap: capOf(c) } : {} }),
   maxPoints: (t, r2) => t.points + (r2?.allIn ? 0 : 1) * Math.max(...r2?.estimateBets?.length ? r2.estimateBets : t.bets),
   begin(c) {
-    c.setStage("open", c.task.seconds);
+    c.setStage("open", c.rules?.allIn ? c.rules.estimateSecs?.[0] ?? GUESS_SECS : c.task.seconds);
   },
+  /** Freier Einsatz: schätzen → Schätzungen ansehen (ohne Uhr, der Showmaster geht weiter) → wetten. Kann niemand setzen, entfällt die Wettphase. */
   advance(c) {
-    const t = c.task;
-    if (c.round.stage === "open") c.setStage("bet", t.betSeconds);
+    const t = c.task, all = !!c.rules?.allIn, any2 = c.players.some((p) => c.round.pm[p.id]?.guess !== void 0);
+    if (c.round.stage === "open" && (!all || any2)) c.setStage(all ? "look" : "bet", all ? null : t.betSeconds);
+    else if (c.round.stage === "look" && c.players.some((p) => allInMax(c, p.id) > 0)) c.setStage("bet", c.rules?.estimateSecs?.[1] ?? BET_SECS);
     else c.setStage("locked", null);
   },
   submit(c, pid, payload) {
@@ -37465,7 +37594,7 @@ var estimate = {
       if (!Number.isInteger(amount) || amount < 0) return err6("invalid_bet");
       if (amount > 0) {
         if (c.rules?.allIn) {
-          if (amount > Math.max(0, balanceOf(c, pid))) return err6("not_enough_points");
+          if (amount > allInMax(c, pid)) return err6("not_enough_points");
         } else if (c.rules?.betsFixed ? !betsOf(c).includes(amount) : amount > maxBetOf(balanceOf(c, pid))) return err6(c.rules?.betsFixed ? "invalid_bet" : "not_enough_points");
         if (c.round.pm[target]?.guess === void 0) return err6("invalid_target");
       }
@@ -37478,8 +37607,10 @@ var estimate = {
   },
   answered(c, pid) {
     const pm = c.round.pm[pid];
-    return c.round.stage === "bet" ? !!pm?.bet : pm?.guess !== void 0;
+    return c.round.stage === "bet" ? !!pm?.bet || !!c.rules?.allIn && allInMax(c, pid) <= 0 : pm?.guess !== void 0;
   },
+  steps: (_2, rev2) => rev2.allIn ? { n: 0, of: 4 + rev2.bets.length, every: 2600 } : { n: 0, of: 0 },
+  // Lösung, Schätzungen, beste, Schätzpunkte, Wetten einzeln, neue Stände
   complete(c) {
     return (c.round.stage === "open" || c.round.stage === "bet") && c.players.length > 0 && c.players.every((p) => estimate.answered(c, p.id));
   },
@@ -37494,7 +37625,7 @@ var estimate = {
     const bets = [];
     for (const p of c.players) {
       let b2 = c.round.pm[p.id]?.bet;
-      if (b2 && allIn) b2 = { ...b2, amount: Math.min(b2.amount, Math.max(0, balanceOf(c, p.id))) };
+      if (b2 && allIn) b2 = { ...b2, amount: Math.min(b2.amount, Math.max(0, creditOf(c, p.id))) };
       if (!b2 || b2.amount <= 0) continue;
       const have = balanceOf(c, p.id) + (res[p.id]?.points ?? 0) + (res[p.id]?.best ? bonus : 0);
       const won = winners.includes(b2.target);
@@ -37509,7 +37640,7 @@ var estimate = {
         unit: t.unit,
         explain: t.explain,
         winners,
-        ...allIn ? { allIn: true } : {},
+        ...allIn ? { allIn: true, points: t.points, before: Object.fromEntries(c.players.map((p) => [p.id, creditOf(c, p.id)])) } : {},
         guesses: Object.entries(res).map(([pid, r2]) => ({ pid, value: guesses[pid], place: r2.place, points: r2.points, bonus: r2.best ? bonus : 0, best: r2.best })).sort((a, b2) => a.place - b2.place),
         bets,
         // Klartext-Erklärung für TV und Handys: wer lag am besten, welche Wetten gewonnen/verloren
@@ -37524,11 +37655,11 @@ var estimate = {
   view(c, a) {
     const t = c.task;
     const st = c.round.stage;
-    const base = { prompt: t.prompt, unit: t.unit, bets: betsOf(c), bonus: bonusOf(c), ...c.rules?.allIn ? { allIn: true, points: t.points } : {} };
+    const base = { prompt: t.prompt, unit: t.unit, bets: betsOf(c), bonus: bonusOf(c), ...c.rules?.allIn ? { allIn: true, points: t.points, canBet: c.players.some((p) => allInMax(c, p.id) > 0), ...capOf(c) < 100 ? { cap: capOf(c) } : {} } : {} };
     base.guessedCount = c.players.filter((p) => c.round.pm[p.id]?.guess !== void 0).length;
     base.betCount = c.players.filter((p) => !!c.round.pm[p.id]?.bet).length;
     base.total = c.players.length;
-    if (st === "bet" || st === "locked" || st === "review" || st === "reveal") {
+    if (st === "look" || st === "bet" || st === "locked" || st === "review" || st === "reveal") {
       base.guesses = c.players.filter((p) => c.round.pm[p.id]?.guess !== void 0).map((p) => ({ pid: p.id, value: c.round.pm[p.id].guess }));
     }
     if (st === "locked" || st === "reveal") {
@@ -37536,9 +37667,9 @@ var estimate = {
     }
     if (a.role === "player" && a.pid) {
       base.mine = c.round.pm[a.pid] ?? {};
-      base.balance = balanceOf(c, a.pid);
+      base.balance = creditOf(c, a.pid);
       base.allowance = base.balance;
-      base.maxBet = c.rules?.allIn ? Math.max(0, base.balance) : c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance);
+      base.maxBet = c.rules?.allIn ? allInMax(c, a.pid) : c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance);
       if (c.rules?.betsFixed && !c.rules.allIn) base.steps = betsOf(c);
     }
     if (a.role === "host") base.solution = `${t.answer} ${t.unit}`;
@@ -38443,7 +38574,8 @@ var Engine = class _Engine {
           const c = this.ctx(room, 0);
           return c && MODES2[c.task.mode].blockReveal?.(c) ? null : { wait: 3, a: { k: "h.reveal" } };
         }
-        if (r2.stage === "reveal") return { wait: 14 + (r2.m?.show?.every ? 2 * r2.m.show.of : 0), a: { k: "h.next" } };
+        if (r2.stage === "look") return { wait: 12 + 2 * this.active(room).length, a: { k: "h.lock" } };
+        if (r2.stage === "reveal") return { wait: 14 + (r2.m?.show?.every ? r2.m.show.every / 1e3 * r2.m.show.of : 0), a: { k: "h.next" } };
     }
     return null;
   }
@@ -39093,7 +39225,7 @@ var Engine = class _Engine {
         return ok;
       }
       case "h.lock": {
-        if (!["view", "open", "bet"].includes(r2.stage)) return { ok: true, dup: true };
+        if (!["view", "open", "look", "bet"].includes(r2.stage)) return { ok: true, dup: true };
         if (c.task.mode === "link") this.forceLock(c);
         else mode.advance(c);
         this.afterSubmit(room, c);
@@ -39574,7 +39706,7 @@ function buildPreview(rawTask, scenes, meta = {}, NAMES = SAMPLE_NAMES) {
     blurb: meta.blurb || "Vorschau der Regelkarte",
     tasks: [task]
   };
-  const eng = new Engine({ tiles: [tile], scenes, rules: { startCredit: 200 } });
+  const eng = new Engine({ tiles: [tile], scenes, rules: { startCredit: 200, ...task.mode === "estimate" ? { allIn: true } : {} } });
   let now = 19e11;
   const { room } = eng.newRoom("PREV", now);
   const ids2 = [];
@@ -39665,8 +39797,10 @@ function buildPreview(rawTask, scenes, meta = {}, NAMES = SAMPLE_NAMES) {
       snap("Sch\xE4tzen");
       [1.02, 0.6, 3].forEach((f, i2) => P3(i2, { k: "submit", payload: { value: Math.max(1, Math.round(t.answer * f * 100) / 100) } }));
       H3({ k: "h.lock" });
-      snap("Alle Tipps sichtbar \u2013 Eins\xE4tze");
-      const bet = t.bets[1] ?? 0;
+      snap("Sch\xE4tzungen ansehen");
+      H3({ k: "h.lock" });
+      snap("Wetten");
+      const bet = 100;
       P3(0, { k: "submit", payload: { amount: 0, target: null } });
       P3(1, { k: "submit", payload: bet ? { amount: bet, target: ids2[0] } : { amount: 0, target: null } });
       P3(2, { k: "submit", payload: bet ? { amount: bet, target: ids2[2] } : { amount: 0, target: null } });
@@ -40051,7 +40185,34 @@ async function handleAdmin(app, req, res, parts, url, readBody) {
         break;
       }
       case "pace": {
-        if (method === "GET") return json(200, C2.pace());
+        if (method === "GET") return json(200, (app.evenings ?? C2).pace());
+        break;
+      }
+      case "people": {
+        if (method === "GET") return json(200, C2.listPeople());
+        const body = await readBody(16 * 1024);
+        if (method === "POST" && !b2) return json(201, C2.savePerson(null, body));
+        if (method === "POST" && c === "merge") return json(200, C2.mergePeople(b2, String(body.from ?? "")));
+        if (method === "PUT" && b2) return json(200, C2.savePerson(b2, body));
+        if (method === "DELETE" && b2) {
+          C2.deletePerson(b2);
+          return json(200, { ok: true });
+        }
+        break;
+      }
+      case "evenings": {
+        const E2 = app.evenings;
+        if (!E2) return json(200, []);
+        const id = b2 ? decodeURIComponent(b2) : "";
+        if (method === "GET" && !id) return json(200, E2.list());
+        if (method === "GET" && c === "export") {
+          const r2 = E2.report(id), name = `spieleabend-${new Date(r2.start ?? r2.created).toISOString().slice(0, 10)}`;
+          if (q2.get("format") !== "csv") return json(200, { format: "janiquizition-abend", version: 1, exported: Date.now(), ...r2 }, { "content-disposition": `attachment; filename="${name}.json"` });
+          res.writeHead(200, { "content-type": "text/csv; charset=utf-8", "cache-control": "no-store", "content-disposition": `attachment; filename="${name}.csv"` });
+          return void res.end(E2.csv(id));
+        }
+        if (method === "GET") return json(200, E2.report(id));
+        if (method === "PUT") return json(200, E2.update(id, await readBody(64 * 1024)));
         break;
       }
       case "groups": {
@@ -40246,6 +40407,10 @@ var Store = class {
       CREATE TABLE IF NOT EXISTS pack_versions (id TEXT PRIMARY KEY, pack_id TEXT NOT NULL, version INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', book TEXT NOT NULL, created INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, members TEXT NOT NULL DEFAULT '[]', created INTEGER NOT NULL, updated INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS plays (id TEXT PRIMARY KEY, question TEXT, sig TEXT NOT NULL, mode TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', group_id TEXT, group_name TEXT, players TEXT NOT NULL DEFAULT '[]', pack TEXT NOT NULL DEFAULT '', practice INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', created INTEGER NOT NULL, updated INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS shows (id TEXT PRIMARY KEY, code TEXT NOT NULL, created INTEGER NOT NULL, data TEXT NOT NULL DEFAULT '{}', updated INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS trail (id INTEGER PRIMARY KEY AUTOINCREMENT, show TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS idx_trail_show ON trail(show, id);
     `);
     this.upsert = this.db.prepare("INSERT INTO rooms (code, json, seq, updated) VALUES (?, ?, ?, ?) ON CONFLICT(code) DO UPDATE SET json = excluded.json, seq = excluded.seq, updated = excluded.updated");
     this.ev = this.db.prepare("INSERT INTO events (room, at, actor, req, action, result) VALUES (?, ?, ?, ?, ?, ?)");
@@ -40260,11 +40425,16 @@ var Store = class {
   event(room, at, actor, req, action, result) {
     this.ev.run(room, at, actor, req ?? null, JSON.stringify(action), JSON.stringify(result));
   }
-  loadAll() {
-    return this.db.prepare("SELECT json FROM rooms").all().map((r2) => JSON.parse(r2.json));
+  /** Räume ab diesem Zeitpunkt. Ältere echte Abende bleiben gespeichert, werden aber nur noch für die Auswertung gelesen. */
+  loadAll(since = 0) {
+    return this.db.prepare("SELECT json FROM rooms WHERE updated >= ?").all(since).map((r2) => JSON.parse(r2.json));
   }
+  hasRoom(code2) {
+    return !!this.db.prepare("SELECT 1 FROM rooms WHERE code = ?").get(code2);
+  }
+  /** Räumt nur auf, was nie ein Spieleabend war: Testshows und Räume, die nie gestartet wurden. Gespielte Abende bleiben für immer. */
   deleteOlderThan(ts) {
-    const old = this.db.prepare("SELECT code FROM rooms WHERE updated < ?").all(ts);
+    const old = this.db.prepare("SELECT code FROM rooms WHERE updated < ? AND (json_extract(json,'$.test') = 1 OR json_extract(json,'$.phase') = 'lobby')").all(ts);
     for (const o of old) {
       this.db.prepare("DELETE FROM rooms WHERE code = ?").run(o.code);
       this.db.prepare("DELETE FROM events WHERE room = ?").run(o.code);

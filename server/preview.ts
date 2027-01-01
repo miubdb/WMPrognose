@@ -47,7 +47,7 @@ export function buildPreview(rawTask: unknown, scenes: Record<string, Scene>, me
   const bz = BUZZER_MODES.includes(task.mode) ? normalizeBuzzer(meta.buzzer) : undefined;
   const tile: TileDef = { ...(bz?.on ? { buzzer: bz } : {}), id: 'preview', title: meta.title || 'Vorschau-Kategorie', topic: meta.topic || 'Vorschau', icon: meta.icon || '👀', color: meta.color || '#8b5cf6', mode: task.mode, kind: 'tile', football: false,
     blurb: meta.blurb || 'Vorschau der Regelkarte', tasks: [task] };
-  const eng = new Engine({ tiles: [tile], scenes, rules: { startCredit: 200 } });
+  const eng = new Engine({ tiles: [tile], scenes, rules: { startCredit: 200, ...(task.mode === 'estimate' ? { allIn: true } : {}) } });
   let now = 1_900_000_000_000;
   const { room } = eng.newRoom('PREV', now);
   const ids: string[] = [];
@@ -93,8 +93,8 @@ export function buildPreview(rawTask: unknown, scenes: Record<string, Scene>, me
     case 'estimate': {
       snap('Schätzen');
       [1.02, 0.6, 3].forEach((f, i) => P(i, { k: 'submit', payload: { value: Math.max(1, Math.round(t.answer * f * 100) / 100) } }));
-      H({ k: 'h.lock' }); snap('Alle Tipps sichtbar – Einsätze');
-      const bet = t.bets[1] ?? 0;
+      H({ k: 'h.lock' }); snap('Schätzungen ansehen'); H({ k: 'h.lock' }); snap('Wetten');
+      const bet = 100;
       P(0, { k: 'submit', payload: { amount: 0, target: null } }); P(1, { k: 'submit', payload: bet ? { amount: bet, target: ids[0] } : { amount: 0, target: null } }); P(2, { k: 'submit', payload: bet ? { amount: bet, target: ids[2] } : { amount: 0, target: null } });
       H({ k: 'h.lock' }); snap('Einsätze gesperrt'); break;
     }

@@ -58,8 +58,11 @@ function mix<T>(a: T[], r: () => number): T[] { const o = a.slice(); for (let i 
 /** Rahmen eines echten Abends (Sekunden). Seit die Auflösung von selbst kommt, sobald alle abgegeben haben, geht es deutlich zügiger als mit vollen Timern. */
 const LIVE = { lobby: 240, intro: 40, ceremony: 120, board: 22, game: 26, final: 40, between: 6 };
 /** Gemessene Zeiten je Spiel (von Auflösung zu Auflösung) aus schon gespielten Abenden. */
-export type Pace = Partial<Record<Mode, { n: number; secs: number }>>;
+/** #intro, #board, #ceremony: gemessener Rahmen der Show. */
+export type Pace = Partial<Record<Mode | '#intro' | '#board' | '#ceremony', { n: number; secs: number }>>;
 export interface Live { players?: number; pace?: Pace }
+/** Fester Rahmen in Sekunden; gemessene Werte zählen umso mehr, je öfter gespielt wurde. */
+const frame = (k: 'intro' | 'board' | 'ceremony', l: Live) => { const m = l.pace?.[`#${k}`]; return m?.n ? (LIVE[k] * 2 + m.secs * m.n) / (2 + m.n) : LIVE[k]; };
 /** Erwartete Dauer einer Frage: niemand schöpft die Zeit ganz aus, mit mehr Spielern wartet man aber länger auf den letzten und die Auflösung dauert länger. */
 export function taskSecs(q: { task: TaskDef }, l: Live = {}, buzzer = false): number {
   const t = q.task, s = taskSeconds(t), n = Math.max(2, Math.min(10, l.players ?? 4)), turns = t.mode === 'lineup' || t.mode === 'hilo' || t.mode === 'link';
@@ -75,7 +78,7 @@ export const spanText = (minutes: number) => span(minutes).join(' bis ');
 export const boardsFor = (games: number) => Array.from({ length: games }, (_, i) => i + 1).filter(i => i === games || (i % 2 === 0 && games - i > 1));
 
 /** Erwartete Dauer eines Abends in Minuten. */
-export const eveningMinutes = (rounds: { qs: { task: TaskDef }[]; final?: boolean; buzzer?: boolean }[], boards: number, l: Live = {}) => Math.round((LIVE.lobby + LIVE.intro + LIVE.ceremony + boards * LIVE.board + rounds.reduce((a, r) => a + roundSecs(r.qs, r.final, r.buzzer, l), 0)) / 60);
+export const eveningMinutes = (rounds: { qs: { task: TaskDef }[]; final?: boolean; buzzer?: boolean }[], boards: number, l: Live = {}) => Math.round((LIVE.lobby + frame('intro', l) + frame('ceremony', l) + boards * frame('board', l) + rounds.reduce((a, r) => a + roundSecs(r.qs, r.final, r.buzzer, l), 0)) / 60);
 /** Übliche Fragenzahl beim Hinzufügen eines Spiels. */
 export const usualCount = (m: Mode) => (m === 'vote' ? 5 : (COUNT[m] ?? [2, 4, 5])[1]);
 
@@ -90,11 +93,11 @@ export function planEvening(all: PlanQuestion[], o: PlanOpts, nameOf: (m: Mode) 
   const finalMode: Mode | undefined = fits('vote') && have('vote') >= 3 ? 'vote' : FINALES.find(m => usable.includes(m) && usable.length > 1) ?? usable[0];
   if (!finalMode) return { rounds: [], boards: [], minutes: 0, notes: [...notes, 'Mit dieser Auswahl bleibt kein Spiel übrig. Nimm weitere Themen oder Spiele dazu.'] };
   const fin = main.get(finalMode)!.slice(0, finalMode === 'vote' ? (lvl ? 5 : 3) : count(finalMode));
-  const budget = o.minutes * 60 - LIVE.lobby - LIVE.intro - LIVE.ceremony - roundSecs(fin, true, false, live);
+  const budget = o.minutes * 60 - LIVE.lobby - frame('intro', live) - frame('ceremony', live) - roundSecs(fin, true, false, live);
 
   // Spiele nacheinander aufnehmen, solange die Zeit reicht; danach Restzeit mit zusätzlichen Fragen füllen.
   const games: { mode: Mode; qs: PlanQuestion[]; probe?: PlanQuestion }[] = []; let used = 0;
-  const cost = (g: { qs: PlanQuestion[]; probe?: PlanQuestion }) => roundSecs(g.probe ? [g.probe, ...g.qs] : g.qs, false, false, live) + LIVE.board * 0.6;
+  const cost = (g: { qs: PlanQuestion[]; probe?: PlanQuestion }) => roundSecs(g.probe ? [g.probe, ...g.qs] : g.qs, false, false, live) + frame('board', live) * 0.6;
   for (const m of mix(usable.filter(x => x !== finalMode), r)) {
     const g = { mode: m, qs: main.get(m)!.slice(0, count(m)), probe: o.practice ? probe.get(m)?.[0] : undefined }; let c = cost(g);
     while (used + c > budget && g.qs.length > need(m)) { g.qs.pop(); c = cost(g); }
@@ -105,7 +108,7 @@ export function planEvening(all: PlanQuestion[], o: PlanOpts, nameOf: (m: Mode) 
 
   const boards = games.map((_, i) => i + 1), min = (s: number) => Math.max(1, Math.round(s / 60));
   const rounds: PlanRound[] = [...games.map(g => { const q = g.probe ? [g.probe, ...g.qs] : g.qs; return { mode: g.mode, ids: q.map(x => x.id), minutes: min(roundSecs(q, false, false, live)) }; }), ...(games.length || finalMode ? [{ mode: finalMode, ids: fin.map(q => q.id), final: true, minutes: min(roundSecs(fin, true, false, live)) }] : [])];
-  const total = LIVE.lobby + LIVE.intro + LIVE.ceremony + boards.length * LIVE.board + games.reduce((a, g) => a + roundSecs(g.probe ? [g.probe, ...g.qs] : g.qs, false, false, live), 0) + roundSecs(fin, true, false, live);
+  const total = LIVE.lobby + frame('intro', live) + frame('ceremony', live) + boards.length * frame('board', live) + games.reduce((a, g) => a + roundSecs(g.probe ? [g.probe, ...g.qs] : g.qs, false, false, live), 0) + roundSecs(fin, true, false, live);
   if (!games.length) notes.push('Außer dem Finale passt kein weiteres Spiel. Nimm weitere Themen oder Spiele dazu.');
   else if (min(total) < o.minutes - 12) notes.push(`Die Fragen reichen für etwa ${min(total)} statt ${o.minutes} Minuten. Mit mehr Themen, mehr Spielen oder eigenen Fragen wird der Abend länger.`);
   return { rounds, boards, minutes: min(total), notes };

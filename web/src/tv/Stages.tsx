@@ -67,17 +67,28 @@ function Axis({ view, marks, answer, unit }: { view: View; marks: { pid: string;
     {rows.map((m, i) => { const p = pl(view, m.pid)!, l = pos(m.lo), r = pos(m.hi); return <div key={m.pid} className={`am ${m.best ? 'best' : ''}`} style={{ left: `${l}%`, width: `${r - l}%`, top: `calc(92px + (100% - 92px) * ${((i * 0.62) / n).toFixed(3)})`, ['--c' as any]: accent(p.avatar), animationDelay: `${0.2 + i * 0.2}s` }}>{m.hi !== m.lo ? <i /> : null}<span><Avatar a={p.avatar} size="100%" /></span></div>; })}</div>;
 }
 /** Schätzpunkte, Wette und Summe getrennt – damit jeder sieht, woher seine Punkte kommen. */
-function EstTable({ view, round }: { view: View; round: RoundView }) {
-  const rev = round.reveal, sg = (n: number) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0'), fs = view.players.length > 5 ? 38 : 50;
-  const rows = view.players.map(p => ({ p, g: rev.guesses.find((x: any) => x.pid === p.id), b: rev.bets.find((x: any) => x.pid === p.id), sum: round.results?.[p.id] ?? 0 }));
-  return <div className="two" style={{ gridTemplateColumns: '30% 1fr' }}><Fit base={40} max={1.2} className="solve"><small>{round.data.prompt}</small><h2 className="sol show">{fmt(rev.answer, rev.unit)} <small>{rev.unit}</small></h2></Fit>
-    <div className="est" style={{ fontSize: fs }}><div className="eh"><span /><span>Schätzpunkte</span><span>Wette</span><span>Gesamt</span></div>
-      {rows.map(({ p, g, b, sum }) => <div key={p.id} className={g?.best ? 'best' : ''} style={{ ['--c' as any]: accent(p.avatar) }}><span className="en"><i><Avatar a={p.avatar} size="100%" /></i><One className="show" size={fs}>{p.name}</One></span><b className="show">{sg(g?.points ?? 0)}</b>
-        <span className="ew"><b className={`show ${b ? (b.won ? 'pos' : 'neg') : 'none'}`}>{b ? sg(b.delta) : '–'}</b><small>{b ? `${b.won ? 'Wettgewinn' : 'Wettverlust'}, auf ${pl(view, b.target)?.name ?? ''}` : 'kein Einsatz'}</small></span><b className={`show ${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}`}>{sg(sum)}</b></div>)}</div></div>;
+/** Setz auf mich, Auflösung Schritt für Schritt: Lösung, Schätzungen mit Abweichung, beste Schätzung, Schätzpunkte, Wetten einzeln, neue Stände. */
+function EstTable({ view, round, still }: { view: View; round: RoundView; still?: boolean }) {
+  const rev = round.reveal, n = still || !round.show ? 99 : round.show.n, sg = (x: number) => (x > 0 ? `+${fmt(x)}` : x < 0 ? `−${fmt(-x)}` : '0'), nm = (id: string) => pl(view, id)?.name ?? '', fs = view.players.length > 6 ? 32 : view.players.length > 4 ? 38 : 46;
+  const order = [...rev.guesses.map((g: any) => g.pid), ...view.players.map(p => p.id).filter(id => !rev.guesses.some((g: any) => g.pid === id))], win: string[] = rev.winners;
+  const rows = order.flatMap(id => { const p = pl(view, id), i = rev.bets.findIndex((x: any) => x.pid === id); return p ? [{ p, g: rev.guesses.find((x: any) => x.pid === id), b: i < 0 ? null : rev.bets[i], open: n >= 4 + i, sum: round.results?.[id] ?? 0 }] : []; }), end = n >= 4 + rev.bets.length, cur = n >= 4 && !end ? rev.bets[n - 4] : null, off = (v: number) => { const d = Math.abs(v - rev.answer); return d ? `${fmt(Math.round(d * 100) / 100)} daneben` : 'genau richtig'; };
+  const say = end ? (rev.bets.length ? 'Die neuen Stände' : 'Niemand hat gewettet') : cur ? <>{nm(cur.pid)} setzt {fmt(cur.amount)} auf {cur.target === cur.pid ? 'sich selbst' : nm(cur.target)}: <b className={cur.won ? 'pos' : 'neg'}>{cur.won ? 'gewonnen' : 'verloren'}</b></> : n === 3 ? `${fmt(rev.points ?? 0)} Punkte für die beste Schätzung` : n === 2 ? (win.length ? `Am nächsten dran: ${win.map(nm).join(' und ')}` : 'Niemand hat geschätzt') : n === 1 ? 'So habt ihr geschätzt' : 'Die Lösung';
+  return <div className="two" style={{ gridTemplateColumns: '31% 1fr' }}><Fit base={40} max={1.2} className="solve"><small>{round.data.prompt}</small><h2 className="sol show">{fmt(rev.answer, rev.unit)} <small>{rev.unit}</small></h2><p className="esay">{say}</p></Fit>
+    <div className="est" style={{ fontSize: fs }}><div className="eh"><span /><span>{n >= 1 && 'Schätzung'}</span><span>{n >= 3 && 'Schätzpunkte'}</span><span>{n >= 4 && 'Wette'}</span><span>{end && 'Neuer Stand'}</span></div>
+      {rows.map(({ p, g, b, open, sum }) => { const was = (rev.before?.[p.id] ?? 0) as number; return <div key={p.id} className={`${g?.best && n >= 2 ? 'best' : ''} ${cur?.pid === p.id ? 'cur' : ''}`} style={{ ['--c' as any]: accent(p.avatar) }}><span className="en"><i><Avatar a={p.avatar} size="100%" /></i><One className="show" size={fs}>{p.name}</One></span>
+        <span className="ew">{n >= 1 && <><b className="show">{g ? fmt(g.value, rev.unit) : '–'}</b><small>{g ? off(g.value) : 'keine Schätzung'}</small></>}</span><b className={`show ${n >= 3 && g?.points ? 'pos' : 'none'}`}>{n >= 3 ? sg(g?.points ?? 0) : ''}</b>
+        <span className="ew">{b ? open && <><b className={`show ${b.won ? 'pos' : 'neg'}`}>{sg(b.delta)}</b><small>{fmt(b.amount)} auf {b.target === p.id ? 'sich selbst' : nm(b.target)}</small></> : n >= 4 && <><b className="show none">–</b><small>kein Einsatz</small></>}</span>
+        <span className="ew">{end && <><b className="show">{fmt(was + sum)}</b><small>{fmt(was)} <em className={sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}>{sg(sum)}</em></small></>}</span></div>; })}</div></div>;
 }
-function Estimate({ view, round }: SP) {
+/** Alle Schätzungen mit Namen, von klein nach groß. */
+function GuessList({ view, d }: { view: View; d: any }) {
+  const g: any[] = (d.guesses ?? []).slice().sort((a: any, b: any) => a.value - b.value), two = g.length > 5, fs = g.length > 4 ? 44 : 54;
+  return <div className={`gls ${two ? 'two2' : ''}`} style={{ fontSize: fs }}>{g.map(x => { const p = pl(view, x.pid); return p && <div key={x.pid} style={{ ['--c' as any]: accent(p.avatar) }}><i><Avatar a={p.avatar} size="100%" /></i><One className="show" size={fs}>{p.name}</One><b className="show">{fmt(x.value, d.unit)}</b></div>; })}</div>;
+}
+function Estimate({ view, round, still }: SP) {
   const d = round.data, rev = round.reveal;
-  if (rev?.allIn) return <EstTable view={view} round={round} />;
+  if (rev?.allIn) return <EstTable view={view} round={round} still={still} />;
+  if (d.allIn && round.stage !== 'open') return <div className="two" style={{ gridTemplateColumns: '42% 1fr' }}><Fit base={42} max={1.25} className="left"><h2 className="q">{d.prompt}</h2><p className="gold">{round.stage === 'look' ? 'Das sind eure Schätzungen.' : round.stage === 'bet' ? 'Welche Schätzung liegt am nächsten?' : 'Alle sind fertig.'}</p><p className="mut">{round.stage === 'look' ? (d.canBet ? 'Schaut sie euch in Ruhe an. Gleich dürft ihr wetten.' : 'Niemand hat Punkte zum Wetten. Gleich kommt die Lösung.') : round.stage === 'bet' ? 'Setz am Handy Punkte darauf, oder spiel ohne Einsatz weiter.' : 'Gleich kommt die Lösung.'}</p></Fit><GuessList view={view} d={d} /></div>;
   if (rev) return <div className="col"><div className="f5"><SolveWide pre={d.prompt} sol={<>{fmt(rev.answer, rev.unit)} <small>{rev.unit}</small></>} fact={rev.explain} /></div><div className="f4"><Axis view={view} answer={rev.answer} unit={rev.unit} marks={rev.guesses.map((g: any) => ({ pid: g.pid, lo: g.value, hi: g.value, best: g.best }))} /></div></div>;
   return <Q t={d.prompt}>{round.stage === 'open' ? <p className="mut">Antwort in {d.unit}</p> : <p className="gold">{round.stage === 'bet' ? 'Wem vertraust du? Setz deine Punkte am Handy.' : 'Die Einsätze stehen.'}</p>}</Q>;
 }

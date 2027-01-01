@@ -19,7 +19,7 @@ export function taskSeconds(t: TaskDef, m: TimeMode = 'expected'): { play: numbe
   switch (t.mode) {
     case 'geo': return { play: (t.practice ? t.seconds : Math.max(60, t.seconds)) * a, reveal: rv(38) };
     case 'rank': return { play: t.items.length * (t.secondsPerItem * (m === 'max' ? 1 : 0.75) + 1.5), reveal: rv(55) };
-    case 'estimate': return { play: t.seconds * a + t.betSeconds * a, reveal: rv(55) };
+    case 'estimate': return { play: Math.max(40, t.seconds) * a + 15 /* Schätzungen ansehen */ + Math.max(35, t.betSeconds) * a, reveal: rv(40) };
     case 'glitch': return { play: t.viewSeconds + t.seconds * a, reveal: rv(32) };
     case 'codebreak': return { play: t.seconds * a, reveal: rv(38) };
     case 'match': return { play: t.seconds * (m === 'max' ? 1 : 0.9), reveal: rv(45) };

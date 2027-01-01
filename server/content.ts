@@ -26,9 +26,10 @@ export function bookHash(book: Book): string {
 }
 const J = <T>(s: string) => JSON.parse(s) as T;
 
-export interface PackData { name: string; description: string; categoryIds: string[]; surprise: string; final: string; rules: FullRules; /** fester Showablauf (optional) */ show?: ShowStep[]; /** Spielgruppe, für die der Abend gedacht ist */ group?: string; /** Vorlage: taucht nur beim Erstellen auf, nicht beim Starten */ template?: boolean }
-export interface Play { group: string | null; name: string | null; at: number; who: string[]; practice?: boolean }
-type OptRule = 'format' | 'teams' | 'hostName' | 'geoOwnTime' | 'matchPoints' | 'matchBonus' | 'pixelPoints' | 'voteClear' | 'betsFixed' | 'allIn' | 'finalCard' | 'hostPhoto';
+export interface PackData { name: string; description: string; categoryIds: string[]; surprise: string; final: string; rules: FullRules; /** fester Showablauf (optional) */ show?: ShowStep[]; /** Spielgruppe, für die der Abend gedacht ist */ group?: string; /** Personen, mit denen gespielt werden soll */ people?: string[]; /** Vorlage: taucht nur beim Erstellen auf, nicht beim Starten */ template?: boolean }
+export interface Play { group: string | null; name: string | null; at: number; who: string[]; /** zugeordnete Personen */ people: string[]; /** Teilnehmer dieses Abends sind bestätigt */ sure?: boolean; practice?: boolean }
+export interface PersonView { id: string; name: string; aliases: string[]; evenings: number; last: number | null; known: number }
+type OptRule = 'format' | 'teams' | 'hostName' | 'geoOwnTime' | 'matchPoints' | 'matchBonus' | 'pixelPoints' | 'voteClear' | 'betsFixed' | 'allIn' | 'betCap' | 'estimateSecs' | 'finalCard' | 'hostPhoto';
 export type FullRules = Required<Omit<PackRules, OptRule>> & Pick<PackRules, OptRule>;
 export const DEFAULT_RULES: FullRules = { startCredit: 200, maxFootball: 2, maxPerMode: 2, rankVariant: 'task', showTitle: 'JANIQUIZITION', winnerTitle: 'JANIQUIZITION-Champion', tasksPerMode: 4, estimateBets: [], estimateBonus: 0, tagline: '', winnerLine: '', boardTitle: '', uniquePoints: 0, boardEveryRound: false };
 
@@ -39,12 +40,12 @@ export function normalizePack(raw: any): PackData {
   const n = (v: unknown, d: number, lo: number, hi: number) => { const x = Math.trunc(Number(v)); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
   return {
     name: s(r.name, 60), description: s(r.description, 300), categoryIds: Array.isArray(r.categoryIds) ? [...new Set<string>(r.categoryIds.map((x: unknown) => s(x, 80)).filter(Boolean))].slice(0, 20) : [],
-    surprise: s(r.surprise, 80), final: s(r.final, 80), ...(s(r.group, 40) ? { group: s(r.group, 40) } : {}), ...(r.template === true ? { template: true } : {}),
+    surprise: s(r.surprise, 80), final: s(r.final, 80), ...(s(r.group, 40) ? { group: s(r.group, 40) } : {}), ...(Array.isArray(r.people) && r.people.length ? { people: [...new Set<string>(r.people.map((x: unknown) => s(x, 40)).filter(Boolean))].slice(0, 30) } : {}), ...(r.template === true ? { template: true } : {}),
     ...(Array.isArray(r.show) && r.show.length ? { show: r.show.slice(0, 40).map((x: any): ShowStep | null => (x?.k === 'board' ? { k: 'board' } : (x?.k === 'round' || x?.k === 'surprise' || x?.k === 'final') && s(x.cat, 80) ? { k: x.k, cat: s(x.cat, 80) } : null)).filter((x: ShowStep | null): x is ShowStep => !!x) } : {}),
     rules: { startCredit: n(r.rules?.startCredit, DEFAULT_RULES.startCredit, 0, 1000), maxFootball: n(r.rules?.maxFootball, DEFAULT_RULES.maxFootball, 0, 20), maxPerMode: n(r.rules?.maxPerMode, DEFAULT_RULES.maxPerMode, 1, 10), rankVariant: ['task', 'sequence', 'sort'].includes(r.rules?.rankVariant) ? r.rules.rankVariant : DEFAULT_RULES.rankVariant, showTitle: s(r.rules?.showTitle, 40) || DEFAULT_RULES.showTitle, winnerTitle: s(r.rules?.winnerTitle, 40) || DEFAULT_RULES.winnerTitle, tasksPerMode: n(r.rules?.tasksPerMode, DEFAULT_RULES.tasksPerMode, 3, 12), ...(['wall', 'random'].includes(r.rules?.format) ? { format: r.rules.format } : {}), ...(n(r.rules?.teams, 0, 0, 4) > 1 ? { teams: n(r.rules.teams, 0, 0, 4) } : {}), ...(s(r.rules?.hostName, 40) ? { hostName: s(r.rules.hostName, 40) } : {}),
       estimateBets: Array.isArray(r.rules?.estimateBets) ? [...new Set<number>(r.rules.estimateBets.map((x: unknown) => Math.trunc(Number(x))).filter((x: number) => Number.isFinite(x) && x >= 0 && x <= 1000))].sort((a: number, b: number) => a - b).slice(0, 5) : [],
       estimateBonus: n(r.rules?.estimateBonus, 0, 0, 500), tagline: s(r.rules?.tagline, 80), winnerLine: s(r.rules?.winnerLine, 80), boardTitle: s(r.rules?.boardTitle, 30), uniquePoints: n(r.rules?.uniquePoints, 0, 0, 1000), boardEveryRound: r.rules?.boardEveryRound === true,
-      ...(r.rules?.geoOwnTime === true ? { geoOwnTime: true } : {}), ...(r.rules?.voteClear === true ? { voteClear: true } : {}), ...(r.rules?.betsFixed === true ? { betsFixed: true } : {}), ...(r.rules?.allIn === true ? { allIn: true } : {}), ...(r.rules?.finalCard === true ? { finalCard: true } : {}),
+      ...(r.rules?.geoOwnTime === true ? { geoOwnTime: true } : {}), ...(r.rules?.voteClear === true ? { voteClear: true } : {}), ...(r.rules?.betsFixed === true ? { betsFixed: true } : {}), ...(r.rules?.allIn === true ? { allIn: true } : {}), ...(n(r.rules?.betCap, 100, 10, 100) < 100 ? { betCap: n(r.rules.betCap, 100, 10, 100) } : {}), ...(Array.isArray(r.rules?.estimateSecs) ? { estimateSecs: [n(r.rules.estimateSecs[0], 40, 10, 180), n(r.rules.estimateSecs[1], 35, 10, 180)] as [number, number] } : {}), ...(r.rules?.finalCard === true ? { finalCard: true } : {}),
       ...(typeof r.rules?.hostPhoto === 'string' && r.rules.hostPhoto.length <= 60_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(r.rules.hostPhoto) ? { hostPhoto: r.rules.hostPhoto } : {}),
       ...(n(r.rules?.matchPoints, 0, 0, 1000) ? { matchPoints: n(r.rules.matchPoints, 0, 0, 1000) } : {}), ...(pts(r.rules?.matchBonus, 3) ? { matchBonus: r.rules.matchBonus } : {}), ...(pts(r.rules?.pixelPoints, 5) ? { pixelPoints: r.rules.pixelPoints } : {}) },
   };
@@ -67,6 +68,7 @@ export class ContentService {
   private cache = new Map<string, Book>();
   constructor(private store: Store, private seed: { tiles: TileDef[]; scenes: Record<string, Scene>; pack?: { id: string; name: string; description: string }; show?: SeedShow; /** weitere mitgelieferte Showpakete (z. B. „Reus 65 Mio“) */ extraShows?: SeedShow[]; /** Fragen ohne eigenen Abend; eine höhere Fassungsnummer bietet sie bestehenden Installationen an */ library?: { rev: number; pool: SeedShow['pool']; /** später ergänzte Fragen: Fassung, in der sie dazukamen */ since?: Record<string, number> }; /** Neuinstallation mit genau zwei Standardpaketen: wird beim ersten Start als dauerhafte Kuratierung gespeichert */ standard?: { main: string; second: string } }, private now: () => number = Date.now) {
     if (!this.setting('seeded')) { this.installSeed(); this.setSetting('seeded', '1'); this.wasSeeded = true; if (this.seed.standard && !this.setting('curated')) this.setSetting('curated', JSON.stringify({ ...this.seed.standard, at: this.now() })); }
+    if (!this.setting('people')) { this.tx(() => { for (const g of this.listGroups()) for (const m of g.members) this.ensurePerson(m); this.setSetting('people', '1'); }); }        // einmalig: Mitglieder vorhandener Gruppen werden Personen
   }
   private get db() { return this.store.db; }
   private setting(k: string): string | null { return (this.db.prepare('SELECT value FROM settings WHERE key=?').get(k) as any)?.value ?? null; }
@@ -200,15 +202,44 @@ export class ContentService {
   // ------------------------------------------------------------- Spielgruppen und Fragenhistorie
   listGroups() { return (this.db.prepare('SELECT * FROM groups ORDER BY name COLLATE NOCASE').all() as any[]).map(g => ({ id: g.id as string, name: g.name as string, members: J<string[]>(g.members), played: (this.db.prepare('SELECT COUNT(*) n, MAX(at) last FROM plays WHERE group_id=?').get(g.id) as any) as { n: number; last: number | null } })); }
   saveGroup(id: string | null, raw: any) {
-    const name = String(raw?.name ?? '').trim().slice(0, 40), members = [...new Set((Array.isArray(raw?.members) ? raw.members : []).map((x: unknown) => String(x ?? '').trim().slice(0, 14)).filter(Boolean))].slice(0, 30), t = this.now();
+    const name = String(raw?.name ?? '').trim().slice(0, 40), members = [...new Set<string>((Array.isArray(raw?.members) ? raw.members : []).map((x: unknown) => String(x ?? '').trim().slice(0, 14)).filter(Boolean))].slice(0, 30), t = this.now();
     if (!name) throw new ApiError(422, 'Name fehlt');
     if (this.listGroups().some(g => g.id !== id && g.name.toLowerCase() === name.toLowerCase())) throw new ApiError(409, 'Eine Gruppe mit diesem Namen gibt es schon');
     if (id && !this.db.prepare('SELECT 1 FROM groups WHERE id=?').get(id)) throw new ApiError(404, 'Gruppe nicht gefunden');
-    const gid = id ?? nid('g_');
+    const gid = id ?? nid('g_'); for (const m of members) this.ensurePerson(m);
     this.db.prepare('INSERT INTO groups(id,name,members,created,updated) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, members=excluded.members, updated=excluded.updated').run(gid, name, JSON.stringify(members), t, t);
     if (id) this.db.prepare('UPDATE plays SET group_name=? WHERE group_id=?').run(name, id);
     return this.listGroups().find(g => g.id === gid)!;
   }
+  // ------------------------------------------------------------- Personen
+  private peopleRaw() { return (this.db.prepare('SELECT * FROM people ORDER BY name COLLATE NOCASE').all() as any[]).map(p => ({ id: p.id as string, name: p.name as string, aliases: J<{ aliases?: string[] }>(p.data).aliases ?? [] })); }
+  private findPerson(name: string) { const n = name.trim().toLowerCase(); return this.peopleRaw().find(p => p.name.toLowerCase() === n || p.aliases.some(a => a.toLowerCase() === n)); }
+  /** Person zu diesem Namen; legt sie an, wenn es sie (auch unter früherem Namen) noch nicht gibt. */
+  ensurePerson(name: string): string { const old = this.findPerson(name); if (old) return old.id; const id = nid('m_'), t = this.now(); this.db.prepare('INSERT INTO people(id,name,data,created,updated) VALUES(?,?,?,?,?)').run(id, name.trim().slice(0, 24), '{}', t, t); return id; }
+  listPeople(): PersonView[] {
+    const rows = this.playRows(), by = new Map<string, { ev: Set<string>; last: number; q: Set<string> }>();
+    for (const r of rows) for (const id of r.p.people) { const x = by.get(id) ?? { ev: new Set(), last: 0, q: new Set() }; by.set(id, x); x.ev.add(r.show); x.last = Math.max(x.last, r.p.at); if (!r.p.practice) x.q.add(r.sig); }
+    return this.peopleRaw().map(p => { const x = by.get(p.id); return { ...p, evenings: x?.ev.size ?? 0, last: x?.last ?? null, known: x?.q.size ?? 0 }; });
+  }
+  savePerson(id: string | null, raw: any): PersonView {
+    const name = String(raw?.name ?? '').trim().slice(0, 24); if (!name) throw new ApiError(422, 'Name fehlt'); const hit = this.findPerson(name); if (hit && hit.id !== id) throw new ApiError(409, hit.name.toLowerCase() === name.toLowerCase() ? 'Diese Person gibt es schon.' : `${name} ist schon ein anderer Name von ${hit.name}.`);
+    if (!id) id = this.ensurePerson(name); else { const old = this.peopleRaw().find(p => p.id === id); if (!old) throw new ApiError(404, 'Person nicht gefunden'); const al = (Array.isArray(raw.aliases) ? (raw.aliases as unknown[]).map(x => String(x).trim().slice(0, 24)) : old.aliases).filter((a: string) => a && a.toLowerCase() !== name.toLowerCase()); for (const a of al) { const o = this.findPerson(a); if (o && o.id !== id) throw new ApiError(409, `${a} gehört schon zu ${o.name}.`); } if (old.name.toLowerCase() !== name.toLowerCase()) al.push(old.name); this.tx(() => { this.putPerson(id!, name, al); this.renameMembers([old.name], name); }); }
+    return this.listPeople().find(p => p.id === id)!;
+  }
+  private putPerson(id: string, name: string, aliases: string[]) { const seen = new Set<string>(); this.db.prepare('UPDATE people SET name=?, data=?, updated=? WHERE id=?').run(name, JSON.stringify({ aliases: aliases.filter(a => !seen.has(a.toLowerCase()) && seen.add(a.toLowerCase())) }), this.now(), id); }
+  private renameMembers(from: string[], to: string) { const f = new Set(from.map(x => x.toLowerCase())); for (const g of this.db.prepare('SELECT id,members FROM groups').all() as any[]) { const m = J<string[]>(g.members), n = [...new Set(m.map(x => (f.has(x.toLowerCase()) ? to : x)))]; if (JSON.stringify(m) !== JSON.stringify(n)) this.db.prepare('UPDATE groups SET members=?, updated=? WHERE id=?').run(JSON.stringify(n), this.now(), g.id); } }
+  /** Zwei Einträge derselben Person zusammenführen: Abende, Gruppen und frühere Namen gehen an den Eintrag, der bleibt. */
+  mergePeople(keep: string, gone: string): PersonView {
+    const all = this.peopleRaw(), a = all.find(p => p.id === keep), b = all.find(p => p.id === gone); if (!a || !b || keep === gone) throw new ApiError(422, 'Bitte zwei verschiedene Personen wählen');
+    this.tx(() => {
+      for (const s of this.db.prepare('SELECT id,data FROM shows').all() as any[]) { const d = J<any>(s.data), people = Object.fromEntries(Object.entries<string | null>(d.people ?? {}).map(([n, v]) => [n, v === gone ? keep : v])), extra = [...new Set((d.extra ?? []).map((x: string) => (x === gone ? keep : x)))], nx = JSON.stringify({ ...d, ...(d.people ? { people } : {}), ...(d.extra ? { extra } : {}) }); if (nx !== s.data) this.db.prepare('UPDATE shows SET data=? WHERE id=?').run(nx, s.id); }
+      for (const p of this.db.prepare('SELECT id,data FROM packs').all() as any[]) { const d = J<PackData>(p.data); if (d.people?.includes(gone)) this.db.prepare('UPDATE packs SET data=? WHERE id=?').run(JSON.stringify({ ...d, people: [...new Set(d.people.map(x => (x === gone ? keep : x)))] }), p.id); }
+      this.db.prepare('DELETE FROM people WHERE id=?').run(gone); this.putPerson(keep, a.name, [...a.aliases, b.name, ...b.aliases].filter(x => x.toLowerCase() !== a.name.toLowerCase())); this.renameMembers([b.name, ...b.aliases], a.name);
+    });
+    return this.listPeople().find(p => p.id === keep)!;
+  }
+  /** Nur Personen ohne gespielte Abende lassen sich löschen; sonst ginge Wissen über bekannte Fragen verloren. */
+  deletePerson(id: string) { const p = this.listPeople().find(x => x.id === id); if (!p) throw new ApiError(404, 'Person nicht gefunden'); if (p.evenings) throw new ApiError(409, `${p.name} hat schon mitgespielt. Führe doppelte Einträge zusammen, statt sie zu löschen.`); this.tx(() => { this.db.prepare('DELETE FROM people WHERE id=?').run(id); for (const g of this.listGroups()) if (g.members.some(m => m.toLowerCase() === p.name.toLowerCase())) this.db.prepare('UPDATE groups SET members=? WHERE id=?').run(JSON.stringify(g.members.filter(m => m.toLowerCase() !== p.name.toLowerCase())), g.id); }); }
   /** Löscht nur die Gruppe; was gespielt wurde, bleibt mit Namen und Datum in der Historie. */
   deleteGroup(id: string) { this.db.prepare('DELETE FROM groups WHERE id=?').run(id); }
   /** Hält fest, dass eine Frage wirklich gespielt und aufgelöst wurde. Neustart derselben Frage im selben Raum zählt nur einmal. */
@@ -221,16 +252,26 @@ export class ContentService {
   /** Tatsächliches Tempo je Spiel: Zeit von Auflösung zu Auflösung innerhalb derselben Spielrunde. Lange Unterbrechungen zählen nicht. */
   pace(): Record<string, { n: number; secs: number }> {
     const by: Record<string, number[]> = {}; let last: { r: string; at: number } | null = null;
-    for (const p of this.db.prepare('SELECT id,mode,practice,at FROM plays ORDER BY at').all() as any[]) {
+    const reh = new Set((this.db.prepare("SELECT id FROM shows WHERE json_extract(data,'$.kind')='rehearsal'").all() as any[]).map(x => x.id));
+    for (const p of this.db.prepare('SELECT id,mode,practice,at FROM plays ORDER BY at').all() as any[]) { if (reh.has(String(p.id).split('#')[0])) continue;
       const r = String(p.id).replace(/#\d+$/, ''), d = last?.r === r ? (p.at - last.at) / 1000 : 0; last = { r, at: p.at };
       if (!p.practice && d >= 15 && d <= 360) (by[p.mode] ??= []).push(d);
     }
     return Object.fromEntries(Object.entries(by).map(([m, a]) => { const s = a.slice(-40).sort((x, y) => x - y); return [m, { n: s.length, secs: Math.round(s[s.length >> 1]) }]; }));
   }
-  /** Zuordnung über die Fragen-ID und über den Inhalt: Kopien derselben Frage gelten ebenfalls als gespielt. */
+  /** Gespielte Fragen mit den Korrekturen aus der Abendhistorie: Proben-Abende und als „nicht gespielt“ markierte Fragen fallen weg, Namen werden zu Personen. */
+  private playRows(): { id: string; show: string; sig: string; question: string | null; p: Play }[] {
+    const meta = new Map((this.db.prepare('SELECT id,data FROM shows').all() as any[]).map(s => [s.id as string, J<any>(s.data)])), by = new Map(this.peopleRaw().flatMap(p => [p.name, ...p.aliases].map(n => [n.toLowerCase(), p.id] as const)));
+    return (this.db.prepare('SELECT * FROM plays ORDER BY at DESC').all() as any[]).flatMap(r => {
+      const show = String(r.id).split('#')[0], m = meta.get(show); if (m?.kind === 'rehearsal' || m?.marks?.[String(r.id).slice(show.length + 1)] === false) return [];
+      const who = J<string[]>(r.players), people = [...new Set([...who.flatMap(n => { const x = m?.people?.[n]; return x === null ? [] : [x ?? by.get(n.toLowerCase())]; }), ...(m?.extra ?? [])].filter((x): x is string => !!x))], g = m?.group === undefined ? { id: r.group_id, name: r.group_name } : m.group ? { id: m.group, name: (this.db.prepare('SELECT name FROM groups WHERE id=?').get(m.group) as any)?.name ?? null } : { id: null, name: null };
+      return [{ id: r.id, show, sig: r.sig, question: r.question, p: { group: g.id, name: g.name, at: r.at, who, people, ...(m?.confirmed ? { sure: true } : {}), ...(r.practice ? { practice: true } : {}) } }];
+    });
+  }
+  /** Zuordnung über die Fragen-ID und über den Inhalt: Kopien derselben Frage gelten ebenfalls als gespielt, auch mit anderen Punkten oder Zeiten. */
   private playIndex(): (id: string, t: TaskDef) => Play[] {
     const by = new Map<string, { id: string; p: Play }[]>(), put = (k: string, v: { id: string; p: Play }) => by.set(k, [...(by.get(k) ?? []), v]);
-    for (const r of this.db.prepare('SELECT * FROM plays ORDER BY at DESC').all() as any[]) { const v = { id: r.id, p: { group: r.group_id, name: r.group_name, at: r.at, who: J<string[]>(r.players), ...(r.practice ? { practice: true } : {}) } }; if (r.question) put('q:' + r.question, v); put('s:' + r.sig, v); }
+    for (const r of this.playRows()) { if (r.question) put('q:' + r.question, r); put('s:' + r.sig, r); }
     if (!by.size) return () => [];
     return (id, t) => { const l = new Map([...(by.get('q:' + id) ?? []), ...(by.get('s:' + signature(t)) ?? [])].map(x => [x.id, x.p])); return [...l.values()].sort((a, b) => b.at - a.at); };
   }
@@ -625,7 +666,7 @@ export class ContentService {
       out.scenes = this.listScenes().map(s => ({ id: s.id, title: s.title, builtin: !!s.builtin, template: s.template ?? null, data: { id: s.id, title: s.title, bg: s.bg, items: s.items, changes: s.changes } })).filter(s => !s.builtin || qs.some(q => (q.task as any).scene === s.id));
     } else {
       let catIds: Set<string> | null = null;
-      const packRow = (p: any, withVersions: boolean) => ({ id: p.id, name: p.name, description: p.description, categoryIds: p.categoryIds, surprise: p.surprise, final: p.final, rules: p.rules, ...(p.show ? { show: p.show } : {}), ...(p.group ? { group: p.group } : {}), ...(p.template ? { template: true } : {}), status: p.status, currentVersion: p.currentVersion,
+      const packRow = (p: any, withVersions: boolean) => ({ id: p.id, name: p.name, description: p.description, categoryIds: p.categoryIds, surprise: p.surprise, final: p.final, rules: p.rules, ...(p.show ? { show: p.show } : {}), ...(p.group ? { group: p.group } : {}), ...(p.people ? { people: p.people } : {}), ...(p.template ? { template: true } : {}), status: p.status, currentVersion: p.currentVersion,
         ...(p.currentVersion ? (() => { const b = this.resolveBook(`${p.id}@${p.currentVersion}`); return { book: b, bookHash: bookHash(b) }; })() : {}),
         ...(withVersions ? { versions: this.versions(p.id).map(v => ({ ...v, book: this.resolveBook(v.ref), bookHash: bookHash(this.resolveBook(v.ref)) })) } : {}) });
       if (typeof scope === 'object') { const p = this.getPack(scope.pack); catIds = new Set([...p.categoryIds, p.surprise, p.final, ...(p.show ?? []).flatMap(x => (x.k === 'board' ? [] : [x.cat]))].filter(Boolean)); out.packs = [packRow(p, false)]; }
@@ -635,7 +676,7 @@ export class ContentService {
       const qids = new Set(cats.flatMap(c => c.taskIds));
       const qs = this.listQuestions().filter(q => !catIds || qids.has(q.id));        // Gesamtsicherung: auch Fragen, die in keinem Abend stecken
       out.questions = qs.map(q => ({ id: q.id, topic: q.topic, archived: q.archived, created: q.created, task: q.task }));
-      if (!catIds) { out.groups = this.db.prepare('SELECT * FROM groups').all(); out.plays = this.db.prepare('SELECT * FROM plays').all(); }
+      if (!catIds) { out.groups = this.db.prepare('SELECT * FROM groups').all(); out.people = this.db.prepare('SELECT * FROM people').all(); out.shows = this.db.prepare('SELECT * FROM shows').all(); out.plays = this.db.prepare('SELECT * FROM plays').all(); }
       out.scenes = wantScenes(qs);
     }
     out.counts = { questions: out.questions.length, categories: out.categories?.length ?? 0, scenes: out.scenes.length, packs: out.packs?.length ?? 0 };
@@ -747,6 +788,8 @@ export class ContentService {
       // ---- Spielgruppen und Historie: nur ergänzen, nie überschreiben
       const S = (v: unknown, m = 200) => String(v ?? '').slice(0, m);
       for (const g of Array.isArray(data.groups) ? data.groups : []) if (g?.id && g.name) this.db.prepare('INSERT OR IGNORE INTO groups(id,name,members,created,updated) VALUES(?,?,?,?,?)').run(S(g.id, 40), S(g.name, 40), S(g.members ?? '[]', 2000), Number(g.created) || t0, Number(g.updated) || t0);
+      for (const p of Array.isArray(data.people) ? data.people : []) if (p?.id && p.name && !this.findPerson(String(p.name))) this.db.prepare('INSERT OR IGNORE INTO people(id,name,data,created,updated) VALUES(?,?,?,?,?)').run(S(p.id, 40), S(p.name, 24), S(p.data ?? '{}', 2000), Number(p.created) || t0, Number(p.updated) || t0);
+      for (const x of Array.isArray(data.shows) ? data.shows : []) if (x?.id && x.code) this.db.prepare('INSERT OR IGNORE INTO shows(id,code,created,data,updated) VALUES(?,?,?,?,?)').run(S(x.id, 60), S(x.code, 8), Number(x.created) || t0, S(x.data ?? '{}', 40000), Number(x.updated) || t0);
       for (const p of Array.isArray(data.plays) ? data.plays : []) if (p?.id && p.sig) this.db.prepare('INSERT OR IGNORE INTO plays(id,question,sig,mode,text,group_id,group_name,players,pack,practice,at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(S(p.id), p.question ? maps.q.get(p.question) ?? S(p.question, 80) : null, S(p.sig, 4000), S(p.mode, 20), S(p.text), p.group_id ? S(p.group_id, 40) : null, p.group_name ? S(p.group_name, 40) : null, S(p.players ?? '[]', 2000), S(p.pack, 80), p.practice ? 1 : 0, Number(p.at) || t0);
       res.idMap = { scenes: Object.fromEntries(maps.s), questions: Object.fromEntries(maps.q), categories: Object.fromEntries(maps.c), packs: Object.fromEntries(maps.p) };
     };

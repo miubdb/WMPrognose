@@ -234,13 +234,21 @@ const rank: ModeImpl = {
 export const maxBetOf = (balance: number) => Math.max(0, Math.floor(balance / 2));
 const betsOf = (c: Ctx) => (c.rules?.estimateBets?.length ? c.rules.estimateBets : (c.task as EstimateTask).bets);
 const bonusOf = (c: Ctx) => Math.max(0, c.rules?.estimateBonus ?? 0);
+/** Mit freiem Einsatz: Zeiten und Höchsteinsatz gelten für den ganzen Abend, nicht je Frage. */
+export const GUESS_SECS = 40, BET_SECS = 35, PRACTICE_CREDIT = 1000;
+const capOf = (c: Ctx) => c.rules?.betCap ?? 100;
+/** Guthaben für Wetten. In der Probe gibt es Übungspunkte, der echte Stand bleibt unberührt. */
+const creditOf = (c: Ctx, pid: string) => (c.rules?.allIn && c.task.practice ? PRACTICE_CREDIT : balanceOf(c, pid));
+const allInMax = (c: Ctx, pid: string) => Math.max(0, Math.floor(creditOf(c, pid) * capOf(c) / 100));
 const estimate: ModeImpl = {
-  facts: c => ({ allIn: !!c.rules?.allIn, points: (c.task as EstimateTask).points }),
+  facts: c => ({ allIn: !!c.rules?.allIn, points: (c.task as EstimateTask).points, ...(capOf(c) < 100 ? { cap: capOf(c) } : {}) }),
   maxPoints: (t, r) => (t as EstimateTask).points + (r?.allIn ? 0 : 1) * Math.max(...(r?.estimateBets?.length ? r.estimateBets : (t as EstimateTask).bets)),
-  begin(c) { c.setStage('open', (c.task as EstimateTask).seconds); },
+  begin(c) { c.setStage('open', c.rules?.allIn ? c.rules.estimateSecs?.[0] ?? GUESS_SECS : (c.task as EstimateTask).seconds); },
+  /** Freier Einsatz: schätzen → Schätzungen ansehen (ohne Uhr, der Showmaster geht weiter) → wetten. Kann niemand setzen, entfällt die Wettphase. */
   advance(c) {
-    const t = c.task as EstimateTask;
-    if (c.round.stage === 'open') c.setStage('bet', t.betSeconds);
+    const t = c.task as EstimateTask, all = !!c.rules?.allIn, any = c.players.some(p => c.round.pm[p.id]?.guess !== undefined);
+    if (c.round.stage === 'open' && (!all || any)) c.setStage(all ? 'look' : 'bet', all ? null : t.betSeconds);
+    else if (c.round.stage === 'look' && c.players.some(p => allInMax(c, p.id) > 0)) c.setStage('bet', c.rules?.estimateSecs?.[1] ?? BET_SECS);
     else c.setStage('locked', null);
   },
   submit(c, pid, payload) {
@@ -258,7 +266,7 @@ const estimate: ModeImpl = {
       const target = String(payload?.target ?? '');
       if (!Number.isInteger(amount) || amount < 0) return err('invalid_bet');
       if (amount > 0) {
-        if (c.rules?.allIn) { if (amount > Math.max(0, balanceOf(c, pid))) return err('not_enough_points'); }
+        if (c.rules?.allIn) { if (amount > allInMax(c, pid)) return err('not_enough_points'); }
         else if (c.rules?.betsFixed ? !betsOf(c).includes(amount) : amount > maxBetOf(balanceOf(c, pid))) return err(c.rules?.betsFixed ? 'invalid_bet' : 'not_enough_points');   // sonst höchstens 50 % des aktuellen Punktestands (abgerundet)
         if (c.round.pm[target]?.guess === undefined) return err('invalid_target');
       }
@@ -271,8 +279,9 @@ const estimate: ModeImpl = {
   },
   answered(c, pid) {
     const pm = c.round.pm[pid];
-    return c.round.stage === 'bet' ? !!pm?.bet : pm?.guess !== undefined;
+    return c.round.stage === 'bet' ? !!pm?.bet || (!!c.rules?.allIn && allInMax(c, pid) <= 0) : pm?.guess !== undefined;      // wer nichts setzen kann, hält niemanden auf
   },
+  steps: (_, rev) => (rev.allIn ? { n: 0, of: 4 + rev.bets.length, every: 2600 } : { n: 0, of: 0 }),       // Lösung, Schätzungen, beste, Schätzpunkte, Wetten einzeln, neue Stände
   complete(c) {
     return (c.round.stage === 'open' || c.round.stage === 'bet') && c.players.length > 0 && c.players.every(p => estimate.answered(c, p.id));
   },
@@ -287,7 +296,7 @@ const estimate: ModeImpl = {
     const bets: any[] = [];
     for (const p of c.players) {
       let b = c.round.pm[p.id]?.bet;
-      if (b && allIn) b = { ...b, amount: Math.min(b.amount, Math.max(0, balanceOf(c, p.id))) };           // Guthaben = Stand vor dieser Wertung: nie unter null durch eine Wette
+      if (b && allIn) b = { ...b, amount: Math.min(b.amount, Math.max(0, creditOf(c, p.id))) };           // Guthaben = Stand vor dieser Wertung: nie unter null durch eine Wette
       if (!b || b.amount <= 0) continue;
       const have = balanceOf(c, p.id) + (res[p.id]?.points ?? 0) + (res[p.id]?.best ? bonus : 0);
       const won = winners.includes(b.target);
@@ -298,7 +307,7 @@ const estimate: ModeImpl = {
     return {
       entries,
       reveal: {
-        answer: t.answer, unit: t.unit, explain: t.explain, winners, ...(allIn ? { allIn: true } : {}),
+        answer: t.answer, unit: t.unit, explain: t.explain, winners, ...(allIn ? { allIn: true, points: t.points, before: Object.fromEntries(c.players.map(p => [p.id, creditOf(c, p.id)])) } : {}),
         guesses: Object.entries(res).map(([pid, r]) => ({ pid, value: guesses[pid], place: r.place, points: r.points, bonus: r.best ? bonus : 0, best: r.best }))
           .sort((a, b) => a.place - b.place),
         bets,
@@ -316,12 +325,12 @@ const estimate: ModeImpl = {
   view(c, a) {
     const t = c.task as EstimateTask;
     const st = c.round.stage;
-    const base: any = { prompt: t.prompt, unit: t.unit, bets: betsOf(c), bonus: bonusOf(c), ...(c.rules?.allIn ? { allIn: true, points: t.points } : {}) };
+    const base: any = { prompt: t.prompt, unit: t.unit, bets: betsOf(c), bonus: bonusOf(c), ...(c.rules?.allIn ? { allIn: true, points: t.points, canBet: c.players.some(p => allInMax(c, p.id) > 0), ...(capOf(c) < 100 ? { cap: capOf(c) } : {}) } : {}) };
     // Wie viele haben schon geschätzt / gewettet (ohne Inhalte)
     base.guessedCount = c.players.filter(p => c.round.pm[p.id]?.guess !== undefined).length;
     base.betCount = c.players.filter(p => !!c.round.pm[p.id]?.bet).length;
     base.total = c.players.length;
-    if (st === 'bet' || st === 'locked' || st === 'review' || st === 'reveal') {
+    if (st === 'look' || st === 'bet' || st === 'locked' || st === 'review' || st === 'reveal') {
       base.guesses = c.players.filter(p => c.round.pm[p.id]?.guess !== undefined).map(p => ({ pid: p.id, value: c.round.pm[p.id].guess }));
     }
     if (st === 'locked' || st === 'reveal') {
@@ -330,8 +339,8 @@ const estimate: ModeImpl = {
     }
     if (a.role === 'player' && a.pid) {
       base.mine = c.round.pm[a.pid] ?? {};
-      base.balance = balanceOf(c, a.pid);
-      base.allowance = base.balance; base.maxBet = c.rules?.allIn ? Math.max(0, base.balance) : c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance); if (c.rules?.betsFixed && !c.rules.allIn) base.steps = betsOf(c);
+      base.balance = creditOf(c, a.pid);
+      base.allowance = base.balance; base.maxBet = c.rules?.allIn ? allInMax(c, a.pid) : c.rules?.betsFixed ? Math.max(...betsOf(c)) : maxBetOf(base.balance); if (c.rules?.betsFixed && !c.rules.allIn) base.steps = betsOf(c);
     }
     if (a.role === 'host') base.solution = `${t.answer} ${t.unit}`;
     return base;

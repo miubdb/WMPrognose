@@ -9,7 +9,7 @@ const LET = (i: number) => String.fromCharCode(65 + i);
 /** Sekunden bis zur richtigen Lösung und Tempo-Bonus (nur wenn alles stimmt). */
 const tempo = (r: any, full: boolean) => (full && r.ms ? `${(r.ms / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s${r.bonus ? `, +${r.bonus} Tempo` : ''}` : undefined);
 /** Karte wird gestaffelt aufgelöst (weitester Tipp zuerst): Wer ist noch nicht dran? Tipps kommen vom Server nach Entfernung sortiert, der beste zuerst. */
-export const notYet = (round: RoundView): string[] => (round.mode === 'geo' && round.reveal && round.show ? round.reveal.guesses.slice(0, Math.max(0, round.show.of - round.show.n)).map((g: any) => g.pid) : []);
+export const notYet = (round: RoundView): string[] => (round.mode === 'estimate' && round.reveal?.allIn && round.show ? (round.show.n < round.show.of ? Object.keys(round.reveal.before ?? {}) : []) : round.mode === 'geo' && round.reveal && round.show ? round.reveal.guesses.slice(0, Math.max(0, round.show.of - round.show.n)).map((g: any) => g.pid) : []);
 export function marksOf(view: View, round: RoundView): Record<string, Mark> {
   const out: Record<string, Mark> = {}, d = round.data ?? {}, rev = round.reveal, ids = new Set(view.players.map(p => p.id));
   const name = (id: string) => view.players.find(p => p.id === id)?.name ?? '';
@@ -17,7 +17,7 @@ export function marksOf(view: View, round: RoundView): Record<string, Mark> {
   const pts = (pid: string) => round.results?.[pid] ?? 0;
   if (!rev) {
     if (round.buzzer?.on) { for (const id of round.buzzer.tried) set(id, 'falsch', 'w'); return out; }
-    if (round.mode === 'estimate' && round.stage !== 'open') for (const g of d.guesses ?? []) { const n = (d.bets_placed ?? []).filter((b: any) => b.target === g.pid && b.amount > 0).length; set(g.pid, fmt(g.value, d.unit), 'm', n ? `${n} ${n === 1 ? 'Einsatz' : 'Einsätze'}` : undefined); }
+    if (round.mode === 'estimate' && round.stage !== 'open' && !d.allIn) for (const g of d.guesses ?? []) { const n = (d.bets_placed ?? []).filter((b: any) => b.target === g.pid && b.amount > 0).length; set(g.pid, fmt(g.value, d.unit), 'm', n ? `${n} ${n === 1 ? 'Einsatz' : 'Einsätze'}` : undefined); }
     if (round.mode === 'impostor' && round.stage !== 'open') for (const c of d.clues ?? []) set(c.pid, c.clue, 'm');
     if (round.mode === 'hilo' && d.variant === 'compare' && round.stage === 'bet') for (const [pid, g] of Object.entries(d.guesses ?? {})) set(pid, g === 'hi' ? 'höher' : 'niedriger', d.res?.right?.includes(pid) ? 'r' : 'w');
     if ((round.mode === 'lineup' || round.mode === 'hilo' && d.variant === 'place') && d.res) set(d.res.pid, d.res.ok ? 'richtig' : 'falsch', d.res.ok ? 'r' : 'w');
@@ -27,7 +27,7 @@ export function marksOf(view: View, round: RoundView): Record<string, Mark> {
   switch (round.mode) {
     case 'geo': for (const g of rev.guesses) set(g.pid, `${fmt(g.km)} km`, 'm'); break;
     case 'rank': for (const r of rows) if (r.placed) set(r.pid, `${r.correct} von ${rev.scoring === 'exact' ? 5 : r.total}`, r.correct ? 'm' : 'w', tempo(r, rev.scoring === 'exact' && r.correct === 5)); break;
-    case 'estimate': for (const g of rev.guesses) set(g.pid, fmt(g.value, rev.unit), g.best ? 'r' : 'm'); if (rev.allIn) break; for (const b of rev.bets) { const s = `${b.won ? '+' : '−'}${Math.abs(b.delta)} auf ${name(b.target)}`; if (out[b.pid]) out[b.pid].sub = s; else set(b.pid, s, b.won ? 'r' : 'w'); } break;
+    case 'estimate': if (rev.allIn) break; for (const g of rev.guesses) set(g.pid, fmt(g.value, rev.unit), g.best ? 'r' : 'm'); for (const b of rev.bets) { const s = `${b.won ? '+' : '−'}${Math.abs(b.delta)} auf ${name(b.target)}`; if (out[b.pid]) out[b.pid].sub = s; else set(b.pid, s, b.won ? 'r' : 'w'); } break;
     case 'glitch': for (const r of rows) if (r.tap) set(r.pid, r.hit ? 'Treffer' : r.points ? 'knapp' : 'daneben', r.hit ? 'r' : r.points ? 'm' : 'w'); break;
     case 'codebreak': for (const r of rows) if (r.solved) set(r.pid, 'geknackt', 'r'); break;
     case 'match': for (const r of rows) if (r.submitted) set(r.pid, `${r.correct} von 6`, r.correct === 6 ? 'r' : r.correct ? 'm' : 'w', tempo(r, r.correct === 6)); break;

@@ -10,6 +10,7 @@ import { Store } from './store';
 import { ContentService, ApiError } from './content';
 import { applyPatch, type PatchReport } from './patch';
 import { AdminAuth } from './auth';
+import { Evenings } from './evenings';
 import { handleAdmin, type AdminCtx } from './admin';
 import { mkdirSync, mkdtempSync, readFileSync as rf, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -62,6 +63,7 @@ export class App {
   engine: Engine;
   store: Store;
   content: ContentService;
+  evenings: Evenings;
   auth: AdminAuth;
   tiles: LocalTiles;
   rooms = new Map<string, Room>();
@@ -108,13 +110,18 @@ export class App {
     this.tiles = new LocalTiles(opts.mapFile ?? join(dirname(opts.dbFile), 'maps', 'outplay-karte.mbtiles'));
     this.clock = opts.clock ?? Date.now;
     this.store = new Store(opts.dbFile);
+    // Erster Start dieser Version mit vorhandenen Daten: vorher eine eigene Sicherung, die nie rotiert wird
+    const key = 'sicherung-vor-1.0.0', has = (k: string) => !!this.store.db.prepare('SELECT 1 FROM settings WHERE key=?').get(k);
+    if (!has(key)) { if (has('seeded') && opts.backupDir) { mkdirSync(opts.backupDir, { recursive: true }); this.store.backupTo(pjoin(opts.backupDir, `vor-1.0.0-${new Date(this.clock()).toISOString().replace(/[:T]/g, '-').slice(0, 19)}.db`)); } this.store.db.prepare('INSERT INTO settings(key,value) VALUES(?,?)').run(key, String(this.clock())); }
     this.content = new ContentService(this.store, { tiles: opts.book.tiles, scenes: SCENES, pack: opts.seedPack, show: opts.seedShow, extraShows: opts.extraShows, library: opts.library, standard: opts.standard }, this.clock);
     this.auth = new AdminAuth(this.store, opts.adminPassword, this.clock);
-    this.adminCtx = { auth: this.auth, content: this.content, roomCount: () => this.rooms.size, mode: 'local', backup: () => this.backupBuffer(), preInstallBackup: () => this.preInstallBackup(), roomUsage: () => this.roomUsage() };
+    this.evenings = new Evenings(this.store.db, this.content, this.clock, id => this.content.resolveBook(id));
+    this.adminCtx = { auth: this.auth, content: this.content, evenings: this.evenings, roomCount: () => this.rooms.size, mode: 'local', backup: () => this.backupBuffer(), preInstallBackup: () => this.preInstallBackup(), roomUsage: () => this.roomUsage() };
     this.engine = new Engine((id: string) => this.content.resolveBook(id));
     this.engine.onPlayed = (room, tile, i, now) => { try { this.content.recordPlay({ room: `${room.code}@${room.createdAt}`, tile, taskIndex: i, pack: room.bookId ?? '', group: room.group, players: this.engine.active(room).map(p => p.name), at: now }); } catch (e) { console.error('Historie nicht gespeichert:', e); } };
-    for (const r of this.store.loadAll()) this.rooms.set(r.code, r);
-    this.store.deleteOlderThan(this.clock() - 14 * 24 * 3600 * 1000);
+    const since = this.clock() - 14 * 24 * 3600 * 1000;
+    this.store.deleteOlderThan(since);
+    for (const r of this.store.loadAll(since)) this.rooms.set(r.code, r);
     this.http = createHttp((req, res) => { this.handleHttp(req, res).catch(e => { if (e instanceof ApiError) return this.json(res, e.status, { err: e.message }); console.error(e); this.json(res, 500, { err: 'server_error' }); }); });
     this.wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
     this.http.on('upgrade', (req, socket, head) => {
@@ -146,7 +153,7 @@ export class App {
   }
 
   // ----------------------------------------------------------- Persistenz & Broadcast
-  persist(room: Room) { if (!this.closing) this.store.save(room, this.clock()); }
+  persist(room: Room) { if (this.closing) return; this.store.save(room, this.clock()); try { this.evenings.watch(room, this.engine.liveSet, this.clock()); } catch (e) { console.error('Ablaufprotokoll nicht gespeichert:', e); } }
   send(c: Conn, msg: ServerMsg) { if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify(msg)); }
   sendState(c: Conn) {
     const now = this.clock();
@@ -307,7 +314,7 @@ export class App {
       const flows = this.content.flowsOf(pick.ref);
       const flow: 'show' | 'classic' = b.flow === 'classic' || b.flow === 'show' ? b.flow : flows.show ? 'show' : 'classic';        // Standard: fester Showablauf, sofern das Paket ihn enthält
       if (!flows[flow]) return this.json(res, 400, { err: 'flow_unsupported', message: flow === 'show' ? 'Dieses Paket hat keinen festen Showablauf.' : 'Dieses Paket unterstützt den klassischen Modus nicht.' });
-      const code = Engine.newCode(c => this.rooms.has(c));
+      const code = Engine.newCode(c => this.rooms.has(c) || this.store.hasRoom(c));
       const { room, hostKey } = this.engine.newRoom(code, now, pick.ref, flow, { format: ['wall', 'random'].includes(b.format) ? b.format : 'fixed', pickRule: ['last', 'winner'].includes(b.pickRule) ? b.pickRule : 'turns', auto: b.auto === true, noPractice: b.noPractice === true, teams: Math.max(0, Math.min(4, Math.trunc(Number(b.teams)) || 0)), bots: Math.max(0, Math.min(8, Math.trunc(Number(b.bots)) || 0)), group: ((g?: { id: string; name: string }) => (g ? { id: g.id, name: g.name } : undefined))(this.content.listGroups().find(g => g.id === b.group)) });
       this.rooms.set(code, room);
       this.persist(room);

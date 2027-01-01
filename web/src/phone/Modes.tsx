@@ -78,23 +78,32 @@ function RankSort(p: MP) {
     {drag && <div className="p-kc ghost" style={{ left: drag.x, top: drag.y }}>{text(drag.idx)}</div>}</Ask>;
 }
 
-/** Freier Einsatz von 0 bis zum eigenen Punktestand. Die Grenze prüft der Server. */
+const sortG = (d: any): { pid: string; value: number }[] => (d.guesses ?? []).slice().sort((a: any, b: any) => a.value - b.value);
+const Bal = ({ n, probe }: { n: number; probe?: boolean }) => <div className="p-bal"><span>{probe ? 'Übungspunkte' : 'Dein Punktestand'}</span><b className={n < 0 ? 'neg' : ''}>{de(n)}</b></div>;
+/** Schätzungen ansehen: keine Uhr, keine Eingabe. Der Showmaster startet die Wettphase. */
+function Look({ p }: { p: MP }) {
+  const { d, view, pid, round } = p, g = sortG(d);
+  return <Ask q="Das sind die Schätzungen" hint={!d.canBet ? 'Niemand hat Punkte zum Wetten. Gleich kommt die Lösung.' : (d.maxBet ?? 0) > 0 ? 'Gleich kannst du wetten, wenn du willst.' : 'Gleich wird gewettet. Ohne Punkte schaust du diesmal zu.'}>
+    <Bal n={d.balance ?? 0} probe={round.practice} /><div className={`p-people rows still ${g.length > 4 ? 'duo' : ''}`}>{g.map(x => { const pl = view.players.find(q => q.id === x.pid); return <div key={x.pid}>{pl && <Avatar a={pl.avatar} size={g.length > 4 ? 34 : 42} />}<span>{pl?.name}{x.pid === pid ? ' (du)' : ''}</span><b>{de(x.value)}</b></div>; })}</div></Ask>;
+}
+/** Freiwilliger Einsatz von 0 bis zur Grenze. Die Grenze prüft der Server; alles auf einmal braucht eine zweite Bestätigung. */
 function Wager({ p, s, target, setT, amount, setA }: { p: MP; s: ReturnType<typeof useSender>; target: string | null; setT: (v: string) => void; amount: number; setA: (v: number) => void }) {
-  const { d, view, pid } = p, have: number = d.balance ?? 0, mx: number = d.maxBet ?? 0, g: { pid: string; value: number }[] = (d.guesses ?? []).slice().sort((a: any, b: any) => a.value - b.value), who = target && nameOfPid(view.players, target), put = (v: number) => setA(Math.max(0, Math.min(mx, Math.trunc(v) || 0)));
-  const quick: [string, number][] = [['0 %', 0], ['25 %', Math.floor(mx * 0.25)], ['50 %', Math.floor(mx * 0.5)], ['ALL-IN', mx]];
-  return <Ask q="Wer liegt am nächsten?" foot={<Go s={s} off={amount > 0 && !target} onClick={() => s.send({ amount, target: amount > 0 ? target : null })}>{amount === 0 ? 'Ohne Einsatz weiter' : who ? `${de(amount)} auf ${target === pid ? 'dich selbst' : who} setzen` : 'Wähle eine Schätzung'}</Go>}>
-    <div className="p-bal"><span>Dein Punktestand</span><b className={have < 0 ? 'neg' : ''}>{de(have)}</b></div>
-    <div className={`p-people rows ${g.length > 2 ? 'duo' : ''}`}>{g.map(x => { const pl = view.players.find(q => q.id === x.pid); return <button type="button" key={x.pid} disabled={mx <= 0} aria-pressed={mx > 0 && target === x.pid} onClick={() => setT(x.pid)}>{pl && <Avatar a={pl.avatar} size={g.length > 2 ? 34 : 42} />}<span>{pl?.name}{x.pid === pid ? ' (du)' : ''}</span><b>{de(x.value)}</b></button>; })}</div>
-    {mx > 0 ? <div className="p-bet p-wager"><label className="p-amt"><span>Dein Einsatz<small>nur virtuelle Punkte</small></span><input className="p-in" type="text" inputMode="numeric" pattern="[0-9]*" aria-label="Einsatz als Zahl" value={amount || ''} placeholder="0" onChange={e => put(Number(e.target.value.replace(/\D/g, '')))} /></label>
-      <input type="range" aria-label="Einsatz" min={0} max={mx} step={1} value={amount} onChange={e => put(Number(e.target.value))} />
-      <div>{quick.map(([t, v]) => <button type="button" key={t} aria-pressed={amount === v} onClick={() => setA(v)}>{t}</button>)}</div>
-      <p className="p-stake"><span>Richtig: <b className="ok">{de(have + amount)}</b></span> <span>Falsch: <b className="bad">{de(have - amount)}</b></span></p><p className="p-note">Dazu kommen {de(d.points ?? 250)} Punkte, wenn deine Schätzung die beste ist.</p></div>
-      : <p className="p-note">Ohne Punkte kannst du diesmal nichts setzen. Die {de(d.points ?? 250)} Punkte für die beste Schätzung kannst du trotzdem gewinnen.</p>}</Ask>;
+  const { d, view, pid, round } = p, have: number = d.balance ?? 0, mx: number = d.maxBet ?? 0, g = sortG(d), who = target && (target === pid ? 'dich selbst' : nameOfPid(view.players, target)), put = (v: number) => setA(Math.max(0, Math.min(mx, Math.trunc(v) || 0))), [sure, setSure] = useState(false), all = amount > 0 && amount === have;
+  const quick: [string, number][] = [['0', 0], ['25 %', Math.floor(have * 0.25)], ['50 %', Math.floor(have * 0.5)], [mx < have ? 'Maximum' : 'ALL-IN', mx]], bet = () => s.send({ amount, target }), none = <button type="button" className="p-btn sec" disabled={s.busy} onClick={() => s.send({ amount: 0, target: null })}>Ohne Einsatz weiterspielen</button>;
+  if (sure && all && target) return <div className="p-state allin"><h2>ALL-IN?</h2><p>Du setzt <b>alle {de(amount)} Punkte</b> auf {who}.</p><p>Liegt diese Schätzung am nächsten, hast du danach {de(have + amount)}. Sonst hast du 0.</p>{s.msg && <p className="p-err" role="alert">{s.msg}</p>}<button type="button" className="p-btn" disabled={s.busy} onClick={bet}>Ja, alles setzen</button><button type="button" className="p-btn sec" disabled={s.busy} onClick={() => setSure(false)}>Zurück</button></div>;
+  return <Ask q="Wer liegt am nächsten?" foot={amount > 0 ? <><Go s={s} off={!target} onClick={() => (all ? setSure(true) : bet())}>{who ? `${de(amount)} auf ${who} setzen` : 'Wähle eine Schätzung'}</Go>{none}</> : <>{s.msg && <p className="p-err" role="alert">{s.msg}</p>}{none}</>}>
+    <Bal n={have} probe={round.practice} />
+    <div className={`p-people rows ${g.length > 2 ? 'duo' : ''}`}>{g.map(x => { const pl = view.players.find(q => q.id === x.pid); return <button type="button" key={x.pid} aria-pressed={target === x.pid} onClick={() => setT(x.pid)}>{pl && <Avatar a={pl.avatar} size={g.length > 2 ? 34 : 42} />}<span>{pl?.name}{x.pid === pid ? ' (du)' : ''}</span><b>{de(x.value)}</b></button>; })}</div>
+    <div className="p-bet p-wager"><label className="p-amt"><span>Dein Einsatz<small>{mx < have ? `höchstens ${de(mx)}` : 'freiwillig'}</small></span><input className="p-in" type="text" inputMode="numeric" pattern="[0-9]*" aria-label="Einsatz als Zahl" value={amount || ''} placeholder="0" onChange={e => put(Number(e.target.value.replace(/\D/g, '')))} /></label>
+      <div>{quick.filter(([, v], i) => i === 0 || i === 3 || v < mx).map(([t, v]) => <button type="button" key={t} aria-pressed={amount === v} onClick={() => setA(v)}>{t}</button>)}</div>
+      <p className="p-stake">{amount > 0 ? <><span>Richtig: <b className="ok">{de(have + amount)}</b></span> <span>Falsch: <b className="bad">{de(have - amount)}</b></span></> : 'Du musst nichts setzen.'}</p></div></Ask>;
 }
 function Estimate(p: MP) {
   const { round, act, d, view, pid } = p, mine = d.mine ?? {}, s = useSender(act), [target, setT] = useState<string | null>(null), [amount, setA] = useState(0);
   if (round.stage === 'open') return mine.guess !== undefined ? <Sent label="Dein Tipp steht" mine={`${de(mine.guess)} ${d.unit}`} /> : <TextAnswer p={p} id="est" q={d.prompt} ph={`Antwort in ${d.unit}`} btn="Tipp abgeben" mode="decimal" max={20} wrap={v => ({ value: String(num(v)) })} />;
-  if (round.stage !== 'bet') return <Late sent={!!mine.bet} />;
+  if (round.stage === 'look') return <Look p={p} />;
+  if (round.stage !== 'bet') return <Late sent={!!mine.bet?.amount} done={d.allIn} />;
+  if (d.allIn && !mine.bet && (d.maxBet ?? 0) <= 0) return <Wait t="Diesmal ohne Wette" s={`Zum Setzen brauchst du Punkte. Die ${de(d.points ?? 250)} Punkte für die beste Schätzung kannst du trotzdem gewinnen.`} icon="estimate" />;
   if (mine.bet) return <Sent label={mine.bet.amount ? 'Einsatz steht' : 'Ohne Einsatz dabei'} mine={mine.bet.amount ? `${de(mine.bet.amount)} auf ${nameOfPid(view.players, mine.bet.target)}` : undefined} />;
   if (d.allIn) return <Wager p={p} s={s} target={target} setT={setT} amount={amount} setA={setA} />;
   const g: { pid: string; value: number }[] = (d.guesses ?? []).slice().sort((a: any, b: any) => a.value - b.value), mx = d.maxBet ?? 0;
@@ -223,8 +232,18 @@ function Lineup(p: MP) {
 const MODES: Record<string, (p: MP) => any> = { lineup: Lineup, geo: Geo, rank: p => (p.d.variant === 'sort' ? <RankSort {...p} /> : <RankSeq {...p} />), estimate: Estimate, glitch: Glitch, codebreak: Code, unique: Unique, match: Match, link: Link, vote: Vote, bluff: Bluff, corridor: Corridor, twist: Twist, pixel: Race, sound: Race, duel: Duel, arena: Arena, timeline: Timeline, panic: Panic, impostor: Impostor, hilo: Hilo };
 
 // ---- Auflösung: nur das eigene Ergebnis. Lösung und Erklärung stehen groß auf dem Fernseher.
-function Reveal({ round, pid }: PP) {
-  if (notYet(round).includes(pid)) return <Wait t="Wer war am nächsten dran?" s="Schau auf den Fernseher." icon="geo" />;
+/** Setz auf mich: die eigene Abrechnung, Zeile für Zeile. */
+function EstResult({ round, pid, view }: Pick<PP, 'round' | 'pid' | 'view'>) {
+  const rev = round.reveal, g = rev.guesses.find((x: any) => x.pid === pid), b = rev.bets.find((x: any) => x.pid === pid), was: number = rev.before?.[pid] ?? 0, sum = round.results?.[pid] ?? 0, sg = (n: number) => (n > 0 ? `+${de(n)}` : n < 0 ? `−${de(-n)}` : '0'), t = (n: number) => (n > 0 ? 'ok' : n < 0 ? 'bad' : '');
+  const R = ({ l, v, c, s }: { l: string; v: string; c?: string; s?: string }) => <div className={s}><span>{l}</span><b className={c}>{v}</b></div>;
+  return <div className="p-state bill"><h2>{g?.best ? 'Am nächsten dran!' : b?.won ? 'Gut gewettet!' : b ? 'Wette verloren' : 'Jemand lag näher dran'}</h2><div className="p-bill">
+    <R l="Lösung" v={`${de(rev.answer)} ${rev.unit}`} /><R l="Deine Schätzung" v={g ? de(g.value) : 'keine'} /><R s="line" l={round.practice ? 'Übungspunkte vorher' : 'Stand vorher'} v={de(was)} /><R l="Schätzpunkte" v={sg(g?.points ?? 0)} c={t(g?.points ?? 0)} />
+    {b ? <R l={`${de(b.amount)} auf ${b.target === pid ? 'dich selbst' : nameOfPid(view.players, b.target)}: ${b.won ? 'gewonnen' : 'verloren'}`} v={sg(b.delta)} c={t(b.delta)} /> : <R l="Wette" v="kein Einsatz" />}
+    <R s="line" l="Veränderung" v={sg(sum)} c={t(sum)} /><R s="tot" l="Neuer Stand" v={de(was + sum)} /></div>{round.practice && <span className="p-probe">Nur Probe, zählt nicht</span>}</div>;
+}
+function Reveal({ round, pid, view }: PP) {
+  if (notYet(round).includes(pid)) return <Wait t="Wer war am nächsten dran?" s="Schau auf den Fernseher." icon={round.mode} />;
+  if (round.mode === 'estimate' && round.reveal?.allIn) return <EstResult round={round} pid={pid} view={view} />;
   const rev = round.reveal, r = own(round.mode, rev, pid), pts = round.results?.[pid] ?? 0, tone = pts > 0 ? 'ok' : pts < 0 || r.ok === false ? 'bad' : '';
   return <div className={`p-state res ${tone}`}><span className="p-ring"><Icon n={tone === 'ok' ? 'check' : tone === 'bad' ? 'x' : 'glitch'} /></span><h2>{tone === 'ok' ? r.good ?? 'Richtig!' : tone === 'bad' ? r.miss ?? 'Leider falsch' : r.good ?? 'Auflösung'}</h2>{(pts !== 0 || r.played) && <div className={`p-pts ${pts < 0 ? 'neg' : ''}`}>{pts > 0 ? '+' : pts < 0 ? '−' : ''}{de(Math.abs(pts))}</div>}{r.text && <p>{r.text}</p>}{round.practice && <span className="p-probe">Nur Probe, zählt nicht</span>}</div>;
 }
@@ -236,7 +255,7 @@ function own(mode: string, rev: any, pid: string): Own {
   if (rev.buzzer) return row?.buzzed ? { ok: row.correct, played: true } : {};
   switch (mode) {
     case 'geo': { const g = rev.guesses.find((x: any) => x.pid === pid); return g ? { played: true, good: `${de(g.km)} km entfernt`, miss: `${de(g.km)} km entfernt` } : {}; }
-    case 'estimate': { const g = rev.guesses.find((x: any) => x.pid === pid), b = rev.bets?.find((x: any) => x.pid === pid); if (rev.allIn) return g || b ? { played: true, good: g?.best ? 'Am nächsten dran!' : b?.won ? 'Gut gewettet!' : 'Diesmal lag jemand näher dran', miss: 'Verzockt', text: `Schätzpunkte: ${de(g?.points ?? 0)}${b ? `, ${b.won ? 'Wettgewinn' : 'Wettverlust'}: ${b.delta > 0 ? '+' : '−'}${de(Math.abs(b.delta))}` : ', kein Einsatz'}` } : {}; return g || b ? { played: true, good: g?.best ? 'Am nächsten dran!' : g ? `Platz ${g.place}` : 'Einsatz', miss: 'Verzockt', text: b?.amount ? (b.delta > 0 ? 'Dein Einsatz hat sich gelohnt.' : 'Dein Einsatz ist weg.') : undefined } : {}; }
+    case 'estimate': { const g = rev.guesses.find((x: any) => x.pid === pid), b = rev.bets?.find((x: any) => x.pid === pid); return g || b ? { played: true, good: g?.best ? 'Am nächsten dran!' : g ? `Platz ${g.place}` : 'Einsatz', miss: 'Verzockt', text: b?.amount ? (b.delta > 0 ? 'Dein Einsatz hat sich gelohnt.' : 'Dein Einsatz ist weg.') : undefined } : {}; }
     case 'rank': return row?.placed ? { played: true, ok: row.points > 0, good: rev.scoring === 'exact' ? `${row.correct} von 5 richtig` : `${row.correct} von ${row.total} Vergleichen richtig`, miss: 'Alles vertauscht', text: tempo(row, row.correct === 5) } : {};
     case 'match': return row?.submitted ? { played: true, ok: row.correct > 0, good: `${row.correct} von ${rev.pairs.length} Paaren`, miss: 'Kein Paar richtig', text: tempo(row, row.correct === rev.pairs.length) } : {};
     case 'glitch': return row?.tap ? { played: true, ok: row.hit, good: row.hit ? 'Treffer!' : 'Knapp daneben', miss: 'Daneben' } : {};

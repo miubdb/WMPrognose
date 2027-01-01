@@ -193,6 +193,10 @@ export interface PackRules {
   betsFixed?: boolean;
   /** SETZ AUF MICH: nur die beste Schätzung zählt (absolute Abweichung), Einsatz frei von 0 bis zum eigenen Punktestand */
   allIn?: boolean;
+  /** SETZ AUF MICH: höchster Einsatz in Prozent des Punktestands (fehlt = alles) */
+  betCap?: number;
+  /** SETZ AUF MICH: Sekunden zum Schätzen und zum Wetten (fehlt = 40 und 35) */
+  estimateSecs?: [number, number];
   /** Eigener Bildschirm „Das Finale“ vor der Spielerklärung der Finalrunde */
   finalCard?: boolean;
   /** Bild des Showmasters für die Abstimmung (data-URI) */
@@ -242,7 +246,8 @@ export interface TileDef {
 
 // ---------- Zustand ----------
 export type Phase = 'lobby' | 'intro' | 'wall' | 'round' | 'scoreboard' | 'ceremony' | 'ended';
-export type Stage = 'intro' | 'view' | 'open' | 'bet' | 'locked' | 'review' | 'reveal';
+/** look = Schätzungen ansehen, bevor gewettet wird (Setz auf mich) */
+export type Stage = 'intro' | 'view' | 'open' | 'look' | 'bet' | 'locked' | 'review' | 'reveal';
 
 export interface PlayerPublic {
   id: string;

@@ -275,7 +275,8 @@ export class Engine {
       case 'round': if (!r) return null;
         if (r.stage === 'intro') return r.goAt || r.waitUntil || r.card ? null : { wait: r.quick ? 5 : 15, a: { k: 'h.begin' } };
         if (r.stage === 'locked') { const c = this.ctx(room, 0); return c && MODES[c.task.mode].blockReveal?.(c) ? null : { wait: 3, a: { k: 'h.reveal' } }; }
-        if (r.stage === 'reveal') return { wait: 14 + (r.m?.show?.every ? 2 * r.m.show.of : 0), a: { k: 'h.next' } };
+        if (r.stage === 'look') return { wait: 12 + 2 * this.active(room).length, a: { k: 'h.lock' } };
+        if (r.stage === 'reveal') return { wait: 14 + (r.m?.show?.every ? r.m.show.every / 1000 * r.m.show.of : 0), a: { k: 'h.next' } };
     }
     return null;
   }
@@ -729,7 +730,7 @@ export class Engine {
         this.beginTask(room, c, now); return ok;
       }
       case 'h.lock': {
-        if (!(['view', 'open', 'bet'] as string[]).includes(r.stage)) return { ok: true, dup: true };
+        if (!(['view', 'open', 'look', 'bet'] as string[]).includes(r.stage)) return { ok: true, dup: true };
         if (c.task.mode === 'link') this.forceLock(c); else mode.advance(c);
         this.afterSubmit(room, c); return ok;
       }

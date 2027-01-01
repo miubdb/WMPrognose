@@ -2,6 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AdminAuth } from './auth';
 import { ApiError, type ContentService } from './content';
+import type { Evenings } from './evenings';
 import { buildPreview } from './preview';
 
 export const COOKIE = 'outplay_admin';
@@ -9,6 +10,8 @@ export const COOKIE = 'outplay_admin';
 export interface AdminCtx {
   auth: AdminAuth;
   content: ContentService;
+  /** Historie der Spieleabende (nur lokal; online wird nicht gespielt) */
+  evenings?: Evenings;
   roomCount(): number;
   mode: 'local' | 'online';
   /** konsistenter Voll-Snapshot der SQLite-Datenbank (VACUUM INTO) */
@@ -128,7 +131,24 @@ export async function handleAdmin(app: AdminCtx, req: IncomingMessage, res: Serv
         if (method === 'DELETE' && b) { C.deletePack(b); return json(200, { ok: true }); }
         break;
       }
-      case 'pace': { if (method === 'GET') return json(200, C.pace()); break; }
+      case 'pace': { if (method === 'GET') return json(200, (app.evenings ?? C).pace()); break; }
+      case 'people': {
+        if (method === 'GET') return json(200, C.listPeople());
+        const body = await readBody(16 * 1024);
+        if (method === 'POST' && !b) return json(201, C.savePerson(null, body));
+        if (method === 'POST' && c === 'merge') return json(200, C.mergePeople(b, String(body.from ?? '')));
+        if (method === 'PUT' && b) return json(200, C.savePerson(b, body));
+        if (method === 'DELETE' && b) { C.deletePerson(b); return json(200, { ok: true }); }
+        break;
+      }
+      case 'evenings': {
+        const E = app.evenings; if (!E) return json(200, []); const id = b ? decodeURIComponent(b) : '';
+        if (method === 'GET' && !id) return json(200, E.list());
+        if (method === 'GET' && c === 'export') { const r = E.report(id), name = `spieleabend-${new Date(r.start ?? r.created).toISOString().slice(0, 10)}`; if (q.get('format') !== 'csv') return json(200, { format: 'janiquizition-abend', version: 1, exported: Date.now(), ...r }, { 'content-disposition': `attachment; filename="${name}.json"` }); res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="${name}.csv"` }); return void res.end(E.csv(id)); }
+        if (method === 'GET') return json(200, E.report(id));
+        if (method === 'PUT') return json(200, E.update(id, await readBody(64 * 1024)));
+        break;
+      }
       case 'groups': {
         if (method === 'GET') return json(200, C.listGroups());
         const body = await readBody(16 * 1024);
